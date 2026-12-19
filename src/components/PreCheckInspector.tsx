@@ -1,13 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Check,
   ChevronRight,
   CircleCheck,
   CircleQuestionMark,
   CircleX,
+  Download,
   FileText,
   TriangleExclamationPoint,
 } from 'lucide-react'
-import type { ParsedQrda, Severity, ValidationFinding } from '../core/types'
+import { buildQppJson } from '../core/qppJson'
+import type {
+  EcqmData,
+  ParsedQrda,
+  Severity,
+  SimulationAdjustment,
+  ValidationFinding,
+} from '../core/types'
 import { summarizeFindings } from '../core/validator'
 import {
   formatReportingPeriod,
@@ -21,6 +30,8 @@ interface PreCheckInspectorProps {
   findings: ValidationFinding[]
   parsed: ParsedQrda
   sourceName: string
+  data: EcqmData
+  adjustments?: SimulationAdjustment
 }
 
 type FilterKey = 'all' | Severity
@@ -109,9 +120,54 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
   )
 }
 
-export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInspectorProps) {
+export function PreCheckInspector({
+  findings,
+  parsed,
+  sourceName,
+  data,
+  adjustments,
+}: PreCheckInspectorProps) {
   const [filter, setFilter] = useState<FilterKey>('all')
+  const [jsonSaved, setJsonSaved] = useState(false)
+  const savedTimerRef = useRef<number | null>(null)
   const summary = useMemo(() => summarizeFindings(findings), [findings])
+  const hasSimulatedChanges = Object.values(adjustments ?? {}).some((value) => value !== 0)
+  const qppExport = useMemo(
+    () => buildQppJson(parsed, data, { adjustments, findings }),
+    [parsed, data, adjustments, findings],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current)
+      }
+    }
+  }, [])
+
+  function handleDownloadQppJson() {
+    const stem = sourceName.replace(/\.xml$/i, '').replace(/[^a-zA-Z0-9._-]+/g, '-') || 'qppulse'
+    const blob = new Blob([JSON.stringify(qppExport.payload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${stem}-qpp.json`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+    setJsonSaved(true)
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current)
+    }
+    savedTimerRef.current = window.setTimeout(() => {
+      setJsonSaved(false)
+      savedTimerRef.current = null
+    }, 2000)
+  }
 
   const counts: Record<FilterKey, number> = {
     all: findings.length,
@@ -360,6 +416,50 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
               ) : (
                 <p className="mt-1 text-[10.5px] text-ink-600">No template OIDs read.</p>
               )}
+            </div>
+            <div className="mt-3 border-t border-rule-soft pt-2.5">
+              <button
+                type="button"
+                onClick={handleDownloadQppJson}
+                disabled={qppExport.payload.measurementSets[0].measurements.length === 0}
+                className="btn-ghost w-full justify-center py-1.5 text-[11.5px] disabled:opacity-50"
+                title="Download CMS 2026 QPP JSON preview generated locally in your browser"
+              >
+                {jsonSaved ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-care-700" aria-hidden="true" />
+                    <span className="text-care-800">Saved JSON</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Download CMS JSON
+                  </>
+                )}
+              </button>
+              <p
+                className={`mt-1.5 text-[10.5px] leading-snug ${
+                  hasSimulatedChanges
+                    ? 'text-amber-800'
+                    : qppExport.isSubmissionReady
+                      ? 'text-care-800'
+                      : 'text-ink-600'
+                }`}
+              >
+                {hasSimulatedChanges
+                  ? 'Includes simulated patient changes — reset gaps for baseline export.'
+                  : qppExport.isSubmissionReady
+                    ? 'CMS 2026 QPP JSON preview generated in your browser.'
+                    : `Preview only — fix blockers before uploading to CMS${
+                        qppExport.warnings.length > 0
+                          ? ` (${qppExport.warnings.length} warning${qppExport.warnings.length === 1 ? '' : 's'})`
+                          : ''
+                      }${
+                        qppExport.skippedMeasures.length > 0
+                          ? `, ${qppExport.skippedMeasures.length} skipped`
+                          : ''
+                      }.`}
+              </p>
             </div>
           </details>
         </aside>

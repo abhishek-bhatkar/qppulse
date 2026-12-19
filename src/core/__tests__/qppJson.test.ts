@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest'
+import { buildQppJson, mapProgramNameAndEntity } from '../qppJson'
+import { parseQrda } from '../qrdaParser'
+import { validateQrda } from '../validator'
+import { cmsData, sampleXml } from './fixtures'
+
+const AT_RISK_OFFICIAL_CMS_QPP_JSON = {
+  performanceYear: 2026,
+  entityType: 'individual',
+  nationalProviderIdentifier: '1234567893',
+  taxpayerIdentificationNumber: '123456789',
+  measurementSets: [
+    {
+      category: 'quality',
+      submissionMethod: 'electronicHealthRecord',
+      cehrtId: '0015E00DEMO0001',
+      measurements: [
+        {
+          measureId: '001',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 20,
+            eligiblePopulationExclusion: 0,
+            performanceNotMet: 0,
+            eligiblePopulation: 20,
+          },
+        },
+        {
+          measureId: '005',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 36,
+            performanceNotMet: 4,
+            eligiblePopulation: 40,
+            eligiblePopulationExclusion: 0,
+            eligiblePopulationException: 0,
+          },
+        },
+        {
+          measureId: '130',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 50,
+            eligiblePopulationException: 0,
+            performanceNotMet: 0,
+            eligiblePopulation: 50,
+          },
+        },
+        {
+          measureId: '134',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 35,
+            eligiblePopulationExclusion: 0,
+            eligiblePopulationException: 0,
+            performanceNotMet: 15,
+            eligiblePopulation: 50,
+          },
+        },
+        {
+          measureId: '236',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 40,
+            eligiblePopulationExclusion: 0,
+            performanceNotMet: 10,
+            eligiblePopulation: 50,
+          },
+        },
+        {
+          measureId: '374',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 39,
+            performanceNotMet: 11,
+            eligiblePopulation: 50,
+          },
+        },
+        {
+          measureId: '377',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 0,
+            eligiblePopulationExclusion: 0,
+            performanceNotMet: 20,
+            eligiblePopulation: 20,
+          },
+        },
+      ],
+      programName: 'mips',
+      performanceStart: '2026-01-01',
+      performanceEnd: '2026-12-31',
+      source: 'qrda3',
+    },
+  ],
+}
+
+const HIGH_PERFORMER_OFFICIAL_CMS_QPP_JSON = {
+  performanceYear: 2026,
+  entityType: 'individual',
+  nationalProviderIdentifier: '1234567893',
+  taxpayerIdentificationNumber: '123456789',
+  measurementSets: [
+    {
+      category: 'quality',
+      submissionMethod: 'electronicHealthRecord',
+      cehrtId: '0015E00DEMO0001',
+      measurements: [
+        {
+          measureId: '001',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 4,
+            eligiblePopulationExclusion: 0,
+            performanceNotMet: 36,
+            eligiblePopulation: 40,
+          },
+        },
+        {
+          measureId: '005',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 38,
+            performanceNotMet: 2,
+            eligiblePopulation: 40,
+            eligiblePopulationExclusion: 0,
+            eligiblePopulationException: 0,
+          },
+        },
+        {
+          measureId: '008',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 40,
+            performanceNotMet: 0,
+            eligiblePopulation: 40,
+            eligiblePopulationExclusion: 0,
+            eligiblePopulationException: 0,
+          },
+        },
+        {
+          measureId: '130',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 50,
+            eligiblePopulationException: 0,
+            performanceNotMet: 0,
+            eligiblePopulation: 50,
+          },
+        },
+        {
+          measureId: '236',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 44,
+            eligiblePopulationExclusion: 0,
+            performanceNotMet: 6,
+            eligiblePopulation: 50,
+          },
+        },
+        {
+          measureId: '318',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 50,
+            eligiblePopulationExclusion: 0,
+            performanceNotMet: 0,
+            eligiblePopulation: 50,
+          },
+        },
+        {
+          measureId: '374',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 48,
+            performanceNotMet: 2,
+            eligiblePopulation: 50,
+          },
+        },
+        {
+          measureId: '378',
+          value: {
+            isEndToEndReported: true,
+            performanceMet: 0,
+            eligiblePopulationExclusion: 0,
+            performanceNotMet: 40,
+            eligiblePopulation: 40,
+          },
+        },
+      ],
+      programName: 'mips',
+      performanceStart: '2026-01-01',
+      performanceEnd: '2026-12-31',
+      source: 'qrda3',
+    },
+  ],
+}
+
+describe('buildQppJson', () => {
+  const data = cmsData
+
+  it('matches official CMSgov/qpp-conversion-tool output for at-risk-primary-care.xml', () => {
+    const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
+    const findings = validateQrda(parsed, data, { completenessPercent: 100 })
+    const result = buildQppJson(parsed, data, { findings })
+
+    expect(result.payload).toEqual(AT_RISK_OFFICIAL_CMS_QPP_JSON)
+    expect(result.warnings).toEqual([])
+    expect(result.skippedMeasures).toEqual([])
+    expect(result.isSubmissionReady).toBe(true)
+  })
+
+  it('matches official CMSgov/qpp-conversion-tool output for high-performer.xml', () => {
+    const parsed = parseQrda(sampleXml('high-performer.xml'))
+    const findings = validateQrda(parsed, data, { completenessPercent: 100 })
+    const result = buildQppJson(parsed, data, { findings })
+
+    expect(result.payload).toEqual(HIGH_PERFORMER_OFFICIAL_CMS_QPP_JSON)
+    expect(result.warnings).toEqual([])
+    expect(result.skippedMeasures).toEqual([])
+    expect(result.isSubmissionReady).toBe(true)
+  })
+
+  it('applies simulated care-gap closures cleanly without mutating baseline', () => {
+    const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
+    const m377Index = parsed.measures.findIndex(
+      (m) => data.measures[m.eMeasureUuid]?.measureId === '377',
+    )
+    const m377Key = `${parsed.measures[m377Index].eMeasureUuid}#${m377Index}`
+    const simulated = buildQppJson(parsed, data, { adjustments: { [m377Key]: 1 } })
+    const baseline = buildQppJson(parsed, data)
+
+    const sim377 = simulated.payload.measurementSets[0].measurements.find(
+      (m) => m.measureId === '377',
+    )
+    const base377 = baseline.payload.measurementSets[0].measurements.find(
+      (m) => m.measureId === '377',
+    )
+
+    expect(sim377?.value.performanceMet).toBe(1)
+    expect(sim377?.value.performanceNotMet).toBe(19)
+    expect(base377?.value.performanceMet).toBe(0)
+    expect(base377?.value.performanceNotMet).toBe(20)
+  })
+
+  it('skips unknown GUIDs and reports warnings on submission-blockers.xml', () => {
+    const parsed = parseQrda(sampleXml('submission-blockers.xml'))
+    const findings = validateQrda(parsed, data, { completenessPercent: 100 })
+    const result = buildQppJson(parsed, data, { findings })
+
+    expect(result.isSubmissionReady).toBe(false)
+    expect(result.skippedMeasures).toHaveLength(1)
+    expect(result.skippedMeasures[0].uuid).toBe('AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE')
+    expect(result.payload.measurementSets[0].cehrtId).toBeUndefined()
+    expect(result.warnings.some((w) => w.includes('CEHRT'))).toBe(true)
+    expect(result.warnings.some((w) => w.includes('skipped'))).toBe(true)
+  })
+
+  it('maps CMS programName values to official QPP program and entityType pairs', () => {
+    expect(mapProgramNameAndEntity('MIPS_INDIV')).toEqual({
+      programName: 'mips',
+      entityType: 'individual',
+    })
+    expect(mapProgramNameAndEntity('MIPS_GROUP')).toEqual({
+      programName: 'mips',
+      entityType: 'group',
+    })
+    expect(mapProgramNameAndEntity('MIPS_VIRTUALGROUP')).toEqual({
+      programName: 'mips',
+      entityType: 'virtualGroup',
+    })
+    expect(mapProgramNameAndEntity(null)).toBeNull()
+  })
+})

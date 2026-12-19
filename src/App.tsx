@@ -876,6 +876,8 @@ export default function App() {
                   findings={findings}
                   parsed={parsed}
                   sourceName={source.name}
+                  data={data}
+                  adjustments={adjustments}
                 />
               ) : readiness ? (
                 <Readiness2027 report={readiness} data={data} />
