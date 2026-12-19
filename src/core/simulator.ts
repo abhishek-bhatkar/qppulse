@@ -302,8 +302,14 @@ export function rankRoi(
       } else {
         reason = `${half} patient closure(s) add +0.5 measure points; +1.0 is not reachable before the cap.`
       }
-      if (deltaOne === 0 && deltaHalf === 0) {
-        reason += ' Composite unchanged: this measure is not in the top six and does not displace one.'
+      if ((deltaOne === null || deltaOne === 0) && (deltaHalf === null || deltaHalf === 0)) {
+        if (currentScore.qualityTotalWithBonus >= currentScore.qualityMaxPoints) {
+          reason += currentScore.smallPracticeBonus > 0
+            ? ` Composite unchanged: Quality is already capped at ${currentScore.qualityMaxPoints}/${currentScore.qualityMaxPoints} points (including the +${currentScore.smallPracticeBonus} small-practice bonus).`
+            : ` Composite unchanged: Quality is already at ${currentScore.qualityMaxPoints}/${currentScore.qualityMaxPoints} points.`
+        } else {
+          reason += ' Composite unchanged: this measure is not in the top six and does not displace one.'
+        }
       }
     }
 

@@ -1,6 +1,5 @@
 import { useState, type CSSProperties } from 'react'
 import { ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react'
-import { DEFAULT_WEIGHTS } from '../core/scorer'
 import type {
   EcqmMeta,
   IaScoreResult,
@@ -19,24 +18,17 @@ interface ScenarioControlsProps {
   iaResult: IaScoreResult | null
   piManualOverride: number | null
   iaManualOverride: number | null
+  hasCustomWeights: boolean
   onChange: (patch: Partial<ScoringOptions>) => void
   onPiChange: (value: number) => void
   onIaChange: (value: number) => void
   onResetPiOverride: () => void
   onResetIaOverride: () => void
+  onResetWeights: () => void
   onReset: () => void
 }
 
 type WeightKey = keyof ScoringWeights
-
-function isCustomWeights(w: ScoringWeights): boolean {
-  return (
-    w.quality !== DEFAULT_WEIGHTS.quality ||
-    w.pi !== DEFAULT_WEIGHTS.pi ||
-    w.ia !== DEFAULT_WEIGHTS.ia ||
-    w.cost !== DEFAULT_WEIGHTS.cost
-  )
-}
 
 function RangeRow({
   id,
@@ -48,6 +40,7 @@ function RangeRow({
   suffix = '%',
   accentClass,
   statusLabel,
+  disabled = false,
   onResetOverride,
   onChange,
 }: {
@@ -59,20 +52,25 @@ function RangeRow({
   step?: number
   suffix?: string
   accentClass: string
-  statusLabel?: 'from-file' | 'edited' | 'estimate'
+  statusLabel?: 'from-file' | 'edited' | 'estimate' | 'reweighted'
+  disabled?: boolean
   onResetOverride?: () => void
   onChange: (value: number) => void
 }) {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0
   const displayValue = Number.isInteger(value) ? String(value) : fmtNumber(value, 1)
   return (
-    <div>
+    <div className={disabled ? 'opacity-60' : undefined}>
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={id} className="min-w-0 truncate text-[12px] font-medium text-ink-700">
           {label}
         </label>
         <div className="flex shrink-0 items-center gap-1.5">
-          {statusLabel === 'from-file' ? (
+          {statusLabel === 'reweighted' ? (
+            <span className="rounded bg-clinical-50 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-700">
+              Reweighted 0%
+            </span>
+          ) : statusLabel === 'from-file' ? (
             <span className="rounded bg-care-50 px-1.5 py-0.5 text-[10px] font-semibold text-care-800">
               From file
             </span>
@@ -111,9 +109,10 @@ function RangeRow({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
         style={{ '--range-pct': `${pct}%` } as CSSProperties}
-        className={`range-input mt-1 w-full ${accentClass}`}
+        className={`range-input mt-1 w-full ${accentClass} ${disabled ? 'cursor-not-allowed' : ''}`}
       />
     </div>
   )
@@ -127,19 +126,28 @@ export function ScenarioControls({
   iaResult,
   piManualOverride,
   iaManualOverride,
+  hasCustomWeights,
   onChange,
   onPiChange,
   onIaChange,
   onResetPiOverride,
   onResetIaOverride,
+  onResetWeights,
   onReset,
 }: ScenarioControlsProps) {
-  const weights = options.weights
-  const customWeights = isCustomWeights(weights)
-  const [weightsOpen, setWeightsOpen] = useState(customWeights)
+  const weights = score.weightsUsed
+  const [weightsOpen, setWeightsOpen] = useState(hasCustomWeights)
   const weightSum = weights.quality + weights.pi + weights.ia + weights.cost
   const completenessLow = options.completenessPercent < meta.dataCompletenessThreshold
-  const piStatus = piResult ? (piManualOverride !== null ? 'edited' : 'from-file') : 'estimate'
+  const piAutoReweighted = score.piReweightReason === 'small-practice-auto'
+  const piSubmittedSmallPractice = score.piReweightReason === 'small-practice-pi-submitted'
+  const piStatus = piAutoReweighted
+    ? 'reweighted'
+    : piResult
+      ? piManualOverride !== null
+        ? 'edited'
+        : 'from-file'
+      : 'estimate'
   const iaStatus = iaResult ? (iaManualOverride !== null ? 'edited' : 'from-file') : 'estimate'
   const piRawBeforeCheck = piResult
     ? Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints)
@@ -166,7 +174,11 @@ export function ScenarioControls({
       <div className="mt-3.5 flex items-center justify-between gap-3 border-y border-rule py-2.5">
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-ink-900">Quality</p>
-          <p className="mt-0.5 text-[10.5px] text-ink-600">From uploaded file (top 6)</p>
+          <p className="mt-0.5 text-[10.5px] text-ink-600">
+            {score.smallPracticeBonus > 0
+              ? `From uploaded file (+${score.smallPracticeBonus} small-practice bonus)`
+              : 'From uploaded file (top 6)'}
+          </p>
         </div>
         <span className="font-mono text-[19px] font-bold leading-none text-clinical-700 tabular-nums">
           {fmtNumber(score.qualityCategoryScore, 1)}
@@ -185,10 +197,24 @@ export function ScenarioControls({
             step={0.1}
             accentClass="accent-clinical"
             statusLabel={piStatus}
-            onResetOverride={piResult && piManualOverride !== null ? onResetPiOverride : undefined}
+            disabled={piAutoReweighted}
+            onResetOverride={
+              !piAutoReweighted && piResult && piManualOverride !== null
+                ? onResetPiOverride
+                : undefined
+            }
             onChange={onPiChange}
           />
-          {piResult?.zeroScoreRisk && piManualOverride === null ? (
+          {piAutoReweighted ? (
+            <p className="mt-1 rounded-md bg-clinical-50 px-2 py-1 text-[10.5px] leading-snug text-clinical-700">
+              PI automatically shifts to Quality (40%) and IA (30%) for small practices without PI data.
+            </p>
+          ) : piSubmittedSmallPractice ? (
+            <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[10.5px] leading-snug text-amber-900">
+              PI data is in this file, so CMS keeps PI at 25%. Omit PI to auto-reweight to 40 / 0 / 30 / 30.
+            </p>
+          ) : null}
+          {!piAutoReweighted && piResult?.zeroScoreRisk && piManualOverride === null ? (
             <p className="mt-1 rounded-md bg-alert-50 px-2 py-1 text-[10.5px] leading-snug text-alert-800 tabular-nums">
               Missing required check — CMS scores 0 ({fmtNumber(piRawBeforeCheck, 1)} pts earned before check).
             </p>
@@ -226,7 +252,7 @@ export function ScenarioControls({
               Small practice (1–15 clinicians)
             </label>
             <p className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
-              Earns 3 points on measures with no benchmark, fewer than 20 patients, or incomplete data, and 1 IA activity instead of 2.
+              3-pt floor, +6 Quality bonus, 1 IA activity, and PI reweighted to 0% if not in file.
             </p>
           </div>
           <button
@@ -234,7 +260,7 @@ export function ScenarioControls({
             type="button"
             role="switch"
             aria-checked={options.smallPractice}
-            aria-label="Small practice 3-point floor for measures with no benchmark, fewer than 20 patients, or incomplete data, and 1 IA activity instead of 2"
+            aria-label="Small practice mode: 3-point floor, +6 Quality bonus, 1 IA activity, and PI reweighted to 0% if not in file"
             onClick={() => onChange({ smallPractice: !options.smallPractice })}
             className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 ${
               options.smallPractice
@@ -303,11 +329,26 @@ export function ScenarioControls({
 
         {weightsOpen ? (
           <div className="mt-2.5 space-y-3 border-l border-rule pl-3.5">
-            <div className="flex items-center justify-between text-[10.5px] text-ink-600">
-              <span>Weights adjust to total 100%</span>
-              <span className="font-mono font-semibold tabular-nums text-ink-700">
-                entered {weightSum}%
+            <div className="flex items-center justify-between gap-2 text-[10.5px] text-ink-600">
+              <span>
+                {piAutoReweighted
+                  ? 'Auto-reweighted (small practice)'
+                  : 'Weights adjust to total 100%'}
               </span>
+              <div className="flex shrink-0 items-center gap-2">
+                {hasCustomWeights ? (
+                  <button
+                    type="button"
+                    onClick={onResetWeights}
+                    className="font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-clinical-500"
+                  >
+                    Reset
+                  </button>
+                ) : null}
+                <span className="font-mono font-semibold tabular-nums text-ink-700">
+                  entered {weightSum}%
+                </span>
+              </div>
             </div>
             <RangeRow
               id="weight-quality"

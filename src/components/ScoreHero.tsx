@@ -29,9 +29,12 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
   const lostCliff = baseline.aboveThreshold && !score.aboveThreshold
   const hasSimulation = Math.abs(delta) > 1e-6
 
-  const rawAnimated = useAnimatedNumber(score.qualityRawPoints)
+  const rawAnimated = useAnimatedNumber(score.qualityTotalWithBonus)
   const gapAnimated = useAnimatedNumber(gap)
   const adjustAnimated = useAnimatedNumber(score.paymentAdjustmentPercent)
+  const qualityBonusCapped =
+    score.smallPracticeBonus > 0 &&
+    score.qualityRawPoints + score.smallPracticeBonus > score.qualityMaxPoints
 
   const cats = score.categories
   const segmentData = SEGMENTS.map((seg) => ({
@@ -181,6 +184,18 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                     ? `Top ${score.qualitySelection.countedCount} counted`
                     : 'Top 6 counted'}
               </span>
+              {score.smallPracticeBonus > 0 ? (
+                <span
+                  className="mt-0.5 block truncate text-[10px] font-medium text-clinical-700 tabular-nums"
+                  title={
+                    qualityBonusCapped
+                      ? `${fmtPoints(score.qualityRawPoints)} measure pts + ${score.smallPracticeBonus} small-practice bonus, capped at ${score.qualityMaxPoints}`
+                      : `${fmtPoints(score.qualityRawPoints)} measure pts + ${score.smallPracticeBonus} small-practice bonus`
+                  }
+                >
+                  Incl. +{score.smallPracticeBonus} small-practice bonus
+                </span>
+              ) : null}
             </div>
             <div className="min-w-0 px-3 py-3 sm:px-4">
               <span className="block text-[10.5px] font-medium text-ink-600">
@@ -217,9 +232,20 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               <span className="font-semibold text-ink-700">Score breakdown</span>
               <span
                 className="font-mono text-[10.5px] text-ink-600 tabular-nums"
-                title={score.weightsNormalized ? 'Weights adjusted to total 100%' : undefined}
+                title={
+                  score.piReweighted
+                    ? 'Small-practice automatic reweighting: PI shifted to Quality (40%) and IA (30%)'
+                    : score.weightsNormalized
+                      ? 'Weights adjusted to total 100%'
+                      : undefined
+                }
               >
                 {cats.quality.weight} / {cats.pi.weight} / {cats.ia.weight} / {cats.cost.weight}%
+                {score.piReweighted ? (
+                  <span className="ml-1.5 font-sans text-[10px] font-medium text-clinical-700">
+                    · PI reweighted
+                  </span>
+                ) : null}
               </span>
             </div>
             <div
@@ -227,22 +253,24 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               role="img"
               aria-label={`Stacked contribution: Quality ${fmtNumber(cats.quality.weightedPoints, 1)}, PI ${fmtNumber(cats.pi.weightedPoints, 1)}, IA ${fmtNumber(cats.ia.weightedPoints, 1)}, Cost ${fmtNumber(cats.cost.weightedPoints, 1)}`}
             >
-              {stackedSegments.map((seg) => (
-                <div
-                  key={seg.key}
-                  className="bar-segment pointer-events-none absolute inset-0"
-                  style={{ transform: `translateX(${seg.start}%)` }}
-                >
+              {stackedSegments
+                .filter((seg) => seg.extent > 0)
+                .map((seg) => (
                   <div
-                    className="bar-segment pointer-events-auto h-full w-full origin-left"
-                    style={{
-                      transform: `scaleX(${seg.extent / 100})`,
-                      backgroundColor: seg.color,
-                    }}
-                    title={`${seg.label}: ${fmtNumber(seg.catScore, 1)} × ${seg.weight}% = ${fmtNumber(seg.weighted, 1)} pts`}
-                  />
-                </div>
-              ))}
+                    key={seg.key}
+                    className="bar-segment pointer-events-none absolute inset-0"
+                    style={{ transform: `translateX(${seg.start}%)` }}
+                  >
+                    <div
+                      className="bar-segment pointer-events-auto h-full w-full origin-left"
+                      style={{
+                        transform: `scaleX(${seg.extent / 100})`,
+                        backgroundColor: seg.color,
+                      }}
+                      title={`${seg.label}: ${fmtNumber(seg.catScore, 1)} × ${seg.weight}% = ${fmtNumber(seg.weighted, 1)} pts`}
+                    />
+                  </div>
+                ))}
               {/* Threshold marker */}
               <div
                 className="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-ink-900"
@@ -278,19 +306,30 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               ))}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] tabular-nums">
-              {segmentData.map((seg) => (
-                <span key={seg.key} className="inline-flex items-center gap-1.5">
+              {segmentData.map((seg) => {
+                const zeroWeight = seg.weight === 0
+                return (
                   <span
-                    className="h-2 w-2 shrink-0 rounded-[2px]"
-                    style={{ backgroundColor: seg.color }}
-                    aria-hidden="true"
-                  />
-                  <span className="font-medium text-ink-600">{seg.label}</span>
-                  <span className="font-mono font-semibold text-ink-900">
-                    {fmtNumber(seg.weighted, 1)}
+                    key={seg.key}
+                    className={`inline-flex items-center gap-1.5 ${zeroWeight ? 'opacity-55' : ''}`}
+                    title={
+                      zeroWeight && seg.key === 'pi' && score.piReweighted
+                        ? 'Reweighted to 0% (small practice without PI data)'
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-[2px]"
+                      style={{ backgroundColor: seg.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-medium text-ink-600">{seg.label}</span>
+                    <span className="font-mono font-semibold text-ink-900">
+                      {fmtNumber(seg.weighted, 1)}
+                    </span>
                   </span>
-                </span>
-              ))}
+                )
+              })}
             </div>
           </div>
         </div>

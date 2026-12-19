@@ -5,6 +5,8 @@ import {
   DEFAULT_SCORING_OPTIONS,
   DEFAULT_WEIGHTS,
   QUALITY_WEIGHT_MAX_POINTS,
+  SMALL_PRACTICE_QUALITY_BONUS,
+  SMALL_PRACTICE_WEIGHTS,
   TOPPED_OUT_CAP_POINTS,
   cmsPartialPoints,
   getEligible,
@@ -14,6 +16,7 @@ import {
   paymentAdjustmentPercent,
   percentileAnchors,
   pointsFromPercentiles,
+  resolveEffectiveWeights,
   scoreMeasures,
   type ScoringMeasureInput,
 } from '../scorer'
@@ -550,17 +553,27 @@ describe('scoreMeasures — top six, composite, and weights', () => {
     expect(score.gapToThreshold).toBeCloseTo(75 - 54.55, 4)
   })
 
-  it('applies the small-practice floor to quality totals and the composite', () => {
+  it('applies the small-practice floor, +6 Quality bonus, and auto PI reweighting when PI is omitted', () => {
     const inputs = [input(UUID.m102, { DENOM: 100, NUMER: 95 })]
     const standard = scoreMeasures(inputs, cmsData)
     const small = scoreMeasures(inputs, cmsData, { smallPractice: true })
 
     expect(standard.qualityRawPoints).toBe(0)
+    expect(standard.smallPracticeBonus).toBe(0)
+    expect(standard.qualityTotalWithBonus).toBe(0)
     expect(standard.compositeScore).toBe(50)
+    expect(standard.piReweighted).toBe(false)
+    expect(standard.piReweightReason).toBe('standard')
+
     expect(small.qualityRawPoints).toBe(3)
-    expect(small.qualityCategoryScore).toBe(5)
-    // 5*0.3 + 50 = 51.5
-    expect(small.compositeScore).toBe(51.5)
+    expect(small.smallPracticeBonus).toBe(6)
+    expect(small.qualityTotalWithBonus).toBe(9)
+    expect(small.qualityCategoryScore).toBe(15)
+    expect(small.weightsUsed).toEqual(SMALL_PRACTICE_WEIGHTS)
+    expect(small.piReweighted).toBe(true)
+    expect(small.piReweightReason).toBe('small-practice-auto')
+    // (3 + 6) / 60 * 100 = 15; 15*0.4 + 80*0 + 60*0.3 + 70*0.3 = 6 + 0 + 18 + 21 = 45
+    expect(small.compositeScore).toBe(45)
     expect(small.smallPractice).toBe(true)
   })
 
@@ -829,5 +842,114 @@ describe('CMS 2026 Top-6 Quality selection rules', () => {
       missingOutcomeOrHighPriority: true,
       countedCount: 5,
     })
+  })
+})
+
+describe('CMS 2026 small-practice bonus and automatic PI reweighting', () => {
+  it('resolveEffectiveWeights handles standard, auto-reweight, voluntary PI, and custom overrides', () => {
+    expect(resolveEffectiveWeights({})).toEqual({
+      weights: DEFAULT_WEIGHTS,
+      piReweighted: false,
+      piReweightReason: 'standard',
+    })
+    expect(resolveEffectiveWeights({ smallPractice: true, piSubmitted: false })).toEqual({
+      weights: SMALL_PRACTICE_WEIGHTS,
+      piReweighted: true,
+      piReweightReason: 'small-practice-auto',
+    })
+    expect(resolveEffectiveWeights({ smallPractice: true, piSubmitted: true })).toEqual({
+      weights: DEFAULT_WEIGHTS,
+      piReweighted: false,
+      piReweightReason: 'small-practice-pi-submitted',
+    })
+    const custom = { quality: 50, pi: 10, ia: 20, cost: 20 }
+    expect(resolveEffectiveWeights({ smallPractice: true, piSubmitted: false, customWeights: custom })).toEqual({
+      weights: custom,
+      piReweighted: false,
+      piReweightReason: 'custom',
+    })
+    expect(
+      resolveEffectiveWeights({ smallPractice: true, piSubmitted: false, customWeights: DEFAULT_WEIGHTS }),
+    ).toEqual({
+      weights: DEFAULT_WEIGHTS,
+      piReweighted: false,
+      piReweightReason: 'custom',
+    })
+    expect(resolveEffectiveWeights({ smallPractice: false, customWeights: DEFAULT_WEIGHTS })).toEqual({
+      weights: DEFAULT_WEIGHTS,
+      piReweighted: false,
+      piReweightReason: 'standard',
+    })
+  })
+
+  it('awards 0 bonus when 0 quality measures are submitted even in small-practice mode', () => {
+    const score = scoreMeasures([], cmsData, { smallPractice: true })
+
+    expect(SMALL_PRACTICE_QUALITY_BONUS).toBe(6)
+    expect(score.qualityRawPoints).toBe(0)
+    expect(score.smallPracticeBonus).toBe(0)
+    expect(score.qualityTotalWithBonus).toBe(0)
+    expect(score.qualityCategoryScore).toBe(0)
+    expect(score.weightsUsed).toEqual(SMALL_PRACTICE_WEIGHTS)
+    expect(score.piReweighted).toBe(true)
+    expect(score.piReweightReason).toBe('small-practice-auto')
+    // 0*0.4 + 80*0 + 60*0.3 + 70*0.3 = 39
+    expect(score.compositeScore).toBe(39)
+  })
+
+  it('caps qualityTotalWithBonus at 60 (100%) when Quality is already at 60/60', () => {
+    const score = scoreMeasures(
+      [
+        input(UUID.m001, { DENOM: 50, NUMER: 0 }),
+        input(UUID.m005, { DENOM: 100, NUMER: 100 }),
+        input(UUID.m009, { DENOM: 100, NUMER: 100 }),
+        input(UUID.m134, { DENOM: 100, NUMER: 100 }),
+        input(UUID.m143, { DENOM: 50, NUMER: 50 }),
+        input(UUID.m236, { DENOM: 100, NUMER: 100 }),
+      ],
+      cmsData,
+      { smallPractice: true },
+    )
+
+    expect(score.qualityRawPoints).toBe(60)
+    expect(score.smallPracticeBonus).toBe(6)
+    expect(score.qualityTotalWithBonus).toBe(60)
+    expect(score.qualityCategoryScore).toBe(100)
+    expect(score.weightsUsed).toEqual(SMALL_PRACTICE_WEIGHTS)
+    // 100*0.4 + 80*0 + 60*0.3 + 70*0.3 = 40 + 18 + 21 = 79
+    expect(score.compositeScore).toBe(79)
+  })
+
+  it('keeps standard 30/25/15/30 weights when PI is submitted, while still applying the +6 Quality bonus', () => {
+    const score = scoreMeasures([input(UUID.m005, { DENOM: 40, NUMER: 36 })], cmsData, {
+      smallPractice: true,
+      piSubmitted: true,
+    })
+
+    expect(score.qualityRawPoints).toBe(9.1)
+    expect(score.smallPracticeBonus).toBe(6)
+    expect(score.qualityTotalWithBonus).toBe(15.1)
+    expect(score.qualityCategoryScore).toBeCloseTo((15.1 / 60) * 100, 4)
+    expect(score.weightsUsed).toEqual(DEFAULT_WEIGHTS)
+    expect(score.piReweighted).toBe(false)
+    expect(score.piReweightReason).toBe('small-practice-pi-submitted')
+    // (15.1/60)*100*0.3 + 80*0.25 + 60*0.15 + 70*0.3 = 7.55 + 50 = 57.55
+    expect(score.compositeScore).toBeCloseTo(57.55, 4)
+  })
+
+  it('respects custom weights in small-practice mode while still applying the +6 Quality bonus', () => {
+    const custom = { quality: 50, pi: 10, ia: 20, cost: 20 }
+    const score = scoreMeasures([input(UUID.m005, { DENOM: 40, NUMER: 36 })], cmsData, {
+      smallPractice: true,
+      customWeights: custom,
+    })
+
+    expect(score.smallPracticeBonus).toBe(6)
+    expect(score.qualityTotalWithBonus).toBe(15.1)
+    expect(score.weightsUsed).toEqual(custom)
+    expect(score.piReweighted).toBe(false)
+    expect(score.piReweightReason).toBe('custom')
+    // (15.1/60)*100*0.5 + 80*0.1 + 60*0.2 + 70*0.2 = 12.5833 + 8 + 12 + 14 = 46.5833
+    expect(score.compositeScore).toBeCloseTo(46.5833, 4)
   })
 })

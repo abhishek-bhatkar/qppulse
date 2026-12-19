@@ -155,9 +155,19 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   const qualityCountText = qSel.missingOutcomeOrHighPriority
     ? `${qSel.countedCount} counted + 1 missing required slot (0 pts)`
     : `${qSel.countedCount} counted`
-  lines.push(
-    `- Quality: ${fmtNumber(score.qualityRawPoints, 1)} / ${score.qualityMaxPoints} points (${qualityCountText}${qSel.extraCount > 0 ? `, ${qSel.extraCount} backup` : ''}; category score ${fmtNumber(score.qualityCategoryScore, 1)})`,
-  )
+  if (score.smallPracticeBonus > 0) {
+    const bonusNote =
+      score.qualityRawPoints + score.smallPracticeBonus > score.qualityMaxPoints
+        ? `${fmtNumber(score.qualityRawPoints, 1)} measure pts + ${score.smallPracticeBonus} small-practice bonus, capped at ${score.qualityMaxPoints}`
+        : `${fmtNumber(score.qualityRawPoints, 1)} measure pts + ${score.smallPracticeBonus} small-practice bonus`
+    lines.push(
+      `- Quality: ${fmtNumber(score.qualityTotalWithBonus, 1)} / ${score.qualityMaxPoints} points (${bonusNote}; ${qualityCountText}${qSel.extraCount > 0 ? `, ${qSel.extraCount} backup` : ''}; category score ${fmtNumber(score.qualityCategoryScore, 1)})`,
+    )
+  } else {
+    lines.push(
+      `- Quality: ${fmtNumber(score.qualityRawPoints, 1)} / ${score.qualityMaxPoints} points (${qualityCountText}${qSel.extraCount > 0 ? `, ${qSel.extraCount} backup` : ''}; category score ${fmtNumber(score.qualityCategoryScore, 1)})`,
+    )
+  }
   if (qSel.missingOutcomeOrHighPriority) {
     lines.push(
       '- Quality selection rule: **Missing outcome or high-priority measure** — at most 5 measures count and 1 slot scores 0.',
@@ -177,10 +187,20 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
       `- Selection adjustment: Kept Measure ${requiredMeasure.measureId ?? requiredMeasure.uuid} (${qSel.hasOutcomeMeasure ? 'outcome' : 'high priority'}) and moved ${moved} out of the top 6.`,
     )
   }
+  const weightModeNote =
+    score.piReweightReason === 'small-practice-auto'
+      ? ' (auto-reweighted for small practice without PI data)'
+      : score.piReweightReason === 'small-practice-pi-submitted'
+        ? ' (standard weights kept because voluntary PI data is in this file)'
+        : score.piReweightReason === 'custom'
+          ? ' (custom weights)'
+          : ''
   lines.push(
-    `- Category weights used: Quality ${score.categories.quality.weight}% · PI ${score.categories.pi.weight}% · IA ${score.categories.ia.weight}% · Cost ${score.categories.cost.weight}%${score.weightsNormalized ? ' (adjusted to total 100%)' : ''}`,
+    `- Category weights used: Quality ${score.categories.quality.weight}% · PI ${score.categories.pi.weight}% · IA ${score.categories.ia.weight}% · Cost ${score.categories.cost.weight}%${weightModeNote}${score.weightsNormalized ? ' (adjusted to total 100%)' : ''}`,
   )
-  lines.push(`- Small-practice 3-point floor: ${options.smallPractice ? 'On' : 'Off'}`)
+  lines.push(
+    `- Small-practice mode: ${options.smallPractice ? `On (3-point floor${score.smallPracticeBonus > 0 ? `, +${score.smallPracticeBonus} Quality bonus` : ''}, 1 IA activity)` : 'Off'}`,
+  )
   lines.push(
     `- Assumed data completeness: ${options.completenessPercent}% (CMS minimum ${meta.dataCompletenessThreshold}%)`,
   )

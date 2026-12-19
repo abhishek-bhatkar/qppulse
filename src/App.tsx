@@ -37,9 +37,20 @@ import { SampleSwitcher, UploadTrigger, WorkspaceDropOverlay } from './component
 import { scoreIa, scorePi } from './core/piIaScorer'
 import { parseQrda } from './core/qrdaParser'
 import { buildReadinessReport } from './core/readiness2027'
-import { DEFAULT_SCORING_OPTIONS, DEFAULT_WEIGHTS, type ScoringMeasureInput } from './core/scorer'
+import {
+  DEFAULT_SCORING_OPTIONS,
+  DEFAULT_WEIGHTS,
+  resolveEffectiveWeights,
+  type ScoringMeasureInput,
+} from './core/scorer'
 import { rankRoi, simulate } from './core/simulator'
-import type { EcqmData, PiIaData, ScoringOptions, SimulationAdjustment } from './core/types'
+import type {
+  EcqmData,
+  PiIaData,
+  ScoringOptions,
+  ScoringWeights,
+  SimulationAdjustment,
+} from './core/types'
 import { summarizeFindings, validateQrda } from './core/validator'
 import { buildActionPlanMarkdown } from './lib/actionPlan'
 import { SAMPLE_FILES } from './lib/constants'
@@ -134,6 +145,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('overview')
   const [adjustments, setAdjustments] = useState<SimulationAdjustment>({})
   const [options, setOptions] = useState<ScoringOptions>(() => defaultOptions())
+  const [customWeights, setCustomWeights] = useState<ScoringWeights | null>(null)
   const [piManualOverride, setPiManualOverride] = useState<number | null>(null)
   const [iaManualOverride, setIaManualOverride] = useState<number | null>(null)
   const [partBRevenue, setPartBRevenue] = useState(DEFAULT_PART_B_REVENUE)
@@ -186,6 +198,7 @@ export default function App() {
         setActiveSampleId(SAMPLE_FILES[0].id)
         setAdjustments({})
         setOptions(defaultOptions())
+        setCustomWeights(null)
         setPiManualOverride(null)
         setIaManualOverride(null)
         setPartBRevenue(DEFAULT_PART_B_REVENUE)
@@ -227,6 +240,7 @@ export default function App() {
   const resetForSource = useCallback(() => {
     setAdjustments({})
     setOptions(defaultOptions())
+    setCustomWeights(null)
     setPiManualOverride(null)
     setIaManualOverride(null)
     setPartBRevenue(DEFAULT_PART_B_REVENUE)
@@ -354,13 +368,37 @@ export default function App() {
     })
   }, [parsed, piIaData, options.smallPractice])
 
+  const piSubmitted = Boolean(parsed?.ok && parsed.piSectionPresent && parsed.piMeasures.length > 0)
+
+  const resolvedWeights = useMemo(
+    () =>
+      resolveEffectiveWeights({
+        smallPractice: options.smallPractice,
+        piSubmitted,
+        customWeights,
+      }),
+    [options.smallPractice, piSubmitted, customWeights],
+  )
+
   const effectiveOptions = useMemo<ScoringOptions>(
     () => ({
       ...options,
+      weights: resolvedWeights.weights,
+      piSubmitted,
+      customWeights,
       piScore: piManualOverride ?? (piResult ? piResult.effectiveScore : options.piScore),
       iaScore: iaManualOverride ?? (iaResult ? iaResult.score : options.iaScore),
     }),
-    [options, piManualOverride, iaManualOverride, piResult, iaResult],
+    [
+      options,
+      resolvedWeights.weights,
+      piSubmitted,
+      customWeights,
+      piManualOverride,
+      iaManualOverride,
+      piResult,
+      iaResult,
+    ],
   )
 
   const findings = useMemo(() => {
@@ -452,7 +490,15 @@ export default function App() {
   }, [])
 
   const handleOptionsChange = useCallback((patch: Partial<ScoringOptions>) => {
+    if (patch.weights !== undefined) {
+      setCustomWeights(patch.weights)
+    }
     setOptions((prev) => ({ ...prev, ...patch }))
+  }, [])
+
+  const handleResetWeights = useCallback(() => {
+    setCustomWeights(null)
+    setOptions((prev) => ({ ...prev, weights: { ...DEFAULT_WEIGHTS } }))
   }, [])
 
   const handlePiChange = useCallback(
@@ -476,6 +522,7 @@ export default function App() {
 
   const handleResetScenario = useCallback(() => {
     setOptions(defaultOptions())
+    setCustomWeights(null)
     setPiManualOverride(null)
     setIaManualOverride(null)
   }, [])
@@ -972,6 +1019,11 @@ export default function App() {
                             </h3>
                             <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
                               {fmtPoints(simulation.score.qualityRawPoints)} / {simulation.score.qualityMaxPoints} pts
+                              {simulation.score.smallPracticeBonus > 0 ? (
+                                <span className="ml-1.5 font-sans text-[10.5px] font-medium text-clinical-700">
+                                  (+{simulation.score.smallPracticeBonus} bonus → {fmtPoints(simulation.score.qualityTotalWithBonus)})
+                                </span>
+                              ) : null}
                             </span>
                           </div>
                           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1072,11 +1124,13 @@ export default function App() {
                           iaResult={iaResult}
                           piManualOverride={piManualOverride}
                           iaManualOverride={iaManualOverride}
+                          hasCustomWeights={customWeights !== null}
                           onChange={handleOptionsChange}
                           onPiChange={handlePiChange}
                           onIaChange={handleIaChange}
                           onResetPiOverride={handleResetPiOverride}
                           onResetIaOverride={handleResetIaOverride}
+                          onResetWeights={handleResetWeights}
                           onReset={handleResetScenario}
                         />
                         <Suspense fallback={<ChartSkeleton />}>

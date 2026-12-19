@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseQrda } from '../qrdaParser'
-import type { ScoringMeasureInput } from '../scorer'
+import { scoreIa, scorePi } from '../piIaScorer'
+import { DEFAULT_WEIGHTS, SMALL_PRACTICE_WEIGHTS, type ScoringMeasureInput } from '../scorer'
 import { applyClosures, rankRoi, simulate } from '../simulator'
-import { cmsData, makeData, sampleXml, UUID } from './fixtures'
+import { cmsData, makeData, piIaData, sampleXml, UUID } from './fixtures'
 
 function inputsForSample(fileName: string, raw?: string) {
   const parsed = parseQrda(raw ?? sampleXml(fileName))
@@ -274,7 +275,13 @@ describe('simulate — at-risk primary care sample', () => {
     const small = simulate(inputs, cmsData, {}, { completenessPercent: 70, smallPractice: true })
     expect(small.measures.every((m) => m.status === 'incomplete-data' && m.points === 3)).toBe(true)
     expect(small.score.qualityRawPoints).toBe(18)
-    expect(small.score.compositeScore).toBeCloseTo(59, 6)
+    expect(small.score.smallPracticeBonus).toBe(6)
+    expect(small.score.qualityTotalWithBonus).toBe(24)
+    expect(small.score.qualityCategoryScore).toBe(40)
+    expect(small.score.weightsUsed).toEqual(SMALL_PRACTICE_WEIGHTS)
+    expect(small.score.piReweighted).toBe(true)
+    // (18 + 6) / 60 * 100 = 40; 40*0.4 + 80*0 + 60*0.3 + 70*0.3 = 16 + 0 + 18 + 21 = 55
+    expect(small.score.compositeScore).toBeCloseTo(55, 6)
   })
 
   it('passes scenario weights through to the composite', () => {
@@ -544,5 +551,92 @@ describe('rankRoi', () => {
     const costOnly = rankRoi(inputs, cmsData, {}, { weights: { quality: 0, pi: 100, ia: 0, cost: 0 } })
     expect(costOnly.best).toBeNull()
     expect(costOnly.entries.every((e) => e.compositePerClosure === null)).toBe(true)
+  })
+
+  it('applies the +6 bonus and 60-point cap accurately in simulate and rankRoi', () => {
+    const data = makeData([
+      { measureId: '501', eMeasureUuid: '50000000-0000-4000-8000-000000000501', measureType: 'outcome', isHighPriority: true },
+      { measureId: '502', eMeasureUuid: '50000000-0000-4000-8000-000000000502' },
+      { measureId: '503', eMeasureUuid: '50000000-0000-4000-8000-000000000503' },
+      { measureId: '504', eMeasureUuid: '50000000-0000-4000-8000-000000000504' },
+      { measureId: '505', eMeasureUuid: '50000000-0000-4000-8000-000000000505' },
+      { measureId: '506', eMeasureUuid: '50000000-0000-4000-8000-000000000506' },
+    ])
+    // Case 1: raw total = 53.5 -> with +6 bonus = 59.5 (0.5 headroom before the 60 cap).
+    // Closing 501 from 3.5 (25%) to 4.5 (35%) adds +1.0 raw, but only +0.5 effective before cap:
+    // 0.5 / 60 * 100 * 0.40 = 0.3333 composite pts (NOT 0.6667!).
+    const nearCapInputs: ScoringMeasureInput[] = [
+      { eMeasureUuid: '50000000-0000-4000-8000-000000000501', populations: { DENOM: 100, NUMER: 25 } }, // 3.5
+      { eMeasureUuid: '50000000-0000-4000-8000-000000000502', populations: { DENOM: 100, NUMER: 90 } }, // 10
+      { eMeasureUuid: '50000000-0000-4000-8000-000000000503', populations: { DENOM: 100, NUMER: 90 } }, // 10
+      { eMeasureUuid: '50000000-0000-4000-8000-000000000504', populations: { DENOM: 100, NUMER: 90 } }, // 10
+      { eMeasureUuid: '50000000-0000-4000-8000-000000000505', populations: { DENOM: 100, NUMER: 90 } }, // 10
+      { eMeasureUuid: '50000000-0000-4000-8000-000000000506', populations: { DENOM: 100, NUMER: 90 } }, // 10
+    ]
+    const nearCapSim = simulate(
+      nearCapInputs,
+      data,
+      { '50000000-0000-4000-8000-000000000501#0': 10 },
+      { smallPractice: true },
+    )
+    expect(nearCapSim.baseline.qualityRawPoints).toBe(53.5)
+    expect(nearCapSim.baseline.qualityTotalWithBonus).toBe(59.5)
+    expect(nearCapSim.score.qualityRawPoints).toBe(54.5)
+    expect(nearCapSim.score.qualityTotalWithBonus).toBe(60)
+    expect(nearCapSim.compositeDelta).toBeCloseTo((0.5 / 60) * 40, 4)
+
+    const nearCapRoi = rankRoi(nearCapInputs, data, {}, { smallPractice: true })
+    expect(nearCapRoi.best?.measureId).toBe('501')
+    expect(nearCapRoi.best?.compositeDeltaAtHalfPoint).toBeCloseTo((0.5 / 60) * 40, 4)
+    expect(nearCapRoi.best?.compositeDeltaAtOnePoint).toBeCloseTo((0.5 / 60) * 40, 4)
+
+    // Case 2: raw total = 56 -> with +6 bonus already capped at 60/60; closing gaps yields 0 composite delta.
+    const alreadyCappedInputs: ScoringMeasureInput[] = [
+      { eMeasureUuid: '50000000-0000-4000-8000-000000000501', populations: { DENOM: 100, NUMER: 50 } }, // 6
+      ...nearCapInputs.slice(1),
+    ]
+    const cappedRoi = rankRoi(alreadyCappedInputs, data, {}, { smallPractice: true })
+    expect(cappedRoi.best).toBeNull()
+    expect(cappedRoi.entries[0].compositeDeltaAtOnePoint).toBe(0)
+    expect(cappedRoi.entries[0].compositePerClosure).toBeNull()
+    expect(cappedRoi.entries[0].reason).toMatch(/already capped at 60\/60 points/)
+  })
+
+  it('keeps standard weights and applies +6 bonus and 1-activity IA on complete-with-pi-ia.xml in small-practice mode', () => {
+    const { parsed, inputs } = inputsForSample('complete-with-pi-ia.xml')
+    const pi = scorePi(parsed.piMeasures, piIaData, {
+      sectionPresent: parsed.piSectionPresent,
+      reportingPeriod: parsed.piReportingPeriod,
+    })
+    const iaStd = scoreIa(parsed.iaMeasures, piIaData, {
+      smallPractice: false,
+      sectionPresent: parsed.iaSectionPresent,
+      reportingPeriod: parsed.iaReportingPeriod,
+    })
+    const iaSmall = scoreIa(parsed.iaMeasures, piIaData, {
+      smallPractice: true,
+      sectionPresent: parsed.iaSectionPresent,
+      reportingPeriod: parsed.iaReportingPeriod,
+    })
+    const piSubmitted = parsed.piSectionPresent && parsed.piMeasures.length > 0
+
+    const stdSim = simulate(inputs, cmsData, {}, { piScore: pi.effectiveScore, iaScore: iaStd.score, piSubmitted })
+    const smallSim = simulate(
+      inputs,
+      cmsData,
+      {},
+      { smallPractice: true, piScore: pi.effectiveScore, iaScore: iaSmall.score, piSubmitted },
+    )
+
+    expect(iaSmall.requiredCount).toBe(1)
+    expect(smallSim.score.smallPracticeBonus).toBe(6)
+    expect(smallSim.score.qualityRawPoints).toBe(stdSim.score.qualityRawPoints)
+    expect(smallSim.score.qualityTotalWithBonus).toBeCloseTo(
+      Math.min(60, stdSim.score.qualityRawPoints + 6),
+      4,
+    )
+    expect(smallSim.score.weightsUsed).toEqual(DEFAULT_WEIGHTS)
+    expect(smallSim.score.piReweighted).toBe(false)
+    expect(smallSim.score.piReweightReason).toBe('small-practice-pi-submitted')
   })
 })

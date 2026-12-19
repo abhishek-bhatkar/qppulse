@@ -6,6 +6,7 @@ import {
   type MeasureScoreStatus,
   type MeasureSelectionReason,
   type PercentileMap,
+  type PiReweightReason,
   type PopulationCounts,
   type QualitySelectionSummary,
   type ScoreResult,
@@ -20,6 +21,7 @@ export const DECILE_MAX = 90
 export const MAX_POINTS_PER_MEASURE = 10
 export const TOPPED_OUT_CAP_POINTS = 7
 export const SMALL_PRACTICE_FLOOR_POINTS = 3
+export const SMALL_PRACTICE_QUALITY_BONUS = 6
 export const MAX_PAYMENT_ADJUSTMENT = 9
 
 export const DEFAULT_WEIGHTS: ScoringWeights = {
@@ -27,6 +29,81 @@ export const DEFAULT_WEIGHTS: ScoringWeights = {
   pi: 25,
   ia: 15,
   cost: 30,
+}
+
+export const SMALL_PRACTICE_WEIGHTS: ScoringWeights = {
+  quality: 40,
+  pi: 0,
+  ia: 30,
+  cost: 30,
+}
+
+export interface EffectiveWeightsResolution {
+  weights: ScoringWeights
+  piReweighted: boolean
+  piReweightReason: PiReweightReason
+}
+
+function weightsMatch(a: ScoringWeights, b: ScoringWeights): boolean {
+  return (
+    Math.abs(a.quality - b.quality) < 1e-9 &&
+    Math.abs(a.pi - b.pi) < 1e-9 &&
+    Math.abs(a.ia - b.ia) < 1e-9 &&
+    Math.abs(a.cost - b.cost) < 1e-9
+  )
+}
+
+/**
+ * Resolve effective CMS 2026 category weights.
+ * Explicit custom weights always win. Otherwise small practices without PI data
+ * submitted automatically shift to 40 / 0 / 30 / 30; submitting PI data keeps
+ * the standard 30 / 25 / 15 / 30 weights.
+ */
+export function resolveEffectiveWeights(options: {
+  smallPractice?: boolean
+  piSubmitted?: boolean
+  customWeights?: ScoringWeights | null
+}): EffectiveWeightsResolution {
+  const smallPractice = Boolean(options.smallPractice)
+  const piSubmitted = Boolean(options.piSubmitted)
+  const customWeights = options.customWeights ?? null
+
+  if (customWeights !== null) {
+    if (!smallPractice && weightsMatch(customWeights, DEFAULT_WEIGHTS)) {
+      return {
+        weights: { ...DEFAULT_WEIGHTS },
+        piReweighted: false,
+        piReweightReason: 'standard',
+      }
+    }
+    return {
+      weights: { ...customWeights },
+      piReweighted: false,
+      piReweightReason: 'custom',
+    }
+  }
+
+  if (smallPractice && !piSubmitted) {
+    return {
+      weights: { ...SMALL_PRACTICE_WEIGHTS },
+      piReweighted: true,
+      piReweightReason: 'small-practice-auto',
+    }
+  }
+
+  if (smallPractice && piSubmitted) {
+    return {
+      weights: { ...DEFAULT_WEIGHTS },
+      piReweighted: false,
+      piReweightReason: 'small-practice-pi-submitted',
+    }
+  }
+
+  return {
+    weights: { ...DEFAULT_WEIGHTS },
+    piReweighted: false,
+    piReweightReason: 'standard',
+  }
 }
 
 /**
@@ -432,6 +509,15 @@ export function scoreMeasures(
   const threshold = Number.isFinite(options.threshold) ? options.threshold : data._meta.performanceThreshold
   const completenessPercent = clamp(options.completenessPercent, 0, 100)
   const smallPractice = Boolean(options.smallPractice)
+  const piSubmitted = Boolean(options.piSubmitted)
+  const resolvedWeights = resolveEffectiveWeights({
+    smallPractice,
+    piSubmitted,
+    customWeights:
+      optionsInput.customWeights !== undefined
+        ? optionsInput.customWeights
+        : (optionsInput.weights ?? null),
+  })
 
   const scores = inputs.map((input, index) =>
     buildMeasureScore(
@@ -575,13 +661,18 @@ export function scoreMeasures(
     finalScores.filter((s) => s.inTopSix).reduce((sum, s) => sum + s.points, 0),
     4,
   )
+  const smallPracticeBonus = smallPractice && scores.length > 0 ? SMALL_PRACTICE_QUALITY_BONUS : 0
+  const qualityTotalWithBonus = Math.min(
+    QUALITY_WEIGHT_MAX_POINTS,
+    roundTo(qualityRaw + smallPracticeBonus, 4),
+  )
   const qualityCategoryScore = clamp(
-    (qualityRaw / QUALITY_WEIGHT_MAX_POINTS) * 100,
+    (qualityTotalWithBonus / QUALITY_WEIGHT_MAX_POINTS) * 100,
     0,
     100,
   )
 
-  const { weights, normalized, sum } = normalizeWeights(options.weights)
+  const { weights, normalized, sum } = normalizeWeights(resolvedWeights.weights)
   const divisor = sum > 0 ? sum : 100
   const pw = {
     quality: weights.quality / divisor,
@@ -616,6 +707,8 @@ export function scoreMeasures(
     topSixKeys: countedEntries.map((e) => e.score.scoreKey),
     qualitySelection,
     qualityRawPoints: qualityRaw,
+    smallPracticeBonus,
+    qualityTotalWithBonus,
     qualityMaxPoints: QUALITY_WEIGHT_MAX_POINTS,
     qualityCategoryScore: roundTo(qualityCategoryScore, 4),
     categories,
@@ -626,6 +719,8 @@ export function scoreMeasures(
     paymentAdjustmentPercent: roundTo(paymentAdjustmentPercent(compositeScore, threshold), 4),
     weightsUsed: weights,
     weightsNormalized: normalized,
+    piReweighted: resolvedWeights.piReweighted,
+    piReweightReason: resolvedWeights.piReweightReason,
     smallPractice,
     completenessPercent,
   }

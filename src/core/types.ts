@@ -389,6 +389,12 @@ export interface ScoringWeights {
   cost: number
 }
 
+export type PiReweightReason =
+  | 'small-practice-auto'
+  | 'small-practice-pi-submitted'
+  | 'custom'
+  | 'standard'
+
 export interface ScoringOptions {
   weights: ScoringWeights
   /** PI category score, 0-100. */
@@ -397,8 +403,12 @@ export interface ScoringOptions {
   iaScore: number
   /** Cost category score, 0-100. */
   costScore: number
-  /** Small-practice toggle: 3-point floor for eligible measures. */
+  /** Small-practice toggle: 3-point floor, +6 Quality bonus, and auto PI reweighting when PI is omitted. */
   smallPractice: boolean
+  /** True when PI data is submitted in the source file (nullifies small-practice auto PI reweighting). */
+  piSubmitted?: boolean
+  /** Explicit user-customized category weights, or null to follow automatic rules. */
+  customWeights?: ScoringWeights | null
   /** Assumed all-payer data completeness, 0-100 (default 100). */
   completenessPercent: number
   /** Performance threshold (default 75.0). */
@@ -477,6 +487,8 @@ export interface ScoreResult {
   topSixKeys: string[]
   qualitySelection: QualitySelectionSummary
   qualityRawPoints: number
+  smallPracticeBonus: number
+  qualityTotalWithBonus: number
   qualityMaxPoints: number
   qualityCategoryScore: number
   categories: {
@@ -492,6 +504,8 @@ export interface ScoreResult {
   paymentAdjustmentPercent: number
   weightsUsed: ScoringWeights
   weightsNormalized: boolean
+  piReweighted: boolean
+  piReweightReason: PiReweightReason
   smallPractice: boolean
   completenessPercent: number
 }

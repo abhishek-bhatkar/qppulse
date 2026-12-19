@@ -19,6 +19,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
   const categories = score.categories
   const rows = [
     {
+      key: 'quality',
       name: 'Quality',
       score: categories.quality.score,
       weight: categories.quality.weight,
@@ -26,6 +27,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
       color: COLORS.quality,
     },
     {
+      key: 'pi',
       name: 'PI',
       score: categories.pi.score,
       weight: categories.pi.weight,
@@ -33,6 +35,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
       color: COLORS.pi,
     },
     {
+      key: 'ia',
       name: 'IA',
       score: categories.ia.score,
       weight: categories.ia.weight,
@@ -40,6 +43,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
       color: COLORS.ia,
     },
     {
+      key: 'cost',
       name: 'Cost',
       score: categories.cost.score,
       weight: categories.cost.weight,
@@ -107,7 +111,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
               isAnimationActive={false}
             >
               {rows.map((row) => (
-                <Cell key={row.name} fill={row.color} />
+                <Cell key={row.key} fill={row.color} fillOpacity={row.weight === 0 ? 0.25 : 1} />
               ))}
             </Bar>
           </BarChart>
@@ -116,7 +120,12 @@ export default function CategoryChart({ score }: CategoryChartProps) {
 
       <div className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-1.5 border-t border-rule-soft pt-3 text-[10.5px] tabular-nums">
         {rows.map((row) => (
-          <div key={row.name} className="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5">
+          <div
+            key={row.key}
+            className={`flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 ${
+              row.weight === 0 ? 'opacity-60' : ''
+            }`}
+          >
             <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-ink-600">
               <span
                 className="h-2 w-2 shrink-0 rounded-[2px]"
@@ -126,7 +135,9 @@ export default function CategoryChart({ score }: CategoryChartProps) {
               {row.name}
             </span>
             <span className="whitespace-nowrap font-mono font-semibold text-ink-800">
-              {row.weight}% · {fmtNumber(row.weighted, 1)} pts
+              {row.key === 'pi' && score.piReweighted
+                ? '0% · reweighted'
+                : `${row.weight}% · ${fmtNumber(row.weighted, 1)} pts`}
             </span>
           </div>
         ))}
