@@ -181,7 +181,7 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
               <span className="stat-note mt-1.5 block">
                 {report.hasNextYearBenchmarks
                   ? 'Next-year benchmark file present'
-                  : `Using ${report.measureYear} benchmarks`}
+                  : `Using ${report.measureYear} PY benchmarks`}
               </span>
             </div>
           </div>
