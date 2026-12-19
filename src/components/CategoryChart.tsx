@@ -49,7 +49,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
   return (
     <section className="card p-4" aria-labelledby="category-chart-heading">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="category-chart-heading" className="eyebrow">
+        <h2 id="category-chart-heading" className="card-title">
           Category Breakdown
         </h2>
         <span className="rounded-full bg-ink-100 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-ink-700 tabular-nums">

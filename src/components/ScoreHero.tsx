@@ -33,6 +33,13 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
     weight: cats[seg.key].weight,
     catScore: cats[seg.key].score,
   }))
+  const stackedSegments = segmentData.map((seg, index) => {
+    const extent = Math.max(0, Math.min(100, seg.weighted))
+    const start = segmentData
+      .slice(0, index)
+      .reduce((sum, prev) => sum + Math.max(0, Math.min(100, prev.weighted)), 0)
+    return { ...seg, extent, start }
+  })
 
   const headline = crossedCliff
     ? `Crossed ${threshold.toFixed(1)} into SAFE zone`
@@ -46,7 +53,7 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
     <section className="card flex flex-col justify-between p-4 sm:p-5" aria-labelledby="composite-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="composite-heading" className="eyebrow">
+          <h2 id="composite-heading" className="card-title">
             Composite Score
           </h2>
           <span className="meta-pill tabular-nums">
@@ -65,8 +72,8 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
                 : 'border-alert-200 bg-alert-50 text-alert-800'
             }`}
           >
-            <span className="text-ink-500">{fmtComposite(baseline.compositeScore)}</span>
-            <ArrowRight className="h-3 w-3 text-ink-400" aria-hidden="true" />
+            <span className="text-ink-600">{fmtComposite(baseline.compositeScore)}</span>
+            <ArrowRight className="h-3 w-3 text-ink-600" aria-hidden="true" />
             <span className="font-bold">{fmtComposite(score.compositeScore)}</span>
             <span className="inline-flex items-center gap-0.5 font-bold">
               {delta > 0 ? (
@@ -121,34 +128,34 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
               : 'Close high-ROI care gaps below to lift the composite over 75.0.'}
           </p>
 
-          <div className="mt-3.5 grid grid-cols-3 gap-2">
-            <div className="stat-tile">
-              <span className="stat-label">Raw Quality</span>
-              <span className="stat-value">
+          <div className="mt-3.5 grid grid-cols-3 divide-x divide-ink-200/70 rounded-lg bg-ink-50/70 py-2.5">
+            <div className="min-w-0 px-2.5 sm:px-3">
+              <span className="stat-label block">Raw Quality</span>
+              <span className="stat-value block">
                 {fmtPoints(score.qualityRawPoints)}
-                <span className="ml-0.5 text-[11.5px] font-medium text-ink-400">/{score.qualityMaxPoints}</span>
+                <span className="ml-0.5 text-[11.5px] font-medium text-ink-600">/{score.qualityMaxPoints}</span>
               </span>
-              <span className="stat-note truncate">Top 6 of {measureCount}</span>
+              <span className="stat-note block truncate">Top 6 of {measureCount}</span>
             </div>
-            <div className="stat-tile">
-              <span className="stat-label">Gap to {threshold.toFixed(1)}</span>
+            <div className="min-w-0 px-2.5 sm:px-3">
+              <span className="stat-label block">Gap to {threshold.toFixed(1)}</span>
               <span
-                className={`stat-value ${score.aboveThreshold ? 'text-care-700' : 'text-alert-700'}`}
+                className={`stat-value block ${score.aboveThreshold ? 'text-care-700' : 'text-alert-700'}`}
               >
                 {score.aboveThreshold ? `+${fmtNumber(gap, 1)}` : `−${fmtNumber(gap, 1)}`}
               </span>
-              <span className="stat-note truncate">
+              <span className="stat-note block truncate">
                 {score.aboveThreshold ? 'above threshold' : 'pts needed'}
               </span>
             </div>
-            <div className="stat-tile">
-              <span className="stat-label">Est. Adjust</span>
+            <div className="min-w-0 px-2.5 sm:px-3">
+              <span className="stat-label block">Est. Adjust</span>
               <span
-                className={`stat-value ${score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'}`}
+                className={`stat-value block ${score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'}`}
               >
                 {fmtSignedPercent(score.paymentAdjustmentPercent, 2)}
               </span>
-              <span className="stat-note truncate">MIPS Part B</span>
+              <span className="stat-note block truncate">MIPS Part B</span>
             </div>
           </div>
 
@@ -156,7 +163,7 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
               <span className="font-semibold text-ink-700">Category contribution (out of 100)</span>
-              <span className="font-mono text-[10.5px] text-ink-500 tabular-nums">
+              <span className="font-mono text-[10.5px] text-ink-600 tabular-nums">
                 {score.weightsNormalized ? 'normalized · ' : ''}
                 {cats.quality.weight}/{cats.pi.weight}/{cats.ia.weight}/{cats.cost.weight}%
               </span>
@@ -166,16 +173,21 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
               role="img"
               aria-label={`Stacked contribution: Quality ${fmtNumber(cats.quality.weightedPoints, 1)}, PI ${fmtNumber(cats.pi.weightedPoints, 1)}, IA ${fmtNumber(cats.ia.weightedPoints, 1)}, Cost ${fmtNumber(cats.cost.weightedPoints, 1)}`}
             >
-              {segmentData.map((seg) => (
+              {stackedSegments.map((seg) => (
                 <div
                   key={seg.key}
-                  className="bar-segment h-full first:rounded-l-full"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, seg.weighted))}%`,
-                    backgroundColor: seg.color,
-                  }}
-                  title={`${seg.label}: ${fmtNumber(seg.catScore, 1)} × ${seg.weight}% = ${fmtNumber(seg.weighted, 1)} pts`}
-                />
+                  className="bar-segment pointer-events-none absolute inset-0"
+                  style={{ transform: `translateX(${seg.start}%)` }}
+                >
+                  <div
+                    className="bar-segment pointer-events-auto h-full w-full origin-left"
+                    style={{
+                      transform: `scaleX(${seg.extent / 100})`,
+                      backgroundColor: seg.color,
+                    }}
+                    title={`${seg.label}: ${fmtNumber(seg.catScore, 1)} × ${seg.weight}% = ${fmtNumber(seg.weighted, 1)} pts`}
+                  />
+                </div>
               ))}
               {/* 75.0 vertical cliff line */}
               <div
@@ -184,19 +196,19 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
                 aria-hidden="true"
               />
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tabular-nums">
               {segmentData.map((seg) => (
-                <div key={seg.key} className="flex items-center gap-1.5 text-[11px] tabular-nums">
+                <span key={seg.key} className="inline-flex items-center gap-1.5">
                   <span
                     className="h-2 w-2 shrink-0 rounded-sm"
                     style={{ backgroundColor: seg.color }}
                     aria-hidden="true"
                   />
                   <span className="font-medium text-ink-600">{seg.label}</span>
-                  <span className="ml-auto font-mono font-semibold text-ink-900">
+                  <span className="font-mono font-semibold text-ink-900">
                     {fmtNumber(seg.weighted, 1)}
                   </span>
-                </div>
+                </span>
               ))}
             </div>
           </div>

@@ -45,9 +45,6 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
   const baseInner = polar(baselineT, R - 10)
 
   const arcColor = aboveThreshold ? '#059669' : safeScore >= 60 ? '#D97706' : '#DC2626'
-  const pillFill = aboveThreshold ? '#ECFDF5' : '#FEF2F2'
-  const pillStroke = aboveThreshold ? '#A7F3D0' : '#FECACA'
-  const pillText = aboveThreshold ? '#065F46' : '#991B1B'
 
   return (
     <div className="mx-auto w-full max-w-[320px]">
@@ -180,31 +177,6 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
           fill="#64748B"
         >
           COMPOSITE / 100
-        </text>
-
-        {/* Status badge pill */}
-        <rect
-          x={CX - 46}
-          y={CY - 2}
-          width="92"
-          height="22"
-          rx="11"
-          fill={pillFill}
-          stroke={pillStroke}
-          strokeWidth="1"
-          className="status-transition"
-        />
-        <text
-          x={CX}
-          y={CY + 12.5}
-          textAnchor="middle"
-          fontSize="10.5"
-          fontWeight="700"
-          letterSpacing="0.8"
-          fill={pillText}
-          className="status-transition"
-        >
-          {aboveThreshold ? 'SAFE' : 'AT RISK'}
         </text>
       </svg>
 

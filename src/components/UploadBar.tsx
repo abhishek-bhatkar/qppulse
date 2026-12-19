@@ -25,7 +25,7 @@ export function SampleSwitcher({
     <div
       role="group"
       aria-label="Synthetic QRDA-III sample files"
-      className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-ink-200 bg-ink-100/80 p-0.5 sm:flex-nowrap"
+      className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-ink-200 bg-ink-100/80 p-0.5 sm:flex-nowrap"
     >
       {SAMPLE_FILES.map((sample) => {
         const active = activeSampleId === sample.id
@@ -38,9 +38,9 @@ export function SampleSwitcher({
             aria-pressed={active}
             disabled={disabled || busySampleId !== null}
             onClick={() => onSampleSelected(sample.id)}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait ${
               active
-                ? 'bg-white font-semibold text-ink-900 shadow-sm ring-1 ring-ink-200/80'
+                ? 'bg-white font-semibold text-ink-900 shadow-sm'
                 : 'text-ink-600 hover:bg-white/60 hover:text-ink-900'
             }`}
           >
@@ -115,7 +115,7 @@ export function WorkspaceDropOverlay({ visible }: { visible: boolean }) {
         <p className="mt-3 text-[16px] font-semibold tracking-[-0.015em] text-ink-900">
           Drop QRDA-III .xml to analyze locally
         </p>
-        <p className="mt-1 text-[12.5px] text-ink-500">
+        <p className="mt-1 text-[12.5px] text-ink-600">
           Parsed in your browser using DOMParser. Nothing leaves this tab.
         </p>
       </div>

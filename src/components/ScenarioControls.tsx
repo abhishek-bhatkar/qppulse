@@ -85,8 +85,8 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
   return (
     <section className="card p-4" aria-labelledby="scenario-heading">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="scenario-heading" className="eyebrow flex items-center gap-1.5">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
+        <h2 id="scenario-heading" className="card-title">
+          <SlidersHorizontal className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
           Scenario Controls
         </h2>
         <button type="button" className="btn-ghost px-2 py-1 text-[11px]" onClick={onReset}>
@@ -96,10 +96,10 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
       </div>
 
       {/* Derived Quality badge */}
-      <div className="mt-3 flex items-center justify-between rounded-lg border border-clinical-200 bg-clinical-50/70 px-3 py-2">
+      <div className="mt-3 flex items-center justify-between rounded-lg bg-clinical-50/80 px-3 py-2">
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-ink-900">Quality</p>
-          <p className="text-[10.5px] text-ink-500">Live from QRDA-III top 6</p>
+          <p className="text-[10.5px] text-ink-600">Live from QRDA-III top 6</p>
         </div>
         <span className="font-mono text-[16px] font-bold text-clinical-700 tabular-nums">
           {fmtNumber(score.qualityCategoryScore, 1)}
@@ -202,7 +202,7 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
         >
           <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-ink-700">
             <ChevronRight
-              className={`h-3.5 w-3.5 text-ink-400 transition-transform ${
+              className={`h-3.5 w-3.5 text-ink-500 transition-transform ${
                 weightsOpen ? 'rotate-90' : ''
               }`}
               aria-hidden="true"
@@ -221,8 +221,8 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
         </button>
 
         {weightsOpen ? (
-          <div className="mt-2.5 space-y-2.5 rounded-lg border border-ink-200/70 bg-ink-50/60 p-3">
-            <div className="flex items-center justify-between text-[10.5px] text-ink-500">
+          <div className="mt-2.5 space-y-2.5 rounded-lg bg-ink-50/70 p-3">
+            <div className="flex items-center justify-between text-[10.5px] text-ink-600">
               <span>Relative weights (auto-normalized)</span>
               <span className="font-mono font-semibold tabular-nums text-ink-700">
                 sum {weightSum}%

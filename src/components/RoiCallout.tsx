@@ -22,12 +22,15 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
   if (!best) {
     return (
       <section className="card flex items-start gap-3 p-4" aria-labelledby="roi-heading">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-care-50 text-care-600 ring-1 ring-care-200">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-care-200 bg-care-50 text-care-600">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="eyebrow">Highest-ROI Opportunity</p>
-          <h2 id="roi-heading" className="mt-0.5 text-[14px] font-semibold text-ink-900">
+          <span className="pill-clinical">
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            Highest-ROI Opportunity
+          </span>
+          <h2 id="roi-heading" className="mt-1.5 text-[14px] font-semibold text-ink-900">
             No remaining gap moves the composite
           </h2>
           <p className="mt-0.5 text-[12px] leading-relaxed text-ink-600">{roi.bestReason}</p>
@@ -56,7 +59,7 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
   return (
     <section
       className={`card relative overflow-hidden p-4 ${
-        crossesCliff ? 'border-care-300 ring-1 ring-care-100' : 'border-clinical-200'
+        crossesCliff ? 'border-care-300' : 'border-clinical-200'
       }`}
       aria-labelledby="roi-heading"
     >
@@ -121,12 +124,15 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
 
       {runnerUp ? (
         <p className="mt-2.5 flex items-center justify-between gap-2 border-t border-ink-100 pt-2 text-[11px] text-ink-500">
-          <span className="truncate">
+          <span
+            className="min-w-0 truncate"
+            title={`Next: ${runnerUp.measureId ?? '—'} ${runnerUp.title}`}
+          >
             Next:{' '}
             <span className="font-mono font-semibold text-ink-700">{runnerUp.measureId ?? '—'}</span>{' '}
             {runnerUp.title}
           </span>
-          <span className="shrink-0 font-mono font-semibold text-ink-700 tabular-nums">
+          <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-ink-700 tabular-nums">
             {actionFor(runnerUp).closures ?? '—'}g · +{fmtNumber(actionFor(runnerUp).delta ?? 0, 2)}
           </span>
         </p>

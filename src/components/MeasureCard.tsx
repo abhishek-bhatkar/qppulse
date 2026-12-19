@@ -88,11 +88,11 @@ export function MeasureCard({
 
   return (
     <article
-      className={`relative flex flex-col rounded-xl border p-3.5 transition-all ${
+      className={`relative flex flex-col rounded-xl border p-3.5 transition-colors ${
         isBestRoi
-          ? 'border-care-400 bg-white shadow-[0_0_0_1px_rgba(5,150,105,0.16),0_6px_18px_rgba(5,150,105,0.08)]'
+          ? 'border-care-400 bg-white'
           : measure.inTopSix
-            ? 'border-ink-200/90 bg-white shadow-card hover:border-ink-300'
+            ? 'border-ink-200/90 bg-white hover:border-ink-300'
             : 'border-ink-200/70 bg-ink-50/55 hover:border-ink-300 hover:bg-white'
       }`}
       aria-label={`Measure ${measure.measureId ?? measure.uuid}`}
@@ -138,30 +138,30 @@ export function MeasureCard({
           </div>
 
           <h3
-            className="mt-2 line-clamp-2 text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-ink-900"
+            className="mt-2 line-clamp-2 break-words text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-ink-900 text-pretty"
             title={measure.title}
           >
             {measure.title}
           </h3>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-500">
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-600">
             <span className="font-mono font-semibold text-ink-700">
               {measure.measureId ? measure.measureId : 'Unknown'}
             </span>
             {measure.cmsId ? (
               <>
-                <span className="text-ink-300">·</span>
+                <span className="text-ink-500" aria-hidden="true">·</span>
                 <span className="font-mono">{measure.cmsId}</span>
               </>
             ) : null}
             {measure.measureType ? (
               <>
-                <span className="text-ink-300">·</span>
+                <span className="text-ink-500" aria-hidden="true">·</span>
                 <span className="capitalize">{measure.measureType}</span>
               </>
             ) : null}
             {measure.isHighPriority ? (
               <>
-                <span className="text-ink-300">·</span>
+                <span className="text-ink-500" aria-hidden="true">·</span>
                 <span>High priority</span>
               </>
             ) : null}
@@ -172,12 +172,12 @@ export function MeasureCard({
           <div className="flex items-baseline justify-end gap-0.5">
             <span
               className={`text-[24px] font-bold leading-none tracking-[-0.035em] ${
-                scored ? 'text-ink-900' : 'text-ink-400'
+                scored ? 'text-ink-900' : 'text-ink-500'
               }`}
             >
               {fmtPoints(measure.points)}
             </span>
-            <span className="text-[10.5px] font-medium text-ink-400">
+            <span className="text-[10.5px] font-medium text-ink-600">
               {scored ? (measure.isCapped ? '/7' : '/10') : 'pts'}
             </span>
           </div>
@@ -190,7 +190,7 @@ export function MeasureCard({
               {fmtSignedPoints(deltaPoints)} pts
             </p>
           ) : (
-            <p className="mt-1 text-[10px] font-medium text-ink-400">
+            <p className="mt-1 text-[10px] font-medium text-ink-600">
               {measure.cappedByToppedOut ? 'capped' : measure.isCapped ? '7-pt max' : 'raw pts'}
             </p>
           )}
@@ -202,7 +202,7 @@ export function MeasureCard({
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-2.5 text-[11.5px] tabular-nums">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <div>
-              <span className="text-ink-400">Rate </span>
+              <span className="text-ink-500">Rate </span>
               <span className="font-mono font-semibold text-ink-900">{fmtRate(currentRate)}</span>
               {baseRate !== null && currentRate !== null && Math.abs(currentRate - baseRate) > 0.005 ? (
                 <span className="ml-1 font-mono text-[10.5px] text-care-700">
@@ -211,7 +211,7 @@ export function MeasureCard({
               ) : null}
             </div>
             <div>
-              <span className="text-ink-400">N/D </span>
+              <span className="text-ink-500">N/D </span>
               <span className="font-mono font-semibold text-ink-900">
                 {currentNumer ?? '—'}/{measure.eligible ?? '—'}
               </span>
@@ -245,7 +245,7 @@ export function MeasureCard({
       {/* Gap-closure slider or non-scoreable status */}
       <div className="mt-auto pt-3">
         {canSlide ? (
-          <div className="rounded-lg border border-ink-200/80 bg-ink-50/75 px-3 py-2">
+          <div className="rounded-lg bg-ink-50/80 px-3 py-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={sliderId} className="text-[11px] font-semibold text-ink-700">
                 {isInverse ? 'Close gaps (−NUMER)' : 'Close gaps (+NUMER)'}
@@ -255,7 +255,7 @@ export function MeasureCard({
                   <button
                     type="button"
                     onClick={() => onClosuresChange(measure.scoreKey, 0)}
-                    className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-ink-500 hover:text-ink-900 focus:outline-none focus-visible:underline"
+                    className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-ink-600 hover:text-ink-900 focus:outline-none focus-visible:underline"
                     aria-label={`Reset closures for Measure ${measure.measureId ?? measure.uuid}`}
                   >
                     <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
@@ -305,13 +305,13 @@ export function MeasureCard({
             </div>
 
             {roiHint ? (
-              <p className="mt-1 truncate text-[10.5px] text-ink-500 tabular-nums" title={roiHint}>
+              <p className="mt-1 truncate text-[10.5px] text-ink-600 tabular-nums" title={roiHint}>
                 {roiHint}
               </p>
             ) : null}
           </div>
         ) : (
-          <div className="rounded-lg border border-ink-200/70 bg-ink-50/50 px-3 py-2 text-[11px] leading-snug text-ink-600">
+          <div className="rounded-lg bg-ink-50/70 px-3 py-2 text-[11px] leading-snug text-ink-600">
             {scored ? (
               <span className="inline-flex items-start gap-1.5">
                 <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-care-600" aria-hidden="true" />

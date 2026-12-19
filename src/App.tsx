@@ -449,7 +449,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex max-w-full flex-wrap items-center gap-2">
+          <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
             {!loading && data ? (
               <>
                 <SampleSwitcher
@@ -518,8 +518,7 @@ export default function App() {
           </section>
         ) : dataError || !data || !meta ? (
           <section className="card border-alert-200 p-6" role="alert">
-            <p className="eyebrow text-alert-700">Data load failed</p>
-            <h2 className="mt-1 text-[17px] font-bold text-ink-900">
+            <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink-900">
               QPPulse could not load its CMS snapshot
             </h2>
             <p className="mt-1.5 max-w-[78ch] text-[12.5px] text-ink-600">
@@ -568,14 +567,14 @@ export default function App() {
                           {findingSummary.fail}
                         </span>
                       ) : findingSummary.warn > 0 ? (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 text-[10px] font-bold text-white tabular-nums">
                           {findingSummary.warn}
                         </span>
                       ) : null
                   } else if (tab.id === 'readiness' && readiness) {
                     badge =
                       readiness.removedInSample.length > 0 ? (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 text-[10px] font-bold text-white tabular-nums">
                           {readiness.removedInSample.length}
                         </span>
                       ) : (
@@ -607,14 +606,14 @@ export default function App() {
                         setActiveTab(next.id)
                         document.getElementById(`tab-${next.id}`)?.focus()
                       }}
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-semibold transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
                         active
-                          ? 'bg-white text-ink-900 shadow-sm ring-1 ring-ink-200/80'
+                          ? 'bg-white text-ink-900 shadow-sm'
                           : 'text-ink-600 hover:bg-white/60 hover:text-ink-900'
                       }`}
                     >
                       <Icon
-                        className={`h-3.5 w-3.5 ${active ? 'text-clinical-700' : 'text-ink-400'}`}
+                        className={`h-3.5 w-3.5 ${active ? 'text-clinical-700' : 'text-ink-500'}`}
                         aria-hidden="true"
                       />
                       <span>{label}</span>
@@ -624,7 +623,7 @@ export default function App() {
                 })}
               </div>
 
-              <div className="flex items-center gap-2 text-[11px] text-ink-500">
+              <div className="flex items-center gap-2 text-[11px] text-ink-600">
                 <span className="h-1.5 w-1.5 rounded-full bg-care-500" aria-hidden="true" />
                 <span className="max-w-[240px] truncate font-mono font-medium text-ink-700" title={source.name}>
                   {source.name}
@@ -650,12 +649,14 @@ export default function App() {
                         <CircleX className="h-5 w-5" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <p className="eyebrow text-alert-700">
-                          XML parse failed · {parsed.error?.code ?? 'XML_MALFORMED'}
-                        </p>
-                        <h2 className="mt-0.5 text-[18px] font-bold text-ink-900">
+                        <h2 className="text-[18px] font-bold leading-snug tracking-[-0.015em] text-ink-900 text-pretty">
                           {parsed.error?.message ?? 'The XML is not well-formed.'}
                         </h2>
+                        <p className="mt-1.5">
+                          <span className="badge border-alert-200 bg-alert-50 text-alert-700">
+                            XML parse failed · {parsed.error?.code ?? 'XML_MALFORMED'}
+                          </span>
+                        </p>
                         {parsed.error?.detail ? (
                           <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-alert-200 bg-white px-3 py-2 font-mono text-[11px] text-alert-800">
                             {parsed.error.detail}
@@ -723,18 +724,16 @@ export default function App() {
                     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start">
                       <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2.5">
-                          <div>
-                            <p className="eyebrow flex items-center gap-1.5">
-                              <SlidersHorizontal className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
-                              Measures &amp; Care-Gap Simulator
-                            </p>
-                            <h2
-                              id="measure-grid-heading"
-                              className="mt-0.5 text-[16.5px] font-bold tracking-[-0.015em] text-ink-900"
-                            >
-                              Simulate patient care-gap closures
-                            </h2>
-                          </div>
+                          <h2
+                            id="measure-grid-heading"
+                            className="flex items-center gap-2 text-[16.5px] font-bold tracking-[-0.015em] text-ink-900"
+                          >
+                            <SlidersHorizontal
+                              className="h-4 w-4 shrink-0 text-clinical-600"
+                              aria-hidden="true"
+                            />
+                            Simulate patient care-gap closures
+                          </h2>
 
                           <div className="flex flex-wrap items-center gap-2">
                             {activeClosures > 0 ? (
@@ -789,14 +788,14 @@ export default function App() {
                         {excludedMeasures.length > 0 ? (
                           <div className="space-y-2.5 pt-2">
                             <div className="flex items-center justify-between gap-2 border-b border-dashed border-ink-300 pb-1.5">
-                              <h3 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.06em] text-ink-500">
+                              <h3 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.06em] text-ink-600">
                                 <span className="h-2 w-2 rounded-full bg-ink-300" aria-hidden="true" />
                                 Excluded / Benchmarked Out
                                 <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
                                   {excludedMeasures.length}
                                 </span>
                               </h3>
-                              <span className="text-[11px] text-ink-500">
+                              <span className="text-[11px] text-ink-600">
                                 Can swap into Top 6 when score improves
                               </span>
                             </div>
@@ -820,7 +819,7 @@ export default function App() {
                       </section>
 
                       {/* Sticky right rail: Scenario Controls + Lazy-loaded CategoryChart */}
-                      <aside className="space-y-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-88px)] xl:overflow-y-auto">
+                      <aside className="space-y-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-88px)] xl:overflow-y-auto xl:pr-1">
                         <ScenarioControls
                           options={options}
                           meta={meta}
@@ -845,11 +844,10 @@ export default function App() {
                 <Readiness2027 report={readiness} data={data} parsed={parsed} />
               ) : (
                 <section className="card p-5">
-                  <p className="eyebrow">Year-over-year readiness</p>
-                  <h2 className="mt-1 text-[17px] font-bold text-ink-900">
+                  <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink-900">
                     No parsed measures to compare
                   </h2>
-                  <p className="mt-1 max-w-[78ch] text-[12.5px] text-ink-600">
+                  <p className="mt-1 max-w-[78ch] text-[12.5px] leading-relaxed text-ink-600">
                     The file did not parse into QRDA-III measures, so QPPulse cannot compare against CMS {meta.nextMeasureYear} metadata.
                   </p>
                 </section>

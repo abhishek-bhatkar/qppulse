@@ -158,11 +158,16 @@ export function PercentileBar({
         {/* Current rate marker */}
         {curPos !== null && safeCurrentRate !== null ? (
           <span
-            className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_3px_rgba(15,23,42,0.35)] transition-[left] duration-150"
-            style={{ left: `${curPos}%`, backgroundColor: markerColor }}
-            title={`Current: ${safeCurrentRate.toFixed(2)}%`}
+            className="pointer-events-none absolute inset-0 transition-transform duration-150 ease-out"
+            style={{ transform: `translateX(${curPos}%)` }}
             aria-hidden="true"
-          />
+          >
+            <span
+              className="pointer-events-auto absolute left-0 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_3px_rgba(15,23,42,0.35)]"
+              style={{ backgroundColor: markerColor }}
+              title={`Current: ${safeCurrentRate.toFixed(2)}%`}
+            />
+          </span>
         ) : null}
       </div>
 
@@ -181,12 +186,12 @@ export function PercentileBar({
             <span className="font-semibold text-ink-600">p90</span> {fmtShortPct(p90)}
           </span>
           {isZoomed ? (
-            <span className="rounded bg-ink-100 px-1 py-px font-mono text-[9.5px] text-ink-500">
+            <span className="rounded bg-ink-100 px-1 py-px font-mono text-[9.5px] text-ink-600">
               {minDom}–{maxDom}% scale
             </span>
           ) : null}
         </div>
-        <span className="text-[9.5px] font-medium text-ink-400">
+        <span className="text-[9.5px] font-medium text-ink-500">
           {isInverse ? 'lower is better' : 'higher is better'}
         </span>
       </div>
