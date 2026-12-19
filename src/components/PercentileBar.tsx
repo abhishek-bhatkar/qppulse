@@ -86,10 +86,11 @@ export function PercentileBar({
   return (
     <div className="mt-2.5">
       <div
-        className="relative h-5"
+        className="relative -mx-2 h-5 overflow-hidden px-2"
         role="img"
         aria-label={`Benchmark range ${fmtShortPct(minDom)} to ${fmtShortPct(maxDom)}. p10 ${fmtShortPct(p10)}, p50 ${p50 !== null ? fmtShortPct(p50) : 'n/a'}, p90 ${fmtShortPct(p90)}. Current rate ${safeCurrentRate !== null ? `${safeCurrentRate.toFixed(2)}%` : 'unavailable'}.`}
       >
+        <div className="relative h-full w-full">
         {/* Track base */}
         <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-ink-100 ring-1 ring-inset ring-ink-200/70">
           {/* Floor zone */}
@@ -169,6 +170,7 @@ export function PercentileBar({
             />
           </span>
         ) : null}
+        </div>
       </div>
 
       {/* Clean non-overlapping benchmark legend */}

@@ -226,23 +226,21 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
               <dd className="mt-0.5 break-all font-mono font-semibold text-ink-900">{sourceName}</dd>
               <dd className="text-[10.5px] text-ink-600 tabular-nums">{fmtBytes(parsed.sourceLength)} XML</dd>
             </div>
-            <div className="grid grid-cols-2 gap-2 py-2">
-              <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
-                  Root
-                </dt>
-                <dd className="mt-0.5 break-words font-mono font-semibold text-ink-900">
-                  {parsed.rootLocalName ? `<${parsed.rootLocalName}>` : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
-                  Organizers
-                </dt>
-                <dd className="mt-0.5 font-mono font-semibold text-ink-900 tabular-nums">
-                  {parsed.measures.length} ({organizerTotal} grp)
-                </dd>
-              </div>
+            <div className="py-2">
+              <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
+                Root
+              </dt>
+              <dd className="mt-0.5 break-all font-mono font-semibold text-ink-900">
+                {parsed.rootLocalName ? `<${parsed.rootLocalName}>` : '—'}
+              </dd>
+            </div>
+            <div className="py-2">
+              <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
+                Organizers
+              </dt>
+              <dd className="mt-0.5 font-mono font-semibold text-ink-900 tabular-nums">
+                {parsed.measures.length} ({organizerTotal} grp)
+              </dd>
             </div>
             <div className="py-2">
               <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">

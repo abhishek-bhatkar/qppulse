@@ -50,7 +50,7 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
         : `${fmtNumber(gap, 1)} pts below penalty cliff`
 
   return (
-    <section className="card flex flex-col justify-between p-4 sm:p-5" aria-labelledby="composite-heading">
+    <section className="card min-w-0 flex flex-col justify-between p-4 sm:p-5" aria-labelledby="composite-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="composite-heading" className="card-title">

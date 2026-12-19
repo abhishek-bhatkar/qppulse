@@ -93,9 +93,9 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
         ) : null}
       </h2>
 
-      <p className="mt-1 truncate text-[12px] text-ink-600" title={best.title}>
+      <p className="mt-1 text-[12px] leading-snug text-ink-600 text-pretty" title={best.title}>
         {best.title} ·{' '}
-        <span className="tabular-nums">
+        <span className="whitespace-nowrap tabular-nums">
           {fmtPoints(best.basePoints)} → {fmtPoints(best.maxPoints)} raw pts avail.
         </span>
       </p>

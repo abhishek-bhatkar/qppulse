@@ -697,7 +697,7 @@ export default function App() {
                     ) : null}
 
                     {/* Hero Strip: Composite Gauge + ROI Action + Part B Revenue */}
-                    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-stretch">
+                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-stretch">
                       <ScoreHero
                         score={simulation.score}
                         baseline={simulation.baseline}
@@ -705,7 +705,7 @@ export default function App() {
                         measureCount={parsed.measures.length}
                         measureYear={meta.measureYear}
                       />
-                      <div className="flex flex-col gap-4">
+                      <div className="flex min-w-0 flex-col gap-4">
                         <RoiCallout
                           roi={roi}
                           score={simulation.score}
@@ -721,7 +721,7 @@ export default function App() {
                     </div>
 
                     {/* Main 2-column Simulator Body: Measures (~68%) + Sticky Right Rail (~32%) */}
-                    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start">
+                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start">
                       <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2.5">
                           <h2
