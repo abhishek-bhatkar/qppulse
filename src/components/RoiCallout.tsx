@@ -72,7 +72,7 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
         </span>
         {best.compositePerClosure !== null ? (
           <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
-            +{best.compositePerClosure.toFixed(2)} pts / gap
+            +{fmtNumber(best.compositePerClosure, 2)} pts / gap
           </span>
         ) : null}
       </div>
@@ -85,7 +85,7 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
         <span className="text-care-700">→ +{fmtNumber(delta, 1)} pts</span>
         {crossesCliff ? (
           <span className="ml-1.5 inline-flex items-center rounded bg-care-600 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-white">
-            Crosses {score.threshold.toFixed(1)} SAFE
+            Crosses {fmtNumber(score.threshold, 1)} SAFE
           </span>
         ) : null}
       </h2>

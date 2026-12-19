@@ -197,13 +197,13 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
         <button
           type="button"
           onClick={() => setWeightsOpen((prev) => !prev)}
-          aria-expanded={weightsOpen || customWeights}
+          aria-expanded={weightsOpen}
           className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
         >
           <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-ink-700">
             <ChevronRight
               className={`h-3.5 w-3.5 text-ink-400 transition-transform ${
-                weightsOpen || customWeights ? 'rotate-90' : ''
+                weightsOpen ? 'rotate-90' : ''
               }`}
               aria-hidden="true"
             />
@@ -220,7 +220,7 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
           </span>
         </button>
 
-        {weightsOpen || customWeights ? (
+        {weightsOpen ? (
           <div className="mt-2.5 space-y-2.5 rounded-lg border border-ink-200/70 bg-ink-50/60 p-3">
             <div className="flex items-center justify-between text-[10.5px] text-ink-500">
               <span>Relative weights (auto-normalized)</span>

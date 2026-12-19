@@ -93,8 +93,6 @@ export default {
       },
       boxShadow: {
         card: '0 1px 2px rgba(15, 23, 42, 0.03), 0 2px 8px rgba(15, 23, 42, 0.025)',
-        'card-hover': '0 2px 6px rgba(15, 23, 42, 0.05), 0 8px 20px rgba(15, 23, 42, 0.04)',
-        focus: '0 0 0 3px rgba(14, 116, 144, 0.2)',
       },
     },
   },

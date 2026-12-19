@@ -79,6 +79,7 @@ export function UploadTrigger({ disabled = false, loading = false, onFileSelecte
         type="file"
         accept=".xml,application/xml,text/xml"
         className="sr-only"
+        tabIndex={-1}
         onChange={handleChange}
         aria-label="Choose a QRDA-III XML file"
       />

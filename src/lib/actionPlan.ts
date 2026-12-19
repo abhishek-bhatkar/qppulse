@@ -1,5 +1,5 @@
 import { DISCLAIMER } from './constants'
-import { fmtPoints, fmtRate, fmtSignedPercent, fmtSignedUsd } from './format'
+import { fmtComposite, fmtNumber, fmtPoints, fmtRate, fmtSignedPercent, fmtSignedUsd } from './format'
 import type {
   EcqmData,
   ParsedQrda,
@@ -72,11 +72,11 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
 
   lines.push('## Composite score')
   lines.push('')
-  lines.push(`- Current composite: **${score.compositeScore.toFixed(1)} / 100** (baseline ${baseline.compositeScore.toFixed(1)}, change ${delta >= 0 ? '+' : ''}${delta.toFixed(1)})`)
-  lines.push(`- Performance threshold: ${threshold.toFixed(1)} — ${score.aboveThreshold ? 'ABOVE threshold' : `BELOW threshold by ${score.gapToThreshold.toFixed(1)} points`}`)
+  lines.push(`- Current composite: **${fmtComposite(score.compositeScore)} / 100** (baseline ${fmtComposite(baseline.compositeScore)}, change ${delta >= 0 ? '+' : ''}${fmtNumber(delta, 1)})`)
+  lines.push(`- Performance threshold: ${fmtNumber(threshold, 1)} — ${score.aboveThreshold ? 'ABOVE threshold' : `BELOW threshold by ${fmtNumber(score.gapToThreshold, 1)} points`}`)
   lines.push(`- Estimated MIPS payment adjustment: **${fmtSignedPercent(score.paymentAdjustmentPercent, 3)}**`)
   lines.push(`- Illustrative Part B impact on ${partBRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}: **${fmtSignedUsd(revenueImpact)} / year**`)
-  lines.push(`- Quality category: ${score.qualityRawPoints.toFixed(1)} / ${score.qualityMaxPoints} raw points across the top six measures (category score ${score.qualityCategoryScore.toFixed(1)})`)
+  lines.push(`- Quality category: ${fmtNumber(score.qualityRawPoints, 1)} / ${score.qualityMaxPoints} raw points across the top six measures (category score ${fmtNumber(score.qualityCategoryScore, 1)})`)
   lines.push(`- Weights used (normalized): Quality ${score.categories.quality.weight}% · PI ${score.categories.pi.weight}% · IA ${score.categories.ia.weight}% · Cost ${score.categories.cost.weight}%${score.weightsNormalized ? ' (normalized from entered values)' : ''}`)
   lines.push(`- Small practice floor: ${options.smallPractice ? 'ON (3 points for eligible measures without a usable benchmark / below case minimum / incomplete data)' : 'OFF'}`)
   lines.push(`- Assumed data completeness: ${options.completenessPercent}% (CMS threshold ${meta.dataCompletenessThreshold}%)`)
@@ -86,10 +86,10 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push('')
   lines.push('| Category | Score | Weight | Weighted points |')
   lines.push('| --- | ---: | ---: | ---: |')
-  lines.push(`| Quality | ${score.categories.quality.score.toFixed(1)} | ${score.categories.quality.weight}% | ${score.categories.quality.weightedPoints.toFixed(1)} |`)
-  lines.push(`| Promoting Interoperability | ${score.categories.pi.score.toFixed(1)} | ${score.categories.pi.weight}% | ${score.categories.pi.weightedPoints.toFixed(1)} |`)
-  lines.push(`| Improvement Activities | ${score.categories.ia.score.toFixed(1)} | ${score.categories.ia.weight}% | ${score.categories.ia.weightedPoints.toFixed(1)} |`)
-  lines.push(`| Cost | ${score.categories.cost.score.toFixed(1)} | ${score.categories.cost.weight}% | ${score.categories.cost.weightedPoints.toFixed(1)} |`)
+  lines.push(`| Quality | ${fmtNumber(score.categories.quality.score, 1)} | ${score.categories.quality.weight}% | ${fmtNumber(score.categories.quality.weightedPoints, 1)} |`)
+  lines.push(`| Promoting Interoperability | ${fmtNumber(score.categories.pi.score, 1)} | ${score.categories.pi.weight}% | ${fmtNumber(score.categories.pi.weightedPoints, 1)} |`)
+  lines.push(`| Improvement Activities | ${fmtNumber(score.categories.ia.score, 1)} | ${score.categories.ia.weight}% | ${fmtNumber(score.categories.ia.weightedPoints, 1)} |`)
+  lines.push(`| Cost | ${fmtNumber(score.categories.cost.score, 1)} | ${score.categories.cost.weight}% | ${fmtNumber(score.categories.cost.weightedPoints, 1)} |`)
   lines.push('')
 
   lines.push('## Measure snapshot (current simulation)')

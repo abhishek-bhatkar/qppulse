@@ -18,28 +18,28 @@ export default function CategoryChart({ score }: CategoryChartProps) {
   const rows = [
     {
       name: 'Quality',
-      score: Number(categories.quality.score.toFixed(1)),
+      score: categories.quality.score,
       weight: categories.quality.weight,
       weighted: categories.quality.weightedPoints,
       color: COLORS.quality,
     },
     {
       name: 'PI',
-      score: Number(categories.pi.score.toFixed(1)),
+      score: categories.pi.score,
       weight: categories.pi.weight,
       weighted: categories.pi.weightedPoints,
       color: COLORS.pi,
     },
     {
       name: 'IA',
-      score: Number(categories.ia.score.toFixed(1)),
+      score: categories.ia.score,
       weight: categories.ia.weight,
       weighted: categories.ia.weightedPoints,
       color: COLORS.ia,
     },
     {
       name: 'Cost',
-      score: Number(categories.cost.score.toFixed(1)),
+      score: categories.cost.score,
       weight: categories.cost.weight,
       weighted: categories.cost.weightedPoints,
       color: COLORS.cost,
@@ -92,7 +92,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
                 padding: '6px 10px',
               }}
               labelStyle={{ color: '#0F172A', fontWeight: 700, marginBottom: 1 }}
-              formatter={(value) => [`${Number(value).toFixed(1)} / 100`, 'Score']}
+              formatter={(value) => [`${fmtNumber(Number(value), 1)} / 100`, 'Score']}
             />
             <Bar
               dataKey="score"

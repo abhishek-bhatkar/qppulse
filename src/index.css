@@ -126,12 +126,6 @@
     stroke 260ms ease;
 }
 
-.gauge-marker {
-  transition:
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms ease;
-}
-
 .status-transition {
   transition:
     background-color 240ms ease,
@@ -169,10 +163,6 @@
 
 .range-input.accent-alert {
   --range-color: #dc2626;
-}
-
-.range-input.accent-amber {
-  --range-color: #d97706;
 }
 
 .range-input:focus {

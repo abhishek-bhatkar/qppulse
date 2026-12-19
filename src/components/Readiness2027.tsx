@@ -76,14 +76,14 @@ function FlagCard({ flag, muted = false }: { flag: ReadinessFlag; muted?: boolea
   )
 }
 
-function sampleStatusBadge(item: SampleMeasureReadiness) {
+function sampleStatusBadge(item: SampleMeasureReadiness, nextYear: number) {
   if (item.status === 'present-in-next') {
-    return <span className="badge border-care-200 bg-care-50 text-care-800">Present in 2027</span>
+    return <span className="badge border-care-200 bg-care-50 text-care-800">Present in {nextYear}</span>
   }
   if (item.status === 'removed-in-next') {
-    return <span className="badge border-amber-300 bg-amber-100 text-amber-900">Absent in 2027</span>
+    return <span className="badge border-amber-300 bg-amber-100 text-amber-900">Absent in {nextYear}</span>
   }
-  return <span className="badge border-ink-200 bg-ink-100 text-ink-600">No 2027 metadata</span>
+  return <span className="badge border-ink-200 bg-ink-100 text-ink-600">No {nextYear} metadata</span>
 }
 
 export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
@@ -281,7 +281,7 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex flex-col items-start gap-1">
-                          {sampleStatusBadge(item)}
+                          {sampleStatusBadge(item, report.nextYear)}
                           {item.status === 'present-in-next' &&
                           item.cmsIdChanged &&
                           item.cmsId &&

@@ -288,6 +288,7 @@ export function MeasureCard({
                 onChange={(event) => onClosuresChange(measure.scoreKey, Number(event.target.value))}
                 style={{ '--range-pct': `${sliderPct}%` } as CSSProperties}
                 className={`range-input w-full ${isBestRoi ? 'accent-care' : 'accent-clinical'}`}
+                aria-label={`${isInverse ? 'Close gaps (−NUMER)' : 'Close gaps (+NUMER)'} for Measure ${measure.measureId ?? measure.uuid}`}
                 aria-valuetext={`${sliderValue} of ${maxClosures} care gaps closed; ${fmtPoints(measure.points)} points`}
               />
               <button

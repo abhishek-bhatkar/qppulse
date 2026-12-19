@@ -85,15 +85,21 @@ function QppulseMark() {
 function ChartSkeleton() {
   return (
     <div className="card animate-pulse p-4" aria-hidden="true">
-      <div className="flex items-center justify-between">
+      <div className="flex h-5 items-center justify-between gap-2">
         <div className="h-3 w-28 rounded bg-ink-200" />
-        <div className="h-4 w-14 rounded-full bg-ink-100" />
+        <div className="h-4 w-16 rounded-full bg-ink-100" />
       </div>
-      <div className="mt-4 space-y-3">
+      <div className="mt-2 flex h-[144px] w-full flex-col justify-around py-2">
         <div className="h-3 w-5/6 rounded bg-ink-100" />
         <div className="h-3 w-4/5 rounded bg-ink-100" />
         <div className="h-3 w-3/5 rounded bg-ink-100" />
         <div className="h-3 w-4/6 rounded bg-ink-100" />
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-ink-100 pt-2.5">
+        <div className="h-4 rounded bg-ink-100" />
+        <div className="h-4 rounded bg-ink-100" />
+        <div className="h-4 rounded bg-ink-100" />
+        <div className="h-4 rounded bg-ink-100" />
       </div>
     </div>
   )
@@ -131,9 +137,6 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     const token = ++requestRef.current
-    setLoading(true)
-    setDataError(null)
-    setUploadError(null)
 
     const load = async () => {
       try {
@@ -182,9 +185,11 @@ export default function App() {
       if (event.key === 'Escape') clearDrag()
     }
     window.addEventListener('blur', clearDrag)
+    window.addEventListener('dragend', clearDrag)
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('blur', clearDrag)
+      window.removeEventListener('dragend', clearDrag)
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [])
@@ -523,7 +528,12 @@ export default function App() {
             <button
               type="button"
               className="btn-primary mt-4"
-              onClick={() => setReloadTick((tick) => tick + 1)}
+              onClick={() => {
+                setLoading(true)
+                setDataError(null)
+                setUploadError(null)
+                setReloadTick((tick) => tick + 1)
+              }}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Try again
@@ -585,11 +595,15 @@ export default function App() {
                       tabIndex={active ? 0 : -1}
                       onClick={() => setActiveTab(tab.id)}
                       onKeyDown={(event) => {
-                        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
-                        event.preventDefault()
                         const index = TABS.findIndex((t) => t.id === tab.id)
-                        const next =
-                          TABS[(index + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length]
+                        let nextIndex: number | null = null
+                        if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length
+                        else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length
+                        else if (event.key === 'Home') nextIndex = 0
+                        else if (event.key === 'End') nextIndex = TABS.length - 1
+                        if (nextIndex === null) return
+                        event.preventDefault()
+                        const next = TABS[nextIndex]
                         setActiveTab(next.id)
                         document.getElementById(`tab-${next.id}`)?.focus()
                       }}
@@ -806,7 +820,7 @@ export default function App() {
                       </section>
 
                       {/* Sticky right rail: Scenario Controls + Lazy-loaded CategoryChart */}
-                      <aside className="space-y-4 xl:sticky xl:top-[72px]">
+                      <aside className="space-y-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-88px)] xl:overflow-y-auto">
                         <ScenarioControls
                           options={options}
                           meta={meta}

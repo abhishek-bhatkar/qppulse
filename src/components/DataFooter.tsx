@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ChevronRight, Database, ExternalLink } from 'lucide-react'
 import type { EcqmMeta } from '../core/types'
 import { DISCLAIMER } from '../lib/constants'
@@ -8,6 +9,7 @@ interface DataFooterProps {
 }
 
 export function DataFooter({ meta }: DataFooterProps) {
+  const [open, setOpen] = useState(false)
   const repoUrl = meta.sourceRepo
   const commitUrl = meta.commitSha ? `${meta.sourceRepo}/commit/${meta.commitSha}` : null
   const shortSha = meta.commitSha ? meta.commitSha.slice(0, 7) : 'unknown'
@@ -23,55 +25,65 @@ export function DataFooter({ meta }: DataFooterProps) {
 
   return (
     <footer className="mt-6 border-t border-ink-200 pt-3 pb-6" aria-label="CMS data provenance">
-      <details className="group">
-        <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-1 py-1 text-[11.5px] text-ink-500 transition-colors hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
-              <Database className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
-              CMS Data
-            </span>
-            <a
-              href={repoUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 font-mono text-[11px] text-clinical-700 underline decoration-clinical-200 underline-offset-2 hover:text-clinical-800"
-            >
-              CMSgov/qpp-measures-data
-              <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
-            </a>
-            <span className="text-ink-300" aria-hidden="true">·</span>
-            <span className="font-mono text-[11px]">
-              {meta.branch}@
-              {commitUrl ? (
-                <a
-                  href={commitUrl}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  onClick={(e) => e.stopPropagation()}
-                  className="underline decoration-ink-300 underline-offset-2 hover:text-ink-900"
-                >
-                  {shortSha}
-                </a>
-              ) : (
-                shortSha
-              )}
-            </span>
-            <span className="text-ink-300" aria-hidden="true">·</span>
-            <span className="tabular-nums">
-              PY {meta.measureYear} / {String(meta.benchmarkYear)} benchmarks · ≥{meta.dataCompletenessThreshold}% completeness · {meta.caseMinimum}-patient min
-            </span>
-            <span className="text-ink-300" aria-hidden="true">·</span>
-            <span className="tabular-nums">Fetched {fmtDateTime(meta.fetchedAt)}</span>
-          </div>
-
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-500 group-hover:text-ink-800">
-            <ChevronRight className="details-chevron h-3.5 w-3.5" aria-hidden="true" />
-            Provenance details
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-1 py-1 text-[11.5px] text-ink-500">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
+            <Database className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
+            CMS Data
           </span>
-        </summary>
+          <a
+            href={repoUrl}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-clinical-700 underline decoration-clinical-200 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:rounded"
+          >
+            CMSgov/qpp-measures-data
+            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+          </a>
+          <span className="text-ink-300" aria-hidden="true">·</span>
+          <span className="font-mono text-[11px]">
+            {meta.branch}@
+            {commitUrl ? (
+              <a
+                href={commitUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="underline decoration-ink-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:rounded"
+              >
+                {shortSha}
+              </a>
+            ) : (
+              shortSha
+            )}
+          </span>
+          <span className="text-ink-300" aria-hidden="true">·</span>
+          <span className="tabular-nums">
+            PY {meta.measureYear} / {String(meta.benchmarkYear)} benchmarks · ≥{meta.dataCompletenessThreshold}% completeness · {meta.caseMinimum}-patient min
+          </span>
+          <span className="text-ink-300" aria-hidden="true">·</span>
+          <span className="tabular-nums">Fetched {fmtDateTime(meta.fetchedAt)}</span>
+        </div>
 
-        <div className="mt-2.5 grid gap-4 rounded-xl border border-ink-200 bg-white p-4 shadow-card lg:grid-cols-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="provenance-details"
+          onClick={() => setOpen((prev) => !prev)}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-medium text-ink-500 transition-colors hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+        >
+          <ChevronRight
+            className={`details-chevron h-3.5 w-3.5 ${open ? 'rotate-90' : ''}`}
+            aria-hidden="true"
+          />
+          Provenance details
+        </button>
+      </div>
+
+      {open ? (
+        <div
+          id="provenance-details"
+          className="mt-2.5 grid gap-4 rounded-xl border border-ink-200 bg-white p-4 shadow-card lg:grid-cols-2"
+        >
           <div>
             <p className="section-label">Source files &amp; format</p>
             <p className="mt-1 text-[11px] text-ink-500">
@@ -118,7 +130,7 @@ export function DataFooter({ meta }: DataFooterProps) {
             </p>
           </div>
         </div>
-      </details>
+      ) : null}
     </footer>
   )
 }

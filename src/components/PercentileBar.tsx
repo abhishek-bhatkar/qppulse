@@ -36,10 +36,13 @@ export function PercentileBar({
 
   if (p10 === null || p90 === null) return null
 
+  const safeCurrentRate = currentRate !== null && Number.isFinite(currentRate) ? currentRate : null
+  const safeBaselineRate = baselineRate !== null && Number.isFinite(baselineRate) ? baselineRate : null
+
   const anchors: number[] = [p1, p10, p90, p99]
   if (p50 !== null) anchors.push(p50)
-  if (currentRate !== null) anchors.push(currentRate)
-  if (baselineRate !== null) anchors.push(baselineRate)
+  if (safeCurrentRate !== null) anchors.push(safeCurrentRate)
+  if (safeBaselineRate !== null) anchors.push(safeBaselineRate)
 
   const rawMin = Math.min(...anchors)
   const rawMax = Math.max(...anchors)
@@ -53,10 +56,12 @@ export function PercentileBar({
   const toPct = (v: number) => Math.max(0, Math.min(100, ((v - minDom) / domSpan) * 100))
 
   const hasDelta =
-    currentRate !== null && baselineRate !== null && Math.abs(currentRate - baselineRate) > 0.005
+    safeCurrentRate !== null &&
+    safeBaselineRate !== null &&
+    Math.abs(safeCurrentRate - safeBaselineRate) > 0.005
 
-  const curPos = currentRate !== null ? toPct(currentRate) : null
-  const basePos = baselineRate !== null ? toPct(baselineRate) : null
+  const curPos = safeCurrentRate !== null ? toPct(safeCurrentRate) : null
+  const basePos = safeBaselineRate !== null ? toPct(safeBaselineRate) : null
 
   const d10Left = isInverse ? 0 : toPct(p90)
   const d10Width = isInverse ? toPct(p10) : 100 - toPct(p90)
@@ -66,9 +71,9 @@ export function PercentileBar({
   const bandWidth = isInverse ? toPct(p99) - toPct(p10) : toPct(p90) - toPct(p1)
 
   const inTopDecile =
-    currentRate !== null && (isInverse ? currentRate <= p10 : currentRate >= p90)
+    safeCurrentRate !== null && (isInverse ? safeCurrentRate <= p10 : safeCurrentRate >= p90)
   const inFloor =
-    currentRate !== null && (isInverse ? currentRate > p99 : currentRate < p1)
+    safeCurrentRate !== null && (isInverse ? safeCurrentRate > p99 : safeCurrentRate < p1)
 
   const markerColor = inTopDecile
     ? isCapped
@@ -83,7 +88,7 @@ export function PercentileBar({
       <div
         className="relative h-5"
         role="img"
-        aria-label={`Benchmark range ${fmtShortPct(minDom)} to ${fmtShortPct(maxDom)}. p10 ${fmtShortPct(p10)}, p50 ${p50 !== null ? fmtShortPct(p50) : 'n/a'}, p90 ${fmtShortPct(p90)}. Current rate ${currentRate !== null ? `${currentRate.toFixed(2)}%` : 'unavailable'}.`}
+        aria-label={`Benchmark range ${fmtShortPct(minDom)} to ${fmtShortPct(maxDom)}. p10 ${fmtShortPct(p10)}, p50 ${p50 !== null ? fmtShortPct(p50) : 'n/a'}, p90 ${fmtShortPct(p90)}. Current rate ${safeCurrentRate !== null ? `${safeCurrentRate.toFixed(2)}%` : 'unavailable'}.`}
       >
         {/* Track base */}
         <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-ink-100 ring-1 ring-inset ring-ink-200/70">
@@ -141,21 +146,21 @@ export function PercentileBar({
         ) : null}
 
         {/* Baseline ghost marker */}
-        {hasDelta && basePos !== null ? (
+        {hasDelta && basePos !== null && safeBaselineRate !== null ? (
           <span
-            className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-500 bg-white/95 shadow-sm"
+            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-500 bg-white/95 shadow-sm"
             style={{ left: `${basePos}%` }}
-            title={`Baseline: ${baselineRate?.toFixed(2)}%`}
+            title={`Baseline: ${safeBaselineRate.toFixed(2)}%`}
             aria-hidden="true"
           />
         ) : null}
 
         {/* Current rate marker */}
-        {curPos !== null ? (
+        {curPos !== null && safeCurrentRate !== null ? (
           <span
-            className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_3px_rgba(15,23,42,0.35)] transition-[left] duration-150"
+            className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_3px_rgba(15,23,42,0.35)] transition-[left] duration-150"
             style={{ left: `${curPos}%`, backgroundColor: markerColor }}
-            title={`Current: ${currentRate?.toFixed(2)}%`}
+            title={`Current: ${safeCurrentRate.toFixed(2)}%`}
             aria-hidden="true"
           />
         ) : null}

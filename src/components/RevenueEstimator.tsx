@@ -55,20 +55,24 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         </div>
 
         <div className="flex items-center gap-1">
-          {PRESETS.map((preset) => (
-            <button
-              key={preset.value}
-              type="button"
-              onClick={() => onPartBRevenueChange(preset.value)}
-              className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold transition-colors tabular-nums ${
-                partBRevenue === preset.value
-                  ? 'border-ink-900 bg-ink-900 text-white'
-                  : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:text-ink-900'
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
+          {PRESETS.map((preset) => {
+            const active = partBRevenue === preset.value
+            return (
+              <button
+                key={preset.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onPartBRevenueChange(preset.value)}
+                className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold transition-colors tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-1 ${
+                  active
+                    ? 'border-ink-900 bg-ink-900 text-white'
+                    : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:text-ink-900'
+                }`}
+              >
+                {preset.label}
+              </button>
+            )
+          })}
         </div>
       </div>
 
