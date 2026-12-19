@@ -1,0 +1,19 @@
+Deploying to App "qppulse"
+→ Uploading files
+✓ Files uploaded in 1.2s
+
+DeploymentID q5chrnu8x4 created in Environment preview!
+  Visit:    URL Pending
+  Monitor:  https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/qppulse/deployments/preview/q5chrnu8x4
+The deployment URL will be shown once the deployment completes.
+  → Queued...
+  → In progress...
+  ✓ Built in 6.8s
+  ✓ Deployed in 1.5s
+  ✓ Deployment succeeded! (10s)
+
+DeploymentID q5chrnu8x4 created in Environment preview!
+  Visit:    https://preview-by23--qppulse.amplify.app
+  Monitor:  https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/qppulse/deployments/preview/q5chrnu8x4
+A new URL can take up to a minute to reach every edge location, so the first visitors may see intermittent errors. No action is needed.
+✓ https://preview-by23--qppulse.amplify.app answers 200 after 1s

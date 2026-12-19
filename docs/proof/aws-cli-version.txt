@@ -1,0 +1,1 @@
+aws-cli/2.44.5 Python/3.15.3 Darwin/27.3.0 source/arm64

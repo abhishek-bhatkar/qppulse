@@ -1,0 +1,4 @@
+  Installed aws-amplify (v3) to Universal (Codex, Devin, Gemini CLI, OpenCode, Windsurf) — ~/.agents/skills.
+  Installed aws-amplify (v3) to Cline — ~/.cline/skills.
+  Installed aws-amplify (v3) to Cursor — ~/.cursor/skills.
+  Installed aws-amplify (v3) to Pi — ~/.pi/agent/skills.

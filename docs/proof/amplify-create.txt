@@ -1,0 +1,12 @@
+✓ App 'qppulse' created successfully.
+
+Configuration file created:
+    amplify.jsonc
+
+Website URL will be created after the first deployment.
+
+Environments created:
+  - preview  (default)
+  - production
+
+Region: ap-south-1

@@ -138,17 +138,20 @@ See `public/samples/README.md` for per-measure counts, scores, findings, caveats
 - Three sample files are synthetic; counts are invented. Only CMS measure metadata, UUIDs, and benchmarks are real.
 - `npm run sync:cms` makes outbound GitHub requests only when run manually; browser app does not call GitHub.
 
-## AWS Amplify deployment path (hackathon)
+## AWS Amplify deployment (hackathon)
 
-Static Vite single-page app; `dist/` can be hosted on AWS Amplify Hosting. Build command: `npm run build`. Output directory: `dist`.
+Static Vite single-page app hosted on **AWS Amplify Gen 3** (free Basic plan). Build config lives in [amplify.jsonc](amplify.jsonc) (`npm ci`, `npm run build`, output directory `dist`).
 
 ### AWS Agent Toolkit proof and live URL
 
-> **Placeholder — not yet completed.** No AWS Agent Toolkit integration, Amplify backend, or live deployment exists in this repository yet. Replace this section with the proof artifact, deployment notes, and live URL before final hackathon submission.
-
-- Live URL: `TBD`
-- AWS Agent Toolkit proof: `TBD`
-- Amplify app ID / branch: `TBD`
+- Live preview URL: https://preview-by23--qppulse.amplify.app (HTTP 200 verified for `/`, `/data/ecqm-compact.json`, and `/samples/at-risk-primary-care.xml`)
+- Production URL: pending explicit promotion (`aws amplifygen3 deploy -e production`)
+- AWS Agent Toolkit proof:
+  - [aws-cli-version.txt](docs/proof/aws-cli-version.txt) (`aws-cli/2.44.5`)
+  - [aws-agent-toolkit-amplify-skill.txt](docs/proof/aws-agent-toolkit-amplify-skill.txt) (`aws-amplify (v3)` installed via `aws agent-toolkit add-skill --skill-name aws-amplify`)
+  - [amplify-create.txt](docs/proof/amplify-create.txt) (`aws amplifygen3 create --name qppulse`)
+  - [amplify-deploy-preview.txt](docs/proof/amplify-deploy-preview.txt) (`aws amplifygen3 deploy` → deployment `q5chrnu8x4`)
+- Amplify app / region / environment: `qppulse` / `ap-south-1` / `preview` (deployment `q5chrnu8x4`)
 
 ## Architecture
 
@@ -161,7 +164,7 @@ Design choices:
 
 - React 19, Vite 8, TypeScript 7, Tailwind CSS 3.4.
 - `recharts` draws the category chart; `lucide-react` supplies icons.
-- Build bundles Recharts, so Vite prints a chunk-size warning (about 775 KB JavaScript, 224 KB gzip). Static hosting handles this size, but route-level code splitting is a reasonable next step if startup speed matters.
+- `CategoryChart` (Recharts) is lazy-loaded via `React.lazy` + `Suspense`, splitting the chart into its own chunk with zero Vite chunk-size warnings (`index.js` ~363 KB / ~108 KB gzip, `CategoryChart` ~417 KB / ~118 KB gzip).
 - All engine logic is deterministic and covered by unit tests. State is held in `App.tsx`; no global store is needed.
 
 ## Tests
