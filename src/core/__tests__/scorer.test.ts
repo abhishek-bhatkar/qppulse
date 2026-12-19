@@ -9,6 +9,7 @@ import {
   cmsPartialPoints,
   getEligible,
   getRatePercent,
+  isOutcomeMeasureType,
   normalizeWeights,
   paymentAdjustmentPercent,
   percentileAnchors,
@@ -622,5 +623,149 @@ describe('scoreMeasures — options merging', () => {
     // quality 16.6667*0.3 + pi 100*0.25 + 9 + 21 = 60
     expect(score.compositeScore).toBe(60)
     expect(score.weightsNormalized).toBe(false)
+  })
+})
+
+describe('CMS 2026 Top-6 Quality selection rules', () => {
+  it('recognizes all CMS 2026 outcome measureType values and standard aliases', () => {
+    expect(isOutcomeMeasureType('outcome')).toBe(true)
+    expect(isOutcomeMeasureType('intermediateOutcome')).toBe(true)
+    expect(isOutcomeMeasureType('patientReportedOutcome')).toBe(true)
+    expect(isOutcomeMeasureType('patientReportedOutcomePerformance')).toBe(true)
+    expect(isOutcomeMeasureType('INTERMEDIATE_OUTCOME')).toBe(true)
+    expect(isOutcomeMeasureType('process')).toBe(false)
+    expect(isOutcomeMeasureType(null)).toBe(false)
+  })
+
+  it('keeps the highest-scoring Outcome measure even when it displaces a higher-scoring 6th measure', () => {
+    const data = makeData([
+      { measureId: '101', eMeasureUuid: '10000000-0000-4000-8000-000000000101', measureType: 'process', isHighPriority: false },
+      { measureId: '102', eMeasureUuid: '10000000-0000-4000-8000-000000000102', measureType: 'process', isHighPriority: false },
+      { measureId: '103', eMeasureUuid: '10000000-0000-4000-8000-000000000103', measureType: 'process', isHighPriority: false },
+      { measureId: '104', eMeasureUuid: '10000000-0000-4000-8000-000000000104', measureType: 'process', isHighPriority: false },
+      { measureId: '105', eMeasureUuid: '10000000-0000-4000-8000-000000000105', measureType: 'process', isHighPriority: false },
+      { measureId: '106', eMeasureUuid: '10000000-0000-4000-8000-000000000106', measureType: 'process', isHighPriority: true },
+      { measureId: '107', eMeasureUuid: '10000000-0000-4000-8000-000000000107', measureType: 'intermediateOutcome', isHighPriority: true },
+    ])
+
+    const result = scoreMeasures(
+      [
+        input('10000000-0000-4000-8000-000000000101', { DENOM: 100, NUMER: 95 }), // 10 pts
+        input('10000000-0000-4000-8000-000000000102', { DENOM: 100, NUMER: 90 }), // 10 pts
+        input('10000000-0000-4000-8000-000000000103', { DENOM: 100, NUMER: 80 }), // 9 pts
+        input('10000000-0000-4000-8000-000000000104', { DENOM: 100, NUMER: 70 }), // 8 pts
+        input('10000000-0000-4000-8000-000000000105', { DENOM: 100, NUMER: 60 }), // 7 pts
+        input('10000000-0000-4000-8000-000000000106', { DENOM: 100, NUMER: 50 }), // 6 pts (displaced!)
+        input('10000000-0000-4000-8000-000000000107', { DENOM: 100, NUMER: 10 }), // 2 pts (required outcome!)
+      ],
+      data,
+    )
+
+    const byId = new Map(result.measureScores.map((m) => [m.measureId, m]))
+    expect(byId.get('107')).toMatchObject({
+      isOutcome: true,
+      inTopSix: true,
+      rank: 6,
+      selectionReason: 'outcome-required',
+    })
+    expect(byId.get('106')).toMatchObject({
+      isOutcome: false,
+      inTopSix: false,
+      rank: 7,
+      selectionReason: 'displaced-by-requirement',
+    })
+    expect(result.qualitySelection).toMatchObject({
+      totalSubmitted: 7,
+      countedCount: 6,
+      extraCount: 1,
+      hasOutcomeMeasure: true,
+      hasHighPriorityMeasure: true,
+      usedHighPriorityFallback: false,
+      missingOutcomeOrHighPriority: false,
+      requiredMeasureKey: '10000000-0000-4000-8000-000000000107#6',
+      displacedByRequirementKeys: ['10000000-0000-4000-8000-000000000106#5'],
+    })
+    // 10 + 10 + 9 + 8 + 7 + 2 = 46 (not 50!)
+    expect(result.qualityRawPoints).toBe(46)
+    expect(result.qualityMaxPoints).toBe(60)
+  })
+
+  it('uses the highest-scoring High-Priority measure as fallback when no Outcome measure is submitted', () => {
+    const data = makeData([
+      { measureId: '201', eMeasureUuid: '20000000-0000-4000-8000-000000000201', measureType: 'process', isHighPriority: false },
+      { measureId: '202', eMeasureUuid: '20000000-0000-4000-8000-000000000202', measureType: 'process', isHighPriority: false },
+      { measureId: '203', eMeasureUuid: '20000000-0000-4000-8000-000000000203', measureType: 'process', isHighPriority: false },
+      { measureId: '204', eMeasureUuid: '20000000-0000-4000-8000-000000000204', measureType: 'process', isHighPriority: false },
+      { measureId: '205', eMeasureUuid: '20000000-0000-4000-8000-000000000205', measureType: 'process', isHighPriority: false },
+      { measureId: '206', eMeasureUuid: '20000000-0000-4000-8000-000000000206', measureType: 'process', isHighPriority: false },
+      { measureId: '207', eMeasureUuid: '20000000-0000-4000-8000-000000000207', measureType: 'process', isHighPriority: true },
+    ])
+
+    const result = scoreMeasures(
+      [
+        input('20000000-0000-4000-8000-000000000201', { DENOM: 100, NUMER: 95 }), // 10
+        input('20000000-0000-4000-8000-000000000202', { DENOM: 100, NUMER: 90 }), // 10
+        input('20000000-0000-4000-8000-000000000203', { DENOM: 100, NUMER: 80 }), // 9
+        input('20000000-0000-4000-8000-000000000204', { DENOM: 100, NUMER: 70 }), // 8
+        input('20000000-0000-4000-8000-000000000205', { DENOM: 100, NUMER: 60 }), // 7
+        input('20000000-0000-4000-8000-000000000206', { DENOM: 100, NUMER: 50 }), // 6 (displaced)
+        input('20000000-0000-4000-8000-000000000207', { DENOM: 100, NUMER: 20 }), // 3 (HP fallback)
+      ],
+      data,
+    )
+
+    const byId = new Map(result.measureScores.map((m) => [m.measureId, m]))
+    expect(byId.get('207')?.selectionReason).toBe('high-priority-fallback')
+    expect(byId.get('207')?.inTopSix).toBe(true)
+    expect(byId.get('206')?.selectionReason).toBe('displaced-by-requirement')
+    expect(byId.get('206')?.inTopSix).toBe(false)
+    expect(result.qualitySelection).toMatchObject({
+      hasOutcomeMeasure: false,
+      hasHighPriorityMeasure: true,
+      usedHighPriorityFallback: true,
+      missingOutcomeOrHighPriority: false,
+      countedCount: 6,
+      extraCount: 1,
+    })
+    expect(result.qualityRawPoints).toBe(47)
+  })
+
+  it('caps counted measures at 5 out of the 60-point denominator when neither Outcome nor High-Priority is submitted', () => {
+    const data = makeData([
+      { measureId: '301', eMeasureUuid: '30000000-0000-4000-8000-000000000301', measureType: 'process', isHighPriority: false },
+      { measureId: '302', eMeasureUuid: '30000000-0000-4000-8000-000000000302', measureType: 'process', isHighPriority: false },
+      { measureId: '303', eMeasureUuid: '30000000-0000-4000-8000-000000000303', measureType: 'process', isHighPriority: false },
+      { measureId: '304', eMeasureUuid: '30000000-0000-4000-8000-000000000304', measureType: 'process', isHighPriority: false },
+      { measureId: '305', eMeasureUuid: '30000000-0000-4000-8000-000000000305', measureType: 'process', isHighPriority: false },
+      { measureId: '306', eMeasureUuid: '30000000-0000-4000-8000-000000000306', measureType: 'process', isHighPriority: false },
+    ])
+
+    const result = scoreMeasures(
+      [
+        input('30000000-0000-4000-8000-000000000301', { DENOM: 100, NUMER: 90 }), // 10
+        input('30000000-0000-4000-8000-000000000302', { DENOM: 100, NUMER: 80 }), // 9
+        input('30000000-0000-4000-8000-000000000303', { DENOM: 100, NUMER: 70 }), // 8
+        input('30000000-0000-4000-8000-000000000304', { DENOM: 100, NUMER: 60 }), // 7
+        input('30000000-0000-4000-8000-000000000305', { DENOM: 100, NUMER: 50 }), // 6
+        input('30000000-0000-4000-8000-000000000306', { DENOM: 100, NUMER: 40 }), // 5 (excluded: missing required slot!)
+      ],
+      data,
+    )
+
+    const byId = new Map(result.measureScores.map((m) => [m.measureId, m]))
+    expect(result.qualitySelection).toMatchObject({
+      totalSubmitted: 6,
+      countedCount: 5,
+      extraCount: 1,
+      hasOutcomeMeasure: false,
+      hasHighPriorityMeasure: false,
+      usedHighPriorityFallback: false,
+      missingOutcomeOrHighPriority: true,
+      requiredMeasureKey: null,
+      displacedByRequirementKeys: [],
+    })
+    expect(byId.get('306')).toMatchObject({ inTopSix: false, rank: 6, selectionReason: 'not-selected-rank' })
+    expect(result.qualityRawPoints).toBe(40)
+    expect(result.qualityMaxPoints).toBe(60)
   })
 })

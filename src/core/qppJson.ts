@@ -24,7 +24,22 @@ export interface QppMeasurement {
   value: QppMeasurementValue
 }
 
-export interface QppMeasurementSet {
+export interface QppPiProportionValue {
+  numerator: number
+  denominator: number
+}
+
+export interface QppPiMeasurement {
+  measureId: string
+  value: QppPiProportionValue | boolean
+}
+
+export interface QppIaMeasurement {
+  measureId: string
+  value: boolean
+}
+
+export interface QppQualityMeasurementSet {
   category: 'quality'
   submissionMethod: 'electronicHealthRecord'
   cehrtId?: string
@@ -34,6 +49,32 @@ export interface QppMeasurementSet {
   performanceEnd?: string
   source: 'qrda3'
 }
+
+export interface QppPiMeasurementSet {
+  category: 'pi'
+  submissionMethod: 'electronicHealthRecord'
+  cehrtId?: string
+  measurements: QppPiMeasurement[]
+  programName?: string
+  performanceStart?: string
+  performanceEnd?: string
+  source: 'qrda3'
+}
+
+export interface QppIaMeasurementSet {
+  category: 'ia'
+  submissionMethod: 'electronicHealthRecord'
+  measurements: QppIaMeasurement[]
+  programName?: string
+  performanceStart?: string
+  performanceEnd?: string
+  source: 'qrda3'
+}
+
+export type QppMeasurementSet =
+  | QppQualityMeasurementSet
+  | QppPiMeasurementSet
+  | QppIaMeasurementSet
 
 export interface QppSubmissionJson {
   performanceYear?: number
@@ -215,7 +256,7 @@ export function buildQppJson(
     )
   }
 
-  const measurementSet: QppMeasurementSet = {
+  const measurementSet: QppQualityMeasurementSet = {
     category: 'quality',
     submissionMethod: 'electronicHealthRecord',
     ...(parsed.ehrCertificationId ? { cehrtId: parsed.ehrCertificationId } : {}),
@@ -226,12 +267,86 @@ export function buildQppJson(
     source: 'qrda3',
   }
 
+  const measurementSets: QppMeasurementSet[] = [measurementSet]
+
+  if (parsed.piSectionPresent && parsed.piMeasures.length > 0) {
+    const piMeasurements: QppPiMeasurement[] = []
+    for (const m of parsed.piMeasures) {
+      if (m.kind === 'proportion') {
+        if (m.numerator === undefined || m.denominator === undefined) {
+          warnings.push(`PI measure ${m.measureId} is missing numerator or denominator; omitted from QPP JSON export.`)
+          continue
+        }
+        piMeasurements.push({
+          measureId: m.measureId,
+          value: {
+            numerator: m.numerator,
+            denominator: m.denominator,
+          },
+        })
+      } else if (m.kind === 'boolean') {
+        if (m.valueBool === null || m.valueBool === undefined) {
+          warnings.push(`PI measure ${m.measureId} has no readable Y/N attestation; omitted from QPP JSON export.`)
+          continue
+        }
+        piMeasurements.push({
+          measureId: m.measureId,
+          value: m.valueBool,
+        })
+      }
+    }
+
+    if (piMeasurements.length > 0) {
+      const piStart = toIsoDate(parsed.piReportingPeriod?.low) ?? performanceStart
+      const piEnd = toIsoDate(parsed.piReportingPeriod?.high) ?? performanceEnd
+      measurementSets.push({
+        category: 'pi',
+        submissionMethod: 'electronicHealthRecord',
+        ...(parsed.ehrCertificationId ? { cehrtId: parsed.ehrCertificationId } : {}),
+        measurements: piMeasurements,
+        ...(mappedProgram ? { programName: mappedProgram.programName } : {}),
+        ...(piStart ? { performanceStart: piStart } : {}),
+        ...(piEnd ? { performanceEnd: piEnd } : {}),
+        source: 'qrda3',
+      })
+    }
+  }
+
+  if (parsed.iaSectionPresent && parsed.iaMeasures.length > 0) {
+    const iaMeasurements: QppIaMeasurement[] = []
+    for (const m of parsed.iaMeasures) {
+      if (m.valueBool === null || m.valueBool === undefined) {
+        warnings.push(`IA activity ${m.measureId} has no readable Y/N attestation; omitted from QPP JSON export.`)
+        continue
+      }
+      iaMeasurements.push({
+        measureId: m.measureId,
+        value: m.valueBool,
+      })
+    }
+
+    if (iaMeasurements.length > 0) {
+      const iaStart = toIsoDate(parsed.iaReportingPeriod?.low) ?? performanceStart
+      const iaEnd = toIsoDate(parsed.iaReportingPeriod?.high) ?? performanceEnd
+      // Mirror CMS IaSectionEncoder/PiSectionEncoder: IA omits cehrtId.
+      measurementSets.push({
+        category: 'ia',
+        submissionMethod: 'electronicHealthRecord',
+        measurements: iaMeasurements,
+        ...(mappedProgram ? { programName: mappedProgram.programName } : {}),
+        ...(iaStart ? { performanceStart: iaStart } : {}),
+        ...(iaEnd ? { performanceEnd: iaEnd } : {}),
+        source: 'qrda3',
+      })
+    }
+  }
+
   const payload: QppSubmissionJson = {
     ...(performanceYear !== undefined ? { performanceYear } : {}),
     ...(mappedProgram ? { entityType: mappedProgram.entityType } : {}),
     ...(parsed.npi && needsNpi ? { nationalProviderIdentifier: parsed.npi } : {}),
     ...(parsed.tin ? { taxpayerIdentificationNumber: parsed.tin } : {}),
-    measurementSets: [measurementSet],
+    measurementSets,
   }
 
   const hasBlockers = (options.findings ?? []).some((f) => f.severity === 'fail')

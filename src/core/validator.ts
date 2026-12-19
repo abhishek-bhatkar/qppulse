@@ -1,3 +1,5 @@
+import { IA_MIN_REPORTING_DAYS, PI_MIN_REPORTING_DAYS, reportingDaysBetween, scoreIa, scorePi } from './piIaScorer'
+import { isOutcomeMeasureType } from './scorer'
 import {
   CMS_2026_TEMPLATE_EXTENSION,
   CMS_PROGRAM_NAMES,
@@ -533,6 +535,239 @@ export function validateQrda(
         detail: `eMeasureUuid ${uuid} appears in ${count} organizer groups.`,
         fixHint: 'Report each eCQM once per submission.',
       })
+    }
+  }
+
+  /* ------------------- Quality Outcome / High-Priority rule ----------------- */
+
+  if (parsed.measures.length > 0) {
+    const knownRecords = parsed.measures
+      .map((m) => data.measures[m.eMeasureUuid])
+      .filter((r): r is MeasureRecord => Boolean(r))
+    const outcomeRecord = knownRecords.find((r) => isOutcomeMeasureType(r.measureType))
+    const hpRecord = knownRecords.find((r) => r.isHighPriority)
+
+    if (outcomeRecord) {
+      findings.push({
+        severity: 'pass',
+        code: 'QUALITY_OUTCOME_OR_HP_PRESENT',
+        title: 'Required Outcome/High-Priority measure is present',
+        detail: `${outcomeRecord.measureId}${outcomeRecord.cmsId ? ` ${outcomeRecord.cmsId}` : ''} (${outcomeRecord.measureType}) satisfies the CMS Outcome/High-Priority requirement.`,
+        fixHint: 'No action needed.',
+      })
+    } else if (hpRecord) {
+      findings.push({
+        severity: 'pass',
+        code: 'QUALITY_OUTCOME_OR_HP_PRESENT',
+        title: 'High-Priority measure satisfies the required Quality slot',
+        detail: `No Outcome measure was submitted; ${hpRecord.measureId}${hpRecord.cmsId ? ` ${hpRecord.cmsId}` : ''} satisfies the required slot as a High-Priority fallback.`,
+        fixHint: 'No action needed.',
+      })
+    } else {
+      findings.push({
+        severity: 'warn',
+        code: 'QUALITY_OUTCOME_OR_HP_PRESENT',
+        title: 'Missing Outcome or High-Priority Quality measure',
+        detail: 'None of the submitted Quality eCQMs is an Outcome or High-Priority measure. At most 5 measures count and the missing required slot scores 0 against the 60-point denominator.',
+        fixHint: 'Add at least one Outcome measure (preferred) or High-Priority measure to fill all 6 Quality slots.',
+      })
+    }
+  }
+
+  /* ---------------------- Promoting Interoperability (PI) ------------------- */
+
+  if (parsed.piSectionPresent) {
+    findings.push({
+      severity: 'pass',
+      code: 'PI_SECTION_PRESENT',
+      title: 'Promoting Interoperability (PI) section is present',
+      detail: `Found ${parsed.piMeasures.length} PI measure organizer(s) under templateId ${CMS_TEMPLATE_ROOTS.piSection}.`,
+      fixHint: 'No action needed.',
+    })
+
+    if (!parsed.ehrCertificationId) {
+      findings.push({
+        severity: 'fail',
+        code: 'PI_CEHRT_ID_MISSING',
+        title: 'CEHRT ID is required for Promoting Interoperability',
+        detail: 'PI section is present, but no CMS EHR Certification ID was found in the document header.',
+        fixHint: 'Add your 15-character CMS EHR Certification ID before submitting PI.',
+      })
+    }
+
+    const piMinDays = options.piIaData?._meta.piReportingPeriodMinDays ?? PI_MIN_REPORTING_DAYS
+    const piDays = reportingDaysBetween(parsed.piReportingPeriod)
+    if (piDays === null) {
+      findings.push({
+        severity: 'warn',
+        code: 'PI_REPORTING_PERIOD',
+        title: 'PI section reporting period is missing',
+        detail: `No Reporting Parameters Act (${CMS_TEMPLATE_ROOTS.reportingParametersAct}) with valid low/high dates was found inside the PI section. CMS requires at least ${piMinDays} continuous days.`,
+        fixHint: `Add a Reporting Parameters Act covering at least ${piMinDays} continuous days inside the PI section.`,
+      })
+    } else if (piDays < piMinDays) {
+      findings.push({
+        severity: 'warn',
+        code: 'PI_REPORTING_PERIOD',
+        title: `PI reporting period is shorter than ${piMinDays} days`,
+        detail: `PI reporting period covers ${piDays} continuous days (${parsed.piReportingPeriod?.low}–${parsed.piReportingPeriod?.high}). CMS requires at least ${piMinDays} continuous days.`,
+        fixHint: `Extend the PI reporting period to at least ${piMinDays} continuous days.`,
+      })
+    } else {
+      findings.push({
+        severity: 'pass',
+        code: 'PI_REPORTING_PERIOD',
+        title: `PI reporting period meets the ${piMinDays}-day minimum`,
+        detail: `Covers ${piDays} continuous days (${parsed.piReportingPeriod?.low}–${parsed.piReportingPeriod?.high}).`,
+        fixHint: 'No action needed.',
+      })
+    }
+
+    if (options.piIaData) {
+      const piResult = scorePi(parsed.piMeasures, options.piIaData, {
+        sectionPresent: parsed.piSectionPresent,
+        reportingPeriod: parsed.piReportingPeriod,
+      })
+
+      for (const unknownId of piResult.unknownIds) {
+        findings.push({
+          severity: 'warn',
+          code: 'PI_UNKNOWN_MEASURE',
+          measureId: unknownId,
+          title: 'Unknown PI measure ID',
+          detail: `${unknownId} is not listed in the CMS ${year} PI measure catalog.`,
+          fixHint: 'Verify the externalDocument/id/@extension matches a CMS 2026 PI measure ID.',
+        })
+      }
+
+      if (piResult.hasHieConflict) {
+        findings.push({
+          severity: 'warn',
+          code: 'PI_HIE_CONFLICT',
+          title: 'Multiple mutually exclusive HIE pathways reported',
+          detail: `More than one HIE option was submitted; only ${piResult.hiePathway} is scored to avoid double-counting.`,
+          fixHint: 'Submit only one HIE option (Option A: PI_HIE_1 + PI_HIE_4, Option B: PI_HIE_5, or Option C: PI_HIE_6).',
+        })
+      }
+
+      if (piResult.failedRequiredIds.length > 0) {
+        findings.push({
+          severity: 'fail',
+          code: 'PI_REQUIRED_MEASURE_FAILED',
+          title: 'Required PI measure or attestation not met',
+          detail: `These required PI items failed or were answered N: ${piResult.failedRequiredIds.join(', ')}. CMS assigns 0 points to the entire PI category if a required attestation or measure fails.`,
+          fixHint: 'Verify each required PI attestation and count before submission.',
+        })
+      }
+
+      if (piResult.missingRequiredIds.length > 0) {
+        findings.push({
+          severity: 'warn',
+          code: 'PI_REQUIRED_MEASURE_MISSING',
+          title: 'Required PI measure(s) or attestation(s) missing',
+          detail: `Missing from the PI section: ${piResult.missingRequiredIds.join(', ')}. Earned raw points (${piResult.rawEarnedPoints} + ${piResult.bonusPoints} bonus) would drop to effective score 0 if submitted incomplete.`,
+          fixHint: 'Include all required PI measures, mandatory attestations (PI_PPHI_1, PI_PPHI_2, PI_INFBLO_1), or valid exclusions.',
+        })
+      }
+    }
+  }
+
+  /* ----------------------- Improvement Activities (IA) ---------------------- */
+
+  if (parsed.iaSectionPresent) {
+    findings.push({
+      severity: 'pass',
+      code: 'IA_SECTION_PRESENT',
+      title: 'Improvement Activities (IA) section is present',
+      detail: `Found ${parsed.iaMeasures.length} IA organizer(s) under templateId ${CMS_TEMPLATE_ROOTS.iaSection}.`,
+      fixHint: 'No action needed.',
+    })
+
+    const iaMinDays = options.piIaData?._meta.iaReportingPeriodMinDays ?? IA_MIN_REPORTING_DAYS
+    const iaDays = reportingDaysBetween(parsed.iaReportingPeriod)
+    if (iaDays === null) {
+      findings.push({
+        severity: 'warn',
+        code: 'IA_REPORTING_PERIOD',
+        title: 'IA section reporting period is missing',
+        detail: `No Reporting Parameters Act (${CMS_TEMPLATE_ROOTS.reportingParametersAct}) with valid low/high dates was found inside the IA section. CMS requires at least ${iaMinDays} continuous days.`,
+        fixHint: `Add a Reporting Parameters Act covering at least ${iaMinDays} continuous days inside the IA section.`,
+      })
+    } else if (iaDays < iaMinDays) {
+      findings.push({
+        severity: 'warn',
+        code: 'IA_REPORTING_PERIOD',
+        title: `IA reporting period is shorter than ${iaMinDays} days`,
+        detail: `IA reporting period covers ${iaDays} continuous days (${parsed.iaReportingPeriod?.low}–${parsed.iaReportingPeriod?.high}). CMS requires at least ${iaMinDays} continuous days.`,
+        fixHint: `Extend the IA reporting period to at least ${iaMinDays} continuous days.`,
+      })
+    } else {
+      findings.push({
+        severity: 'pass',
+        code: 'IA_REPORTING_PERIOD',
+        title: `IA reporting period meets the ${iaMinDays}-day minimum`,
+        detail: `Covers ${iaDays} continuous days (${parsed.iaReportingPeriod?.low}–${parsed.iaReportingPeriod?.high}).`,
+        fixHint: 'No action needed.',
+      })
+    }
+
+    const requiredIaCount = options.smallPractice ? 1 : 2
+    if (options.piIaData) {
+      const iaResult = scoreIa(parsed.iaMeasures, options.piIaData, {
+        smallPractice: options.smallPractice,
+        sectionPresent: parsed.iaSectionPresent,
+        reportingPeriod: parsed.iaReportingPeriod,
+      })
+
+      for (const unknownId of iaResult.unknownIds) {
+        findings.push({
+          severity: 'warn',
+          code: 'IA_UNKNOWN_MEASURE',
+          measureId: unknownId,
+          title: 'Unknown IA activity ID',
+          detail: `${unknownId} is not listed in the CMS ${year} IA catalog.`,
+          fixHint: 'Verify the externalDocument/id/@extension matches a CMS 2026 Improvement Activity ID.',
+        })
+      }
+
+      findings.push(
+        iaResult.meetsRequirement
+          ? {
+              severity: 'pass',
+              code: 'IA_ACTIVITY_COUNT',
+              title: 'IA attested activity count meets requirement',
+              detail: `${iaResult.attestedCount} of ${iaResult.requiredCount} required activity(ies) attested Y.`,
+              fixHint: 'No action needed.',
+            }
+          : {
+              severity: 'warn',
+              code: 'IA_ACTIVITY_COUNT',
+              title: 'IA attested activity count is below requirement',
+              detail: `${iaResult.attestedCount} of ${iaResult.requiredCount} required activity(ies) attested Y.`,
+              fixHint: `Attest Y to at least ${iaResult.requiredCount} CMS 2026 Improvement Activity(ies) (${options.smallPractice ? 'small practice' : 'standard reporting'}).`,
+            },
+      )
+    } else {
+      const attestedIds = new Set(
+        parsed.iaMeasures.filter((m) => m.valueBool === true).map((m) => m.measureId),
+      )
+      findings.push(
+        attestedIds.size >= requiredIaCount
+          ? {
+              severity: 'pass',
+              code: 'IA_ACTIVITY_COUNT',
+              title: 'IA attested activity count meets requirement',
+              detail: `${attestedIds.size} of ${requiredIaCount} required activity(ies) attested Y.`,
+              fixHint: 'No action needed.',
+            }
+          : {
+              severity: 'warn',
+              code: 'IA_ACTIVITY_COUNT',
+              title: 'IA attested activity count is below requirement',
+              detail: `${attestedIds.size} of ${requiredIaCount} required activity(ies) attested Y.`,
+              fixHint: `Attest Y to at least ${requiredIaCount} CMS 2026 Improvement Activity(ies) (${options.smallPractice ? 'small practice' : 'standard reporting'}).`,
+            },
+      )
     }
   }
 

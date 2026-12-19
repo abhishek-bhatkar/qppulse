@@ -4,8 +4,10 @@ import {
   type MeasureRecord,
   type MeasureScore,
   type MeasureScoreStatus,
+  type MeasureSelectionReason,
   type PercentileMap,
   type PopulationCounts,
+  type QualitySelectionSummary,
   type ScoreResult,
   type ScoringOptions,
   type ScoringWeights,
@@ -224,6 +226,39 @@ export function paymentAdjustmentPercent(score: number, threshold: number): numb
   return clamp(-((threshold - s) / span) * MAX_PAYMENT_ADJUSTMENT, -MAX_PAYMENT_ADJUSTMENT, 0)
 }
 
+const OUTCOME_MEASURE_TYPES = new Set([
+  'outcome',
+  'intermediateoutcome',
+  'patientreportedoutcome',
+  'patientreportedoutcomeperformance',
+])
+
+/**
+ * Grounded in the CMS 2026 eCQM `measureType` values observed in
+ * public/data/ecqm-compact.json (`process`, `outcome`, `intermediateOutcome`,
+ * `patientReportedOutcome`) plus the standard CMS PRO-PM alias.
+ */
+export function isOutcomeMeasureType(measureType: string | null): boolean {
+  if (!measureType) return false
+  const normalized = measureType.trim().toLowerCase().replace(/[\s_-]+/g, '')
+  return OUTCOME_MEASURE_TYPES.has(normalized)
+}
+
+function compareMeasureEntries(
+  a: { score: MeasureScore; index: number },
+  b: { score: MeasureScore; index: number },
+): number {
+  if (b.score.points !== a.score.points) return b.score.points - a.score.points
+  const aid = a.score.measureId ?? a.score.uuid
+  const bid = b.score.measureId ?? b.score.uuid
+  if (aid !== bid) return aid < bid ? -1 : 1
+  return a.index - b.index
+}
+
+function formatMeasureLabel(score: MeasureScore): string {
+  return score.measureId ?? score.cmsId ?? score.uuid
+}
+
 function buildMeasureScore(
   input: ScoringMeasureInput,
   index: number,
@@ -251,6 +286,8 @@ function buildMeasureScore(
     rank: null,
     isInverse: record?.isInverse ?? false,
     isHighPriority: record?.isHighPriority ?? false,
+    isOutcome: isOutcomeMeasureType(record?.measureType ?? null),
+    selectionReason: 'not-selected-rank',
     isCapped: record?.isCapped ?? false,
     isToppedOut: record?.isToppedOut ?? false,
     benchmarkYear: record?.benchmarkYear ?? null,
@@ -408,28 +445,123 @@ export function scoreMeasures(
   // Keep floors accurate even when smallPractice is toggled off/on via partial options.
   // (buildMeasureScore already applied options.smallPractice.)
 
-  // Top-6 selection: highest points first, deterministic tie-break.
-  const order = scores
-    .map((score, index) => ({ score, index }))
-    .sort((a, b) => {
-      if (b.score.points !== a.score.points) return b.score.points - a.score.points
-      const aid = a.score.measureId ?? a.score.uuid
-      const bid = b.score.measureId ?? b.score.uuid
-      if (aid !== bid) return aid < bid ? -1 : 1
-      return a.index - b.index
-    })
+  // CMS 2026 Top-6 Quality selection (42 CFR § 414.1380):
+  // 1. Prefer the highest-scoring Outcome measure as the required slot.
+  // 2. Otherwise fall back to the highest-scoring High-Priority measure.
+  // 3. If neither is present (and at least one measure was submitted), at most
+  //    5 measures count and the missing required slot scores 0 (denominator stays 60).
+  const indexed = scores.map((score, index) => ({ score, index }))
+  const pureOrder = [...indexed].sort(compareMeasureEntries)
+  const pureTopSixKeys = new Set(pureOrder.slice(0, TOP_MEASURE_COUNT).map((entry) => entry.score.scoreKey))
 
-  const topKeys = new Set(order.slice(0, TOP_MEASURE_COUNT).map((entry) => entry.score.scoreKey))
+  const outcomeEntries = pureOrder.filter((entry) => entry.score.isOutcome)
+  const highPriorityEntries = pureOrder.filter((entry) => entry.score.isHighPriority)
+  const hasOutcomeMeasure = outcomeEntries.length > 0
+  const hasHighPriorityMeasure = highPriorityEntries.length > 0
+
+  let requiredEntry: { score: MeasureScore; index: number } | null = null
+  let requiredReason: MeasureSelectionReason = 'top-score'
+  let usedHighPriorityFallback = false
+  let missingOutcomeOrHighPriority = false
+  let maxCounted = TOP_MEASURE_COUNT
+
+  if (hasOutcomeMeasure) {
+    requiredEntry = outcomeEntries[0]
+    requiredReason = 'outcome-required'
+  } else if (hasHighPriorityMeasure) {
+    requiredEntry = highPriorityEntries[0]
+    requiredReason = 'high-priority-fallback'
+    usedHighPriorityFallback = true
+  } else if (scores.length > 0) {
+    missingOutcomeOrHighPriority = true
+    maxCounted = TOP_MEASURE_COUNT - 1
+  }
+
+  const countedEntries = requiredEntry
+    ? [
+        requiredEntry,
+        ...pureOrder
+          .filter((entry) => entry.score.scoreKey !== requiredEntry.score.scoreKey)
+          .slice(0, maxCounted - 1),
+      ].sort(compareMeasureEntries)
+    : pureOrder.slice(0, maxCounted)
+
+  const countedKeys = new Set(countedEntries.map((entry) => entry.score.scoreKey))
+  const extraEntries = pureOrder.filter((entry) => !countedKeys.has(entry.score.scoreKey))
+
+  const displacedByRequirementKeys =
+    requiredEntry && !pureTopSixKeys.has(requiredEntry.score.scoreKey)
+      ? pureOrder
+          .slice(0, TOP_MEASURE_COUNT)
+          .filter((entry) => !countedKeys.has(entry.score.scoreKey))
+          .map((entry) => entry.score.scoreKey)
+      : []
+  const displacedSet = new Set(displacedByRequirementKeys)
+
   const rankByKey = new Map<string, number>()
-  order.forEach((entry, i) => {
+  const reasonByKey = new Map<string, MeasureSelectionReason>()
+  countedEntries.forEach((entry, i) => {
     rankByKey.set(entry.score.scoreKey, i + 1)
+    reasonByKey.set(
+      entry.score.scoreKey,
+      requiredEntry && entry.score.scoreKey === requiredEntry.score.scoreKey ? requiredReason : 'top-score',
+    )
+  })
+  extraEntries.forEach((entry, i) => {
+    rankByKey.set(entry.score.scoreKey, countedEntries.length + i + 1)
+    reasonByKey.set(
+      entry.score.scoreKey,
+      displacedSet.has(entry.score.scoreKey) ? 'displaced-by-requirement' : 'not-selected-rank',
+    )
   })
 
   const finalScores = scores.map((score) => ({
     ...score,
-    inTopSix: topKeys.has(score.scoreKey),
+    inTopSix: countedKeys.has(score.scoreKey),
     rank: rankByKey.get(score.scoreKey) ?? null,
+    selectionReason: reasonByKey.get(score.scoreKey) ?? 'not-selected-rank',
   }))
+
+  let selectionRuleNote: string
+  if (scores.length === 0) {
+    selectionRuleNote = 'No Quality measures submitted.'
+  } else if (requiredEntry && requiredReason === 'outcome-required') {
+    const reqLabel = formatMeasureLabel(requiredEntry.score)
+    const displacedNote =
+      displacedByRequirementKeys.length > 0
+        ? ` Displaced ${displacedByRequirementKeys.map((k) => {
+            const m = scores.find((s) => s.scoreKey === k)
+            return m ? formatMeasureLabel(m) : k
+          }).join(', ')} from pure top-6 ranking.`
+        : ''
+    selectionRuleNote = `Outcome measure ${reqLabel} satisfies the required Outcome/High-Priority slot; remaining top ${Math.max(0, countedEntries.length - 1)} measure(s) fill the counted set.${displacedNote}`
+  } else if (requiredEntry && requiredReason === 'high-priority-fallback') {
+    const reqLabel = formatMeasureLabel(requiredEntry.score)
+    const displacedNote =
+      displacedByRequirementKeys.length > 0
+        ? ` Displaced ${displacedByRequirementKeys.map((k) => {
+            const m = scores.find((s) => s.scoreKey === k)
+            return m ? formatMeasureLabel(m) : k
+          }).join(', ')} from pure top-6 ranking.`
+        : ''
+    selectionRuleNote = `No Outcome measure submitted; High-Priority measure ${reqLabel} satisfies the required slot as fallback.${displacedNote}`
+  } else {
+    selectionRuleNote =
+      'No Outcome or High-Priority measure submitted. At most 5 measures count; the missing required slot scores 0 against the 60-point denominator.'
+  }
+
+  const qualitySelection: QualitySelectionSummary = {
+    totalSubmitted: scores.length,
+    countedCount: countedEntries.length,
+    extraCount: Math.max(0, scores.length - countedEntries.length),
+    hasOutcomeMeasure,
+    hasHighPriorityMeasure,
+    usedHighPriorityFallback,
+    missingOutcomeOrHighPriority,
+    requiredMeasureKey: requiredEntry ? requiredEntry.score.scoreKey : null,
+    displacedByRequirementKeys,
+    selectionRuleNote,
+  }
 
   const qualityRaw = roundTo(
     finalScores.filter((s) => s.inTopSix).reduce((sum, s) => sum + s.points, 0),
@@ -473,7 +605,8 @@ export function scoreMeasures(
 
   return {
     measureScores: finalScores,
-    topSixKeys: order.slice(0, TOP_MEASURE_COUNT).map((e) => e.score.scoreKey),
+    topSixKeys: countedEntries.map((e) => e.score.scoreKey),
+    qualitySelection,
     qualityRawPoints: qualityRaw,
     qualityMaxPoints: QUALITY_WEIGHT_MAX_POINTS,
     qualityCategoryScore: roundTo(qualityCategoryScore, 4),

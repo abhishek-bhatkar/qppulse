@@ -15,6 +15,15 @@ export const CMS_TEMPLATE_ROOTS = {
   measureReferenceResults: '2.16.840.1.113883.10.20.27.3.17',
   measureData: '2.16.840.1.113883.10.20.27.3.16',
   measureDataLegacy: '2.16.840.1.113883.10.20.27.3.5',
+  piSection: '2.16.840.1.113883.10.20.27.2.5',
+  piProportionOrganizer: '2.16.840.1.113883.10.20.27.3.28',
+  piMeasurePerformedOrganizer: '2.16.840.1.113883.10.20.27.3.29',
+  piNumerator: '2.16.840.1.113883.10.20.27.3.31',
+  piDenominator: '2.16.840.1.113883.10.20.27.3.32',
+  piAggregateCount: '2.16.840.1.113883.10.20.27.3.3',
+  iaSection: '2.16.840.1.113883.10.20.27.2.4',
+  iaMeasureOrganizer: '2.16.840.1.113883.10.20.27.3.33',
+  measurePerformed: '2.16.840.1.113883.10.20.27.3.27',
   eMeasureIdRoot: '2.16.840.1.113883.4.738',
   ehrCertificationIdRoot: '2.16.840.1.113883.3.2074.1',
   ehrCertificationIdRootLegacy: '2.16.840.1.113883.3.72.1.1',
@@ -181,6 +190,65 @@ export interface EcqmData {
 }
 
 /* -------------------------------------------------------------------------- */
+/* CMS PI & IA snapshot (public/data/pi-ia-compact.json)                      */
+/* -------------------------------------------------------------------------- */
+
+export interface PiMeasureRecord {
+  measureId: string
+  title: string
+  description: string
+  objective: string | null
+  metricType: 'proportion' | 'boolean' | string | null
+  isRequired: boolean
+  isBonus: boolean
+  reportingCategory: 'required' | 'exclusion' | 'bonus' | string | null
+  substitutes: string[]
+  exclusion: string[]
+  firstPerformanceYear: number | null
+  lastPerformanceYear: number | null
+  specificationUrl: string | null
+}
+
+export interface IaMeasureRecord {
+  measureId: string
+  title: string
+  description: string
+  subcategoryId: string | null
+  metricType: 'boolean' | string | null
+  firstPerformanceYear: number | null
+  lastPerformanceYear: number | null
+}
+
+export interface PiIaMeta {
+  sourceRepo: string
+  branch: string
+  commitSha: string | null
+  measureYear: number
+  fetchedAt: string
+  counts: {
+    piCount: number
+    iaCount: number
+  }
+  piReportingPeriodMinDays: number
+  iaReportingPeriodMinDays: number
+  iaRequiredActivities: {
+    standard: number
+    smallPractice: number
+  }
+  iaWeightsRemoved: boolean
+  sourceFiles: {
+    measures: string
+  }
+  notes: string[]
+}
+
+export interface PiIaData {
+  _meta: PiIaMeta
+  piMeasures: Record<string, PiMeasureRecord>
+  iaMeasures: Record<string, IaMeasureRecord>
+}
+
+/* -------------------------------------------------------------------------- */
 /* QRDA-III parsing                                                           */
 /* -------------------------------------------------------------------------- */
 
@@ -228,6 +296,28 @@ export interface ReportingPeriod {
 
 export type ReportingPeriodSource = 'reportingParametersAct' | 'serviceEvent' | 'reportingParametersSection'
 
+export interface ParsedPiMeasure {
+  measureId: string
+  title: string | null
+  kind: 'proportion' | 'boolean' | 'unknown'
+  numerator?: number
+  denominator?: number
+  performanceRate?: number
+  valueBool?: boolean | null
+  rawValue?: string
+  organizerTemplateRoot: string
+  organizerTemplateExtension: string | null
+}
+
+export interface ParsedIaMeasure {
+  measureId: string
+  title: string | null
+  valueBool: boolean | null
+  rawValue?: string
+  organizerTemplateRoot: string
+  organizerTemplateExtension: string | null
+}
+
 export interface ParsedQrda {
   ok: boolean
   error?: ParseError
@@ -246,6 +336,12 @@ export interface ParsedQrda {
   npi: string | null
   tin: string | null
   measures: ParsedMeasure[]
+  piSectionPresent: boolean
+  piMeasures: ParsedPiMeasure[]
+  piReportingPeriod?: ReportingPeriod
+  iaSectionPresent: boolean
+  iaMeasures: ParsedIaMeasure[]
+  iaReportingPeriod?: ReportingPeriod
   warnings: string[]
   sourceLength: number
 }
@@ -272,6 +368,10 @@ export interface ValidationOptions {
    * is omitted the validator emits an honest warning instead of guessing.
    */
   completenessPercent?: number
+  /** Optional CMS 2026 PI/IA metadata snapshot for validating PI and IA IDs. */
+  piIaData?: PiIaData
+  /** Optional small-practice toggle (affects IA required activity count: 1 vs 2). */
+  smallPractice?: boolean
 }
 
 /* -------------------------------------------------------------------------- */
@@ -315,6 +415,13 @@ export type MeasureScoreStatus =
   | 'invalid-counts'
   | 'zero-denominator'
 
+export type MeasureSelectionReason =
+  | 'outcome-required'
+  | 'high-priority-fallback'
+  | 'top-score'
+  | 'not-selected-rank'
+  | 'displaced-by-requirement'
+
 export interface MeasureScore {
   /** Stable key: `${uuid}#${index}`. */
   scoreKey: string
@@ -337,11 +444,26 @@ export interface MeasureScore {
   rank: number | null
   isInverse: boolean
   isHighPriority: boolean
+  isOutcome: boolean
+  selectionReason: MeasureSelectionReason
   isCapped: boolean
   isToppedOut: boolean
   benchmarkYear: number | null
   measureType: string | null
   notes: string[]
+}
+
+export interface QualitySelectionSummary {
+  totalSubmitted: number
+  countedCount: number
+  extraCount: number
+  hasOutcomeMeasure: boolean
+  hasHighPriorityMeasure: boolean
+  usedHighPriorityFallback: boolean
+  missingOutcomeOrHighPriority: boolean
+  requiredMeasureKey: string | null
+  displacedByRequirementKeys: string[]
+  selectionRuleNote: string
 }
 
 export interface CategoryScore {
@@ -353,6 +475,7 @@ export interface CategoryScore {
 export interface ScoreResult {
   measureScores: MeasureScore[]
   topSixKeys: string[]
+  qualitySelection: QualitySelectionSummary
   qualityRawPoints: number
   qualityMaxPoints: number
   qualityCategoryScore: number
@@ -371,6 +494,89 @@ export interface ScoreResult {
   weightsNormalized: boolean
   smallPractice: boolean
   completenessPercent: number
+}
+
+/* -------------------------------------------------------------------------- */
+/* Promoting Interoperability & Improvement Activities scoring                */
+/* -------------------------------------------------------------------------- */
+
+export type PiHiePathway = 'option-a' | 'option-b' | 'option-c' | 'none'
+
+export type PiMeasureScoreStatus =
+  | 'scored'
+  | 'attested-yes'
+  | 'attested-no'
+  | 'excluded'
+  | 'bonus-earned'
+  | 'bonus-capped'
+  | 'bonus-not-earned'
+  | 'zero-denominator'
+  | 'missing-value'
+  | 'unknown-measure'
+  | 'not-selected-pathway'
+
+export interface PiMeasureScoreItem {
+  measureId: string
+  title: string
+  objective: string | null
+  kind: 'proportion' | 'boolean' | 'unknown'
+  reportingCategory: string | null
+  maxPoints: number
+  earnedPoints: number
+  isBonus: boolean
+  isRequired: boolean
+  isExcluded: boolean
+  isUnknown: boolean
+  status: PiMeasureScoreStatus
+  ratePercent: number | null
+  note: string | null
+}
+
+export interface PiScoreResult {
+  sectionPresent: boolean
+  rawEarnedPoints: number
+  maxPoints: number
+  bonusPoints: number
+  effectiveScore: number
+  zeroScoreRisk: boolean
+  missingRequiredIds: string[]
+  failedRequiredIds: string[]
+  excludedIds: string[]
+  hiePathway: PiHiePathway
+  hasHieConflict: boolean
+  unknownIds: string[]
+  reportingDays: number | null
+  meetsMinDays: boolean | null
+  items: PiMeasureScoreItem[]
+  notes: string[]
+}
+
+export type IaMeasureScoreStatus =
+  | 'attested-yes'
+  | 'attested-no'
+  | 'missing-value'
+  | 'unknown-measure'
+
+export interface IaMeasureScoreItem {
+  measureId: string
+  title: string
+  subcategoryId: string | null
+  attested: boolean | null
+  isUnknown: boolean
+  status: IaMeasureScoreStatus
+}
+
+export interface IaScoreResult {
+  sectionPresent: boolean
+  attestedCount: number
+  requiredCount: number
+  score: number
+  meetsRequirement: boolean
+  unknownIds: string[]
+  reportingDays: number | null
+  meetsMinDays: boolean | null
+  items: IaMeasureScoreItem[]
+  notes: string[]
 }
 
 export interface SimulationAdjustment {

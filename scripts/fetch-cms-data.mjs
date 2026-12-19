@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '..')
 const OUT_FILE = resolve(ROOT, 'public/data/ecqm-compact.json')
+const PI_IA_OUT_FILE = resolve(ROOT, 'public/data/pi-ia-compact.json')
 
 const REPO = 'CMSgov/qpp-measures-data'
 const API_BASE = `https://api.github.com/repos/${REPO}`
@@ -232,6 +233,86 @@ function summarizeYearDiff(measures2026, measures2025, measures2027) {
   }
 }
 
+function buildPiRecord(measure) {
+  return {
+    measureId: measure.measureId,
+    title: measure.title,
+    description: measure.description,
+    objective: measure.objective ?? null,
+    metricType: measure.metricType ?? null,
+    isRequired: Boolean(measure.isRequired),
+    isBonus: Boolean(measure.isBonus),
+    reportingCategory: measure.reportingCategory ?? null,
+    substitutes: Array.isArray(measure.substitutes) ? measure.substitutes : [],
+    exclusion: Array.isArray(measure.exclusion) ? measure.exclusion : [],
+    firstPerformanceYear: measure.firstPerformanceYear ?? null,
+    lastPerformanceYear: measure.lastPerformanceYear ?? null,
+    specificationUrl: measure.measureSpecification?.default ?? null,
+  }
+}
+
+function buildIaRecord(measure) {
+  return {
+    measureId: measure.measureId,
+    title: measure.title,
+    description: measure.description,
+    subcategoryId: measure.subcategoryId ?? null,
+    metricType: measure.metricType ?? null,
+    firstPerformanceYear: measure.firstPerformanceYear ?? null,
+    lastPerformanceYear: measure.lastPerformanceYear ?? null,
+  }
+}
+
+function buildPiIaOutput(measures2026, { branch, commitSha }) {
+  const piList = measures2026
+    .filter((m) => m && m.category === 'pi' && typeof m.measureId === 'string')
+    .sort((a, b) => (a.measureId < b.measureId ? -1 : a.measureId > b.measureId ? 1 : 0))
+  const iaList = measures2026
+    .filter((m) => m && m.category === 'ia' && typeof m.measureId === 'string')
+    .sort((a, b) => (a.measureId < b.measureId ? -1 : a.measureId > b.measureId ? 1 : 0))
+
+  const piMeasures = {}
+  for (const m of piList) piMeasures[m.measureId] = buildPiRecord(m)
+
+  const iaMeasures = {}
+  for (const m of iaList) iaMeasures[m.measureId] = buildIaRecord(m)
+
+  const hasPiWeight = piList.some((m) => m.weight !== undefined)
+  const hasIaWeight = iaList.some((m) => m.weight !== undefined)
+
+  return {
+    _meta: {
+      sourceRepo: `https://github.com/${REPO}`,
+      branch,
+      commitSha,
+      measureYear: MEASURE_YEAR,
+      fetchedAt: new Date().toISOString(),
+      counts: {
+        piCount: piList.length,
+        iaCount: iaList.length,
+      },
+      piReportingPeriodMinDays: 180,
+      iaReportingPeriodMinDays: 90,
+      iaRequiredActivities: {
+        standard: 2,
+        smallPractice: 1,
+      },
+      iaWeightsRemoved: !hasIaWeight,
+      sourceFiles: {
+        measures: `measures/${MEASURE_YEAR}/measures-data.json`,
+      },
+      notes: [
+        `Source: ${REPO}@${branch}${commitSha ? ` (${commitSha.slice(0, 12)})` : ''}.`,
+        `measures/${MEASURE_YEAR}/measures-data.json does not publish \`weight\` or \`submissionMethods\` for PI measures (hasWeight=${hasPiWeight}) or IA measures (hasWeight=${hasIaWeight}).`,
+        `Starting PY 2025 (continuing in ${MEASURE_YEAR}), CMS removed high/medium IA weights: all ${iaList.length} IA activities are boolean and equally weighted (standard: 2 activities, small practice: 1 activity).`,
+        `PI point weights (100 base + up to 5 bonus) are defined as explicit CMS PY ${MEASURE_YEAR} scoring constants in src/core/piIaScorer.ts.`,
+      ],
+    },
+    piMeasures,
+    iaMeasures,
+  }
+}
+
 async function main() {
   console.log(`QPPulse CMS sync — repo ${REPO}`)
 
@@ -346,7 +427,12 @@ async function main() {
   const json = JSON.stringify(output)
   await writeFile(OUT_FILE, json + '\n', 'utf8')
 
+  const piIaOutput = buildPiIaOutput(measures2026, { branch, commitSha })
+  const piIaJson = JSON.stringify(piIaOutput)
+  await writeFile(PI_IA_OUT_FILE, piIaJson + '\n', 'utf8')
+
   const kb = (Buffer.byteLength(json) / 1024).toFixed(1)
+  const piIaKb = (Buffer.byteLength(piIaJson) / 1024).toFixed(1)
   console.log(`Wrote ${OUT_FILE}`)
   console.log(`  eCQMs: ${Object.keys(measures).length}`)
   console.log(`  with EHR benchmark: ${benchmarkCoverage}`)
@@ -355,6 +441,11 @@ async function main() {
   console.log(`  comparison year (${COMPARISON_YEAR}) eCQMs matched: ${Object.values(measures).filter((m) => m.inComparisonYear).length}`)
   console.log(`  next-year (${NEXT_YEAR}) measure file present: ${Array.isArray(measures2027)}; benchmarks present: ${nextBenchmarkAvailable}`)
   console.log(`  size: ${kb} KB`)
+  console.log(`Wrote ${PI_IA_OUT_FILE}`)
+  console.log(`  PI measures: ${piIaOutput._meta.counts.piCount}`)
+  console.log(`  IA activities: ${piIaOutput._meta.counts.iaCount}`)
+  console.log(`  IA weights removed: ${piIaOutput._meta.iaWeightsRemoved}`)
+  console.log(`  size: ${piIaKb} KB`)
 }
 
 main().catch((err) => {

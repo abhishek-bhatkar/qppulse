@@ -196,6 +196,49 @@ const HIGH_PERFORMER_OFFICIAL_CMS_QPP_JSON = {
   ],
 }
 
+const COMPLETE_WITH_PI_IA_OFFICIAL_CMS_QPP_JSON = {
+  performanceYear: 2026,
+  entityType: 'individual',
+  nationalProviderIdentifier: '1234567893',
+  taxpayerIdentificationNumber: '123456789',
+  measurementSets: [
+    ...AT_RISK_OFFICIAL_CMS_QPP_JSON.measurementSets,
+    {
+      category: 'pi',
+      submissionMethod: 'electronicHealthRecord',
+      cehrtId: '0015E00DEMO0001',
+      measurements: [
+        { measureId: 'PI_EP_1', value: { numerator: 170, denominator: 200 } },
+        { measureId: 'PI_EP_2', value: true },
+        { measureId: 'PI_HIE_5', value: true },
+        { measureId: 'PI_PEA_1', value: { numerator: 380, denominator: 500 } },
+        { measureId: 'PI_PHCDRR_1', value: true },
+        { measureId: 'PI_PHCDRR_3', value: true },
+        { measureId: 'PI_PHCDRR_4', value: true },
+        { measureId: 'PI_PPHI_1', value: true },
+        { measureId: 'PI_PPHI_2', value: true },
+        { measureId: 'PI_INFBLO_1', value: true },
+      ],
+      programName: 'mips',
+      performanceStart: '2026-01-01',
+      performanceEnd: '2026-06-30',
+      source: 'qrda3',
+    },
+    {
+      category: 'ia',
+      submissionMethod: 'electronicHealthRecord',
+      measurements: [
+        { measureId: 'IA_EPA_3', value: true },
+        { measureId: 'IA_CC_10', value: true },
+      ],
+      programName: 'mips',
+      performanceStart: '2026-01-01',
+      performanceEnd: '2026-04-30',
+      source: 'qrda3',
+    },
+  ],
+}
+
 describe('buildQppJson', () => {
   const data = cmsData
 
@@ -230,17 +273,33 @@ describe('buildQppJson', () => {
     const simulated = buildQppJson(parsed, data, { adjustments: { [m377Key]: 1 } })
     const baseline = buildQppJson(parsed, data)
 
-    const sim377 = simulated.payload.measurementSets[0].measurements.find(
-      (m) => m.measureId === '377',
-    )
-    const base377 = baseline.payload.measurementSets[0].measurements.find(
-      (m) => m.measureId === '377',
-    )
+    const simQuality = simulated.payload.measurementSets[0]
+    const baseQuality = baseline.payload.measurementSets[0]
+    expect(simQuality.category).toBe('quality')
+    expect(baseQuality.category).toBe('quality')
+    if (simQuality.category !== 'quality' || baseQuality.category !== 'quality') return
+
+    const sim377 = simQuality.measurements.find((m) => m.measureId === '377')
+    const base377 = baseQuality.measurements.find((m) => m.measureId === '377')
 
     expect(sim377?.value.performanceMet).toBe(1)
     expect(sim377?.value.performanceNotMet).toBe(19)
     expect(base377?.value.performanceMet).toBe(0)
     expect(base377?.value.performanceNotMet).toBe(20)
+  })
+
+  it('matches official CMSgov/qpp-conversion-tool output for complete-with-pi-ia.xml', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    const findings = validateQrda(parsed, data, { completenessPercent: 100 })
+    const result = buildQppJson(parsed, data, { findings })
+
+    expect(result.payload).toEqual(COMPLETE_WITH_PI_IA_OFFICIAL_CMS_QPP_JSON)
+    expect(result.warnings).toEqual([])
+    expect(result.skippedMeasures).toEqual([])
+    expect(result.isSubmissionReady).toBe(true)
+    const iaSet = result.payload.measurementSets.find((s) => s.category === 'ia')
+    expect(iaSet).toBeDefined()
+    expect(iaSet && 'cehrtId' in iaSet).toBe(false)
   })
 
   it('skips unknown GUIDs and reports warnings on submission-blockers.xml', () => {
@@ -251,7 +310,8 @@ describe('buildQppJson', () => {
     expect(result.isSubmissionReady).toBe(false)
     expect(result.skippedMeasures).toHaveLength(1)
     expect(result.skippedMeasures[0].uuid).toBe('AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE')
-    expect(result.payload.measurementSets[0].cehrtId).toBeUndefined()
+    const qSet = result.payload.measurementSets[0]
+    expect(qSet.category === 'quality' && qSet.cehrtId).toBeUndefined()
     expect(result.warnings.some((w) => w.includes('CEHRT'))).toBe(true)
     expect(result.warnings.some((w) => w.includes('skipped'))).toBe(true)
   })

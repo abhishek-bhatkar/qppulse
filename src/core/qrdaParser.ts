@@ -3,10 +3,13 @@ import {
   POPULATION_CODES,
   type EhrCertIdOidSource,
   type ParseError,
+  type ParsedIaMeasure,
   type ParsedMeasure,
+  type ParsedPiMeasure,
   type ParsedQrda,
   type PopulationCode,
   type PopulationCounts,
+  type ReportingPeriod,
   type ReportingPeriodSource,
   type TemplateIdRef,
 } from './types'
@@ -494,6 +497,178 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
   return measures
 }
 
+function extractSectionReportingPeriod(section: Element): ReportingPeriod | undefined {
+  for (const act of elementsNamed(section, 'act')) {
+    if (!actHasReportingParamsTemplate(act)) continue
+    const range = readEffectiveTime(act)
+    if (range) return range
+  }
+  return undefined
+}
+
+function extractRefDocument(organizer: Element): { measureId: string | null; title: string | null } {
+  for (const ref of directChildren(organizer, 'reference')) {
+    for (const extDoc of directChildren(ref, 'externalDocument')) {
+      let measureId: string | null = null
+      for (const id of directChildren(extDoc, 'id')) {
+        const ext = attr(id, 'extension')?.trim()
+        if (ext) {
+          measureId = ext
+          break
+        }
+      }
+      const textEl = firstDirectChild(extDoc, 'text')
+      const title = textEl ? textOf(textEl) || null : null
+      if (measureId !== null || title !== null) return { measureId, title }
+    }
+  }
+  return { measureId: null, title: null }
+}
+
+function hasTemplateRoot(el: Element, root: string): boolean {
+  return directChildren(el, 'templateId').some((t) => attr(t, 'root')?.trim() === root)
+}
+
+function extractPiAggregateCount(obs: Element): number | undefined {
+  for (const rel of directChildren(obs, 'entryRelationship')) {
+    for (const childObs of directChildren(rel, 'observation')) {
+      if (!hasTemplateRoot(childObs, CMS_TEMPLATE_ROOTS.piAggregateCount)) continue
+      const parsed = parseIntStrict(observationRawValue(childObs))
+      if (parsed !== null) return parsed
+    }
+  }
+  // Fallback: direct observation value in simplified XML.
+  const direct = parseIntStrict(observationRawValue(obs))
+  return direct !== null ? direct : undefined
+}
+
+function extractMeasurePerformed(organizer: Element): { valueBool: boolean | null; rawValue?: string } {
+  for (const obs of elementsNamed(organizer, 'observation')) {
+    if (!hasTemplateRoot(obs, CMS_TEMPLATE_ROOTS.measurePerformed)) continue
+    const valueChild = firstDirectChild(obs, 'value')
+    const raw = attr(valueChild, 'code')?.trim() ?? attr(valueChild, 'value')?.trim() ?? null
+    if (raw === null || raw.length === 0) return { valueBool: null }
+    const upper = raw.toUpperCase()
+    if (upper === 'Y' || upper === 'TRUE') return { valueBool: true, rawValue: raw }
+    if (upper === 'N' || upper === 'FALSE') return { valueBool: false, rawValue: raw }
+    return { valueBool: null, rawValue: raw }
+  }
+  return { valueBool: null }
+}
+
+function extractPiSection(doc: Element, warnings: string[]): {
+  present: boolean
+  measures: ParsedPiMeasure[]
+  reportingPeriod?: ReportingPeriod
+} {
+  let present = false
+  let reportingPeriod: ReportingPeriod | undefined
+  const measures: ParsedPiMeasure[] = []
+
+  for (const section of elementsNamed(doc, 'section')) {
+    if (!hasTemplateRoot(section, CMS_TEMPLATE_ROOTS.piSection)) continue
+    present = true
+    if (!reportingPeriod) reportingPeriod = extractSectionReportingPeriod(section)
+
+    for (const organizer of elementsNamed(section, 'organizer')) {
+      const templateIds = extractTemplateIds(organizer)
+      const propRef = templateIds.find((t) => t.root === CMS_TEMPLATE_ROOTS.piProportionOrganizer)
+      const boolRef = templateIds.find((t) => t.root === CMS_TEMPLATE_ROOTS.piMeasurePerformedOrganizer)
+      if (!propRef && !boolRef) continue
+
+      const ref = extractRefDocument(organizer)
+      if (!ref.measureId) {
+        warnings.push('PI measure organizer found without reference/externalDocument/id/@extension. It was skipped.')
+        continue
+      }
+
+      if (propRef) {
+        let numerator: number | undefined
+        let denominator: number | undefined
+        let performanceRate: number | undefined
+
+        for (const obs of elementsNamed(organizer, 'observation')) {
+          if (hasTemplateRoot(obs, CMS_TEMPLATE_ROOTS.piNumerator)) {
+            numerator = extractPiAggregateCount(obs)
+          } else if (hasTemplateRoot(obs, CMS_TEMPLATE_ROOTS.piDenominator)) {
+            denominator = extractPiAggregateCount(obs)
+          } else if (hasTemplateRoot(obs, '2.16.840.1.113883.10.20.27.3.30')) {
+            const rawRate = attr(firstDirectChild(obs, 'value'), 'value')?.trim()
+            if (rawRate !== undefined) {
+              const num = Number.parseFloat(rawRate)
+              if (Number.isFinite(num)) performanceRate = num
+            }
+          }
+        }
+
+        measures.push({
+          measureId: ref.measureId,
+          title: ref.title,
+          kind: 'proportion',
+          ...(numerator !== undefined ? { numerator } : {}),
+          ...(denominator !== undefined ? { denominator } : {}),
+          ...(performanceRate !== undefined ? { performanceRate } : {}),
+          organizerTemplateRoot: propRef.root,
+          organizerTemplateExtension: propRef.extension,
+        })
+      } else if (boolRef) {
+        const performed = extractMeasurePerformed(organizer)
+        measures.push({
+          measureId: ref.measureId,
+          title: ref.title,
+          kind: 'boolean',
+          valueBool: performed.valueBool,
+          ...(performed.rawValue !== undefined ? { rawValue: performed.rawValue } : {}),
+          organizerTemplateRoot: boolRef.root,
+          organizerTemplateExtension: boolRef.extension,
+        })
+      }
+    }
+  }
+
+  return { present, measures, reportingPeriod }
+}
+
+function extractIaSection(doc: Element, warnings: string[]): {
+  present: boolean
+  measures: ParsedIaMeasure[]
+  reportingPeriod?: ReportingPeriod
+} {
+  let present = false
+  let reportingPeriod: ReportingPeriod | undefined
+  const measures: ParsedIaMeasure[] = []
+
+  for (const section of elementsNamed(doc, 'section')) {
+    if (!hasTemplateRoot(section, CMS_TEMPLATE_ROOTS.iaSection)) continue
+    present = true
+    if (!reportingPeriod) reportingPeriod = extractSectionReportingPeriod(section)
+
+    for (const organizer of elementsNamed(section, 'organizer')) {
+      const templateIds = extractTemplateIds(organizer)
+      const iaRef = templateIds.find((t) => t.root === CMS_TEMPLATE_ROOTS.iaMeasureOrganizer)
+      if (!iaRef) continue
+
+      const ref = extractRefDocument(organizer)
+      if (!ref.measureId) {
+        warnings.push('IA measure organizer found without reference/externalDocument/id/@extension. It was skipped.')
+        continue
+      }
+
+      const performed = extractMeasurePerformed(organizer)
+      measures.push({
+        measureId: ref.measureId,
+        title: ref.title,
+        valueBool: performed.valueBool,
+        ...(performed.rawValue !== undefined ? { rawValue: performed.rawValue } : {}),
+        organizerTemplateRoot: iaRef.root,
+        organizerTemplateExtension: iaRef.extension,
+      })
+    }
+  }
+
+  return { present, measures, reportingPeriod }
+}
+
 export function parseQrda(xml: string): ParsedQrda {
   const sourceLength = typeof xml === 'string' ? xml.length : 0
   const base: ParsedQrda = {
@@ -509,6 +684,10 @@ export function parseQrda(xml: string): ParsedQrda {
     npi: null,
     tin: null,
     measures: [],
+    piSectionPresent: false,
+    piMeasures: [],
+    iaSectionPresent: false,
+    iaMeasures: [],
     warnings: [],
     sourceLength,
   }
@@ -574,6 +753,8 @@ export function parseQrda(xml: string): ParsedQrda {
     const cert = extractEhrCertificationId(root)
     const { npi, tin } = extractProviderIds(root)
     const measures = extractMeasures(root, warnings)
+    const piSection = extractPiSection(root, warnings)
+    const iaSection = extractIaSection(root, warnings)
 
     if (measures.length === 0) {
       warnings.push(
@@ -598,6 +779,12 @@ export function parseQrda(xml: string): ParsedQrda {
       npi,
       tin,
       measures,
+      piSectionPresent: piSection.present,
+      piMeasures: piSection.measures,
+      ...(piSection.reportingPeriod ? { piReportingPeriod: piSection.reportingPeriod } : {}),
+      iaSectionPresent: iaSection.present,
+      iaMeasures: iaSection.measures,
+      ...(iaSection.reportingPeriod ? { iaReportingPeriod: iaSection.reportingPeriod } : {}),
       warnings,
       sourceLength,
     }

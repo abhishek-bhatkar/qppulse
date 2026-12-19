@@ -1,0 +1,314 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { reportingDaysBetween, scoreIa, scorePi } from '../piIaScorer'
+import { parseQrda } from '../qrdaParser'
+import type { ParsedIaMeasure, ParsedPiMeasure } from '../types'
+import { summarizeFindings, validateQrda } from '../validator'
+import { cmsData, piIaData, sampleXml } from './fixtures'
+
+function piBool(measureId: string, valueBool: boolean | null): ParsedPiMeasure {
+  return {
+    measureId,
+    title: null,
+    kind: 'boolean',
+    valueBool,
+    organizerTemplateRoot: '2.16.840.1.113883.10.20.27.3.29',
+    organizerTemplateExtension: '2016-09-01',
+  }
+}
+
+function piProp(measureId: string, numerator: number, denominator: number): ParsedPiMeasure {
+  return {
+    measureId,
+    title: null,
+    kind: 'proportion',
+    numerator,
+    denominator,
+    organizerTemplateRoot: '2.16.840.1.113883.10.20.27.3.28',
+    organizerTemplateExtension: '2017-06-01',
+  }
+}
+
+function iaAct(measureId: string, valueBool: boolean | null): ParsedIaMeasure {
+  return {
+    measureId,
+    title: null,
+    valueBool,
+    organizerTemplateRoot: '2.16.840.1.113883.10.20.27.3.33',
+    organizerTemplateExtension: '2016-09-01',
+  }
+}
+
+function completePiSet(): ParsedPiMeasure[] {
+  return [
+    piProp('PI_EP_1', 170, 200), // 8.5 / 10
+    piBool('PI_EP_2', true), // 10 / 10
+    piBool('PI_HIE_5', true), // 30 / 30
+    piProp('PI_PEA_1', 380, 500), // 19 / 25
+    piBool('PI_PHCDRR_1', true), // 12.5
+    piBool('PI_PHCDRR_3', true), // 12.5 (25 total)
+    piBool('PI_PHCDRR_4', true), // +5 bonus
+    piBool('PI_PPHI_1', true), // gate
+    piBool('PI_PPHI_2', true), // gate
+    piBool('PI_INFBLO_1', true), // gate
+  ]
+}
+
+describe('PI & IA metadata snapshot', () => {
+  it('contains CMS 2026 PI and IA records with weights removed for IA', () => {
+    expect(piIaData._meta.measureYear).toBe(2026)
+    expect(piIaData._meta.counts.piCount).toBe(37)
+    expect(piIaData._meta.counts.iaCount).toBe(95)
+    expect(piIaData._meta.iaWeightsRemoved).toBe(true)
+    expect(piIaData.piMeasures.PI_EP_1.metricType).toBe('proportion')
+    expect(piIaData.piMeasures.PI_PHCDRR_4.isBonus).toBe(true)
+    expect(piIaData.iaMeasures.IA_EPA_3.metricType).toBe('boolean')
+  })
+})
+
+describe('parseQrda — PI & IA sections', () => {
+  it('parses complete-with-pi-ia.xml cleanly with section-level reporting periods', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+
+    expect(parsed.ok).toBe(true)
+    expect(parsed.measures).toHaveLength(7)
+    expect(parsed.piSectionPresent).toBe(true)
+    expect(parsed.piReportingPeriod).toEqual({ low: '20260101', high: '20260630' })
+    expect(parsed.piMeasures).toHaveLength(10)
+    expect(parsed.piMeasures.find((m) => m.measureId === 'PI_EP_1')).toMatchObject({
+      kind: 'proportion',
+      numerator: 170,
+      denominator: 200,
+    })
+    expect(parsed.piMeasures.find((m) => m.measureId === 'PI_PPHI_2')).toMatchObject({
+      kind: 'boolean',
+      valueBool: true,
+    })
+
+    expect(parsed.iaSectionPresent).toBe(true)
+    expect(parsed.iaReportingPeriod).toEqual({ low: '20260101', high: '20260430' })
+    expect(parsed.iaMeasures.map((m) => [m.measureId, m.valueBool])).toEqual([
+      ['IA_EPA_3', true],
+      ['IA_CC_10', true],
+    ])
+  })
+
+  it('keeps PI/IA flags false for Quality-only samples', () => {
+    const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
+    expect(parsed.piSectionPresent).toBe(false)
+    expect(parsed.piMeasures).toEqual([])
+    expect(parsed.iaSectionPresent).toBe(false)
+    expect(parsed.iaMeasures).toEqual([])
+  })
+
+  const cmsLatestPath = '/tmp/qpp-conversion-tool/qrda-files/valid-QRDA-III-latest.xml'
+  it.skipIf(!existsSync(cmsLatestPath))('parses real CMS fixture valid-QRDA-III-latest.xml', () => {
+    const parsed = parseQrda(readFileSync(cmsLatestPath, 'utf8'))
+
+    expect(parsed.ok).toBe(true)
+    expect(parsed.piSectionPresent).toBe(true)
+    expect(parsed.piReportingPeriod).toEqual({ low: '20250201', high: '20250531' })
+    expect(parsed.piMeasures).toHaveLength(1)
+    expect(parsed.piMeasures[0]).toMatchObject({
+      measureId: 'PI_PEA_1',
+      kind: 'proportion',
+      numerator: 600,
+      denominator: 800,
+      performanceRate: 0.75,
+    })
+
+    expect(parsed.iaSectionPresent).toBe(true)
+    expect(parsed.iaReportingPeriod).toEqual({ low: '20260101', high: '20260430' })
+    expect(parsed.iaMeasures.map((m) => [m.measureId, m.valueBool])).toEqual([
+      ['IA_EPA_3', true],
+      ['IA_CC_10', true],
+    ])
+  })
+})
+
+describe('reportingDaysBetween', () => {
+  it('counts inclusive calendar days', () => {
+    expect(reportingDaysBetween({ low: '20260101', high: '20260630' })).toBe(181)
+    expect(reportingDaysBetween({ low: '20260101', high: '20260430' })).toBe(120)
+    expect(reportingDaysBetween({ low: '20260101', high: '20260101' })).toBe(1)
+    expect(reportingDaysBetween({ low: '20260630', high: '20260101' })).toBeNull()
+    expect(reportingDaysBetween(undefined)).toBeNull()
+  })
+})
+
+describe('scorePi', () => {
+  it('scores complete-with-pi-ia.xml accurately (92.5 base + 5 bonus = 97.5)', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    const result = scorePi(parsed.piMeasures, piIaData, {
+      sectionPresent: parsed.piSectionPresent,
+      reportingPeriod: parsed.piReportingPeriod,
+    })
+
+    expect(result.sectionPresent).toBe(true)
+    expect(result.rawEarnedPoints).toBe(92.5)
+    expect(result.bonusPoints).toBe(5)
+    expect(result.effectiveScore).toBe(97.5)
+    expect(result.zeroScoreRisk).toBe(false)
+    expect(result.missingRequiredIds).toEqual([])
+    expect(result.failedRequiredIds).toEqual([])
+    expect(result.hiePathway).toBe('option-b')
+    expect(result.hasHieConflict).toBe(false)
+    expect(result.reportingDays).toBe(181)
+    expect(result.meetsMinDays).toBe(true)
+  })
+
+  it('distinguishes raw earned points from effective score 0 when a mandatory attestation is missing or false', () => {
+    const missingSafer = completePiSet().filter((m) => m.measureId !== 'PI_PPHI_2')
+    const missingRes = scorePi(missingSafer, piIaData)
+    expect(missingRes.rawEarnedPoints).toBe(92.5)
+    expect(missingRes.bonusPoints).toBe(5)
+    expect(missingRes.effectiveScore).toBe(0)
+    expect(missingRes.zeroScoreRisk).toBe(true)
+    expect(missingRes.missingRequiredIds).toEqual(['PI_PPHI_2'])
+
+    const falseSra = completePiSet().map((m) => (m.measureId === 'PI_PPHI_1' ? piBool('PI_PPHI_1', false) : m))
+    const falseRes = scorePi(falseSra, piIaData)
+    expect(falseRes.rawEarnedPoints).toBe(92.5)
+    expect(falseRes.effectiveScore).toBe(0)
+    expect(falseRes.zeroScoreRisk).toBe(true)
+    expect(falseRes.failedRequiredIds).toEqual(['PI_PPHI_1'])
+  })
+
+  it('handles proportion denominator=0 and numerator>denominator safely', () => {
+    const zeroDenom = completePiSet().map((m) => (m.measureId === 'PI_EP_1' ? piProp('PI_EP_1', 0, 0) : m))
+    const z = scorePi(zeroDenom, piIaData)
+    expect(z.items.find((i) => i.measureId === 'PI_EP_1')).toMatchObject({
+      status: 'zero-denominator',
+      earnedPoints: 0,
+      ratePercent: null,
+    })
+
+    const over = completePiSet().map((m) => (m.measureId === 'PI_EP_1' ? piProp('PI_EP_1', 250, 200) : m))
+    const o = scorePi(over, piIaData)
+    expect(o.items.find((i) => i.measureId === 'PI_EP_1')).toMatchObject({
+      status: 'scored',
+      earnedPoints: 10,
+      ratePercent: 100,
+    })
+  })
+
+  it('does not double-count mutually exclusive HIE pathways', () => {
+    const conflicted = [
+      ...completePiSet(),
+      piProp('PI_HIE_1', 100, 100),
+      piProp('PI_HIE_4', 100, 100),
+      piBool('PI_HIE_6', true),
+    ]
+    const result = scorePi(conflicted, piIaData)
+
+    expect(result.hasHieConflict).toBe(true)
+    expect(result.hiePathway).toBe('option-c')
+    expect(result.rawEarnedPoints).toBe(92.5)
+    expect(result.items.find((i) => i.measureId === 'PI_HIE_1')?.status).toBe('not-selected-pathway')
+    expect(result.items.find((i) => i.measureId === 'PI_HIE_5')?.status).toBe('not-selected-pathway')
+    expect(result.items.find((i) => i.measureId === 'PI_HIE_6')?.earnedPoints).toBe(30)
+  })
+
+  it('caps PI bonus points at 5 across multiple bonus measures', () => {
+    const withThreeBonus = [
+      ...completePiSet(),
+      piBool('PI_PHCDRR_2', true),
+      piBool('PI_PHCDRR_5', true),
+    ]
+    const result = scorePi(withThreeBonus, piIaData)
+    expect(result.bonusPoints).toBe(5)
+    expect(result.items.filter((i) => i.status === 'bonus-earned')).toHaveLength(1)
+    expect(result.items.filter((i) => i.status === 'bonus-capped')).toHaveLength(2)
+  })
+
+  it('redistributes excluded EP and Public Health weights', () => {
+    const excluded = [
+      piBool('PI_LVPP_1', true), // excludes PI_EP_1 (+10 to HIE -> 40)
+      piBool('PI_EP_2_EX_1', true), // excludes PI_EP_2 (+10 to HIE -> 50)
+      piBool('PI_HIE_5', true), // 50 / 50
+      piProp('PI_PEA_1', 100, 100), // 25 + 25 = 50 / 50
+      piBool('PI_PHCDRR_1_EX_1', true),
+      piBool('PI_PHCDRR_3_EX_1', true),
+      piBool('PI_PPHI_1', true),
+      piBool('PI_PPHI_2', true),
+      piBool('PI_INFBLO_1', true),
+    ]
+    const result = scorePi(excluded, piIaData)
+    expect(result.zeroScoreRisk).toBe(false)
+    expect(result.rawEarnedPoints).toBe(100)
+    expect(result.effectiveScore).toBe(100)
+    expect(result.excludedIds).toEqual(['PI_EP_1', 'PI_EP_2', 'PI_PHCDRR_1', 'PI_PHCDRR_3'])
+  })
+
+  it('tracks unknown PI measure IDs without crashing', () => {
+    const result = scorePi([...completePiSet(), piBool('PI_FAKE_99', true)], piIaData)
+    expect(result.unknownIds).toEqual(['PI_FAKE_99'])
+  })
+})
+
+describe('scoreIa', () => {
+  it('requires 2 activities for standard practices and 1 for small practices', () => {
+    const one = [iaAct('IA_EPA_3', true)]
+    const standard = scoreIa(one, piIaData, { smallPractice: false })
+    expect(standard).toMatchObject({ attestedCount: 1, requiredCount: 2, score: 50, meetsRequirement: false })
+
+    const small = scoreIa(one, piIaData, { smallPractice: true })
+    expect(small).toMatchObject({ attestedCount: 1, requiredCount: 1, score: 100, meetsRequirement: true })
+  })
+
+  it('deduplicates repeated IDs and ignores unknown or N activities', () => {
+    const result = scoreIa(
+      [iaAct('IA_EPA_3', true), iaAct('IA_EPA_3', true), iaAct('IA_CC_10', false), iaAct('IA_FAKE_1', true)],
+      piIaData,
+    )
+    expect(result.attestedCount).toBe(1)
+    expect(result.score).toBe(50)
+    expect(result.unknownIds).toEqual(['IA_FAKE_1'])
+  })
+})
+
+describe('validateQrda — PI, IA, and Outcome/HP checks', () => {
+  it('validates complete-with-pi-ia.xml with 0 blockers and 0 warnings at 100% completeness', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    const findings = validateQrda(parsed, cmsData, { completenessPercent: 100, piIaData })
+    const summary = summarizeFindings(findings)
+
+    expect(summary.fail).toBe(0)
+    expect(summary.warn).toBe(0)
+    expect(findings.some((f) => f.code === 'QUALITY_OUTCOME_OR_HP_PRESENT' && f.severity === 'pass')).toBe(true)
+    expect(findings.some((f) => f.code === 'PI_SECTION_PRESENT' && f.severity === 'pass')).toBe(true)
+    expect(findings.some((f) => f.code === 'PI_REPORTING_PERIOD' && f.severity === 'pass')).toBe(true)
+    expect(findings.some((f) => f.code === 'IA_SECTION_PRESENT' && f.severity === 'pass')).toBe(true)
+    expect(findings.some((f) => f.code === 'IA_REPORTING_PERIOD' && f.severity === 'pass')).toBe(true)
+    expect(findings.some((f) => f.code === 'IA_ACTIVITY_COUNT' && f.severity === 'pass')).toBe(true)
+  })
+
+  it('emits no PI or IA findings for Quality-only files', () => {
+    const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
+    const findings = validateQrda(parsed, cmsData, { completenessPercent: 100, piIaData })
+    expect(findings.some((f) => f.code.startsWith('PI_') || f.code.startsWith('IA_'))).toBe(false)
+  })
+
+  it('warns on short PI/IA periods, unknown IDs, missing required PI items, and missing Outcome/HP', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    const mutated = {
+      ...parsed,
+      ehrCertificationId: null,
+      measures: parsed.measures.filter((m) => cmsData.measures[m.eMeasureUuid]?.measureType === 'process' && !cmsData.measures[m.eMeasureUuid]?.isHighPriority),
+      piReportingPeriod: { low: '20260101', high: '20260331' },
+      piMeasures: [...parsed.piMeasures.filter((m) => m.measureId !== 'PI_PPHI_2'), piBool('PI_UNKNOWN_1', true)],
+      iaReportingPeriod: { low: '20260101', high: '20260201' },
+      iaMeasures: [iaAct('IA_EPA_3', true), iaAct('IA_UNKNOWN_1', true)],
+    }
+
+    const findings = validateQrda(mutated, cmsData, { completenessPercent: 100, piIaData })
+    expect(findings.some((f) => f.code === 'QUALITY_OUTCOME_OR_HP_PRESENT' && f.severity === 'warn')).toBe(true)
+    expect(findings.some((f) => f.code === 'PI_CEHRT_ID_MISSING' && f.severity === 'fail')).toBe(true)
+    expect(findings.some((f) => f.code === 'PI_REPORTING_PERIOD' && f.severity === 'warn')).toBe(true)
+    expect(findings.some((f) => f.code === 'PI_UNKNOWN_MEASURE' && f.severity === 'warn')).toBe(true)
+    expect(findings.some((f) => f.code === 'PI_REQUIRED_MEASURE_MISSING' && f.severity === 'warn')).toBe(true)
+    expect(findings.some((f) => f.code === 'IA_REPORTING_PERIOD' && f.severity === 'warn')).toBe(true)
+    expect(findings.some((f) => f.code === 'IA_UNKNOWN_MEASURE' && f.severity === 'warn')).toBe(true)
+    expect(findings.some((f) => f.code === 'IA_ACTIVITY_COUNT' && f.severity === 'warn')).toBe(true)
+  })
+})
