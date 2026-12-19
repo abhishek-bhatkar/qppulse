@@ -241,12 +241,12 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
         {/* Center score */}
         <text
           x={CX}
-          y={CY - 42}
+          y={CY - 44}
           textAnchor="middle"
           className="font-mono"
-          fontSize="60"
+          fontSize="48"
           fontWeight="700"
-          letterSpacing="-2.4"
+          letterSpacing="-1.8"
           fill="#0D1418"
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >

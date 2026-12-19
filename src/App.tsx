@@ -572,11 +572,11 @@ export default function App() {
         ) : (
           <>
             {/* Refined segmented tab bar with live badges */}
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
               <div
                 role="tablist"
                 aria-label="QPPulse views"
-                className="inline-flex w-full flex-wrap gap-0.5 rounded-lg border border-rule bg-ink-50/80 p-0.5 sm:w-auto sm:flex-nowrap"
+                className="inline-flex w-full flex-wrap gap-0.5 rounded-lg border border-rule bg-ink-50/80 p-0.5 sm:w-fit sm:flex-nowrap"
               >
                 {TABS.map((tab) => {
                   const active = activeTab === tab.id

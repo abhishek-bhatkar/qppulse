@@ -159,10 +159,10 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
           <h3 className="mt-2.5 text-pretty font-display text-[28px] font-medium leading-[1.08] tracking-[-0.02em] text-ink-900 tabular-nums sm:text-[34px]">
             {headline}
           </h3>
-          <p className="mt-2 max-w-[46ch] text-[12.5px] leading-relaxed text-ink-600">
+          <p className="mt-2 max-w-[46ch] text-pretty text-[12.5px] leading-relaxed text-ink-600">
             {score.aboveThreshold
-              ? 'Payment adjustment turns positive above the Medicare performance threshold.'
-              : `Close high-ROI care gaps below to lift the composite over ${threshold.toFixed(1)}.`}
+              ? 'Payment adjustment turns positive above the Medicare threshold.'
+              : `Close high-ROI care gaps below to clear ${threshold.toFixed(1)}.`}
           </p>
 
           {/* Open hairline metric ledger */}

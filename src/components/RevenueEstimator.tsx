@@ -131,7 +131,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         </div>
       </div>
 
-      <p className="mt-2 text-[10.5px] leading-snug text-ink-500">
+      <p className="mt-2 text-pretty text-[10.5px] leading-snug text-ink-500">
         Illustrative estimate only — actual CMS adjustments depend on budget neutrality and eligibility rules.
       </p>
     </section>
