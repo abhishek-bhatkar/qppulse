@@ -1,0 +1,422 @@
+/**
+ * QPPulse core types. Pure TypeScript — no React imports.
+ */
+
+export const POPULATION_CODES = ['IPOP', 'IPP', 'DENOM', 'NUMER', 'DENEX', 'DENEXCEP'] as const
+export type PopulationCode = (typeof POPULATION_CODES)[number]
+
+export const CMS_TEMPLATE_ROOTS = {
+  qrda3: '2.16.840.1.113883.10.20.27.1.1',
+  reportingParametersSection: '2.16.840.1.113883.10.20.27.2.1',
+  measureSection: '2.16.840.1.113883.10.20.27.2.3',
+  measureReferenceOrganizer: '2.16.840.1.113883.10.20.27.3.1',
+  eMeasureIdRoot: '2.16.840.1.113883.4.738',
+  ehrCertificationIdRoot: '2.16.840.1.113883.3.72.1.1',
+} as const
+
+/* -------------------------------------------------------------------------- */
+/* CMS data snapshot (public/data/ecqm-compact.json)                          */
+/* -------------------------------------------------------------------------- */
+
+export interface PercentileMap {
+  /** CMS publishes keys "1", "10", "20", ..., "90", "99". Values are percentages 0-100. */
+  [key: string]: number
+}
+
+export interface MeasureRecord {
+  cmsId: string | null
+  measureId: string
+  title: string
+  description: string
+  eMeasureUuid: string
+  rawEMeasureUuid: string
+  collectionType: string
+  isInverse: boolean
+  isHighPriority: boolean
+  measureType: string | null
+  isRegistryMeasure: boolean
+  isRiskAdjusted: boolean
+  metricType: string | null
+  strataCount: number
+  overallAlgorithm: string | null
+  sevenPointCapRemoved: boolean
+  isToppedOut: boolean | null
+  isToppedOutByProgram: boolean | null
+  isCapped: boolean | null
+  benchmarkYear: number | null
+  benchmarkStatus: 'available' | 'no-benchmark'
+  percentiles: PercentileMap | null
+  deciles: number[] | null
+  decilesDerived: boolean
+  inComparisonYear: boolean
+  inNextYear: boolean
+  nextCmsId: string | null
+  nextIsCoreMeasure: boolean | null
+}
+
+export interface YearDiffRemovedMeasure {
+  measureId: string
+  cmsId: string | null
+  title: string
+  isEcqm?: boolean
+  reason: string
+}
+
+export interface YearDiffAddedMeasure {
+  measureId: string
+  cmsId: string | null
+  title: string
+  isCoreMeasure?: boolean
+  reason: string
+}
+
+export interface CmsIdChange {
+  measureId: string
+  fromCmsId: string | null
+  toCmsId: string | null
+  title: string
+}
+
+export interface CoreMeasureNext {
+  measureId: string
+  cmsId: string | null
+  title: string
+  isEcqmIn2026: boolean
+}
+
+export interface YearDiff {
+  fromYear: number
+  toYear: number
+  comparisonYear: number
+  counts: {
+    quality2026: number
+    quality2025: number
+    quality2027: number
+    ecqm2026: number
+    ecqm2025: number
+    ecqmWithUuid2027: number
+    coreMeasures2027: number
+  }
+  removedInNext: YearDiffRemovedMeasure[]
+  addedInNext: YearDiffAddedMeasure[]
+  cmsIdChangedInNext: CmsIdChange[]
+  coreMeasuresNext: CoreMeasureNext[]
+  addedInComparison: YearDiffAddedMeasure[]
+  removedSinceComparison: YearDiffAddedMeasure[]
+  ecqmUuidFieldDroppedInNext: {
+    count: number
+    detail: string
+  }
+  nextBenchmarksAvailable: boolean
+}
+
+export interface EcqmMeta {
+  sourceRepo: string
+  branch: string
+  commitSha: string | null
+  measureYear: number
+  benchmarkYear: number | number[]
+  comparisonYear: number
+  nextMeasureYear: number
+  fetchedAt: string
+  dataCompletenessThreshold: number
+  caseMinimum: number
+  performanceThreshold: number
+  collectionType: string
+  benchmarkFormat: string
+  sourceFiles: {
+    measures: string
+    benchmarks: string
+    comparisonMeasures: string
+    nextMeasures: string
+    nextBenchmarks: string | null
+    comparisonBenchmarks: string | null
+  }
+  notes: string[]
+}
+
+export interface EcqmData {
+  _meta: EcqmMeta
+  measures: Record<string, MeasureRecord>
+  indexes: {
+    byMeasureId: Record<string, string>
+    byCmsId: Record<string, string>
+  }
+  yearDiff: YearDiff
+}
+
+/* -------------------------------------------------------------------------- */
+/* QRDA-III parsing                                                           */
+/* -------------------------------------------------------------------------- */
+
+export type PopulationCounts = Partial<Record<PopulationCode, number>>
+
+export interface ParsedMeasure {
+  /** Normalized uppercase eMeasureUuid from externalDocument/id[@root=2.16.840.1.113883.4.738]. */
+  eMeasureUuid: string
+  /** Original UUID text as found in the file. */
+  rawUuid: string
+  /** Number of organizer entries found for this UUID. More than 1 can mean multi-stratum. */
+  organizerCount: number
+  /** Counts from the first organizer (only used when organizerCount === 1). */
+  populations: PopulationCounts
+  /** All organizer population sets, in document order. */
+  populationSets: PopulationCounts[]
+  /** True when the same UUID appears in more than one organizer. */
+  ambiguous: boolean
+  /** Notes about strata/multi-population handling. */
+  notes: string[]
+  /** Raw count strings keyed by population code for validator checks. */
+  rawValues: Partial<Record<PopulationCode, string>>
+}
+
+export interface ParseError {
+  code: 'XML_EMPTY' | 'XML_MALFORMED' | 'XML_NO_ROOT' | 'PARSER_UNAVAILABLE'
+  message: string
+  detail?: string
+}
+
+export interface ReportingPeriod {
+  low?: string
+  high?: string
+}
+
+export interface ParsedQrda {
+  ok: boolean
+  error?: ParseError
+  rootLocalName?: string
+  namespaceUri?: string | null
+  qrdaTemplateIds: string[]
+  sectionTemplateIds: string[]
+  reportingPeriod?: ReportingPeriod
+  ehrCertificationId: string | null
+  measures: ParsedMeasure[]
+  warnings: string[]
+  sourceLength: number
+}
+
+/* -------------------------------------------------------------------------- */
+/* Validation                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export type Severity = 'pass' | 'warn' | 'fail'
+
+export interface ValidationFinding {
+  severity: Severity
+  code: string
+  measureId?: string
+  title: string
+  detail: string
+  fixHint: string
+}
+
+export interface ValidationOptions {
+  /**
+   * Optional assumed data completeness percentage (all-payer denominator coverage).
+   * QRDA-III files do not reliably carry total all-payer denominators, so when this
+   * is omitted the validator emits an honest warning instead of guessing.
+   */
+  completenessPercent?: number
+}
+
+/* -------------------------------------------------------------------------- */
+/* Scoring                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface ScoringWeights {
+  /** Percent weight for Quality (default 30). */
+  quality: number
+  /** Percent weight for Promoting Interoperability (default 25). */
+  pi: number
+  /** Percent weight for Improvement Activities (default 15). */
+  ia: number
+  /** Percent weight for Cost (default 30). */
+  cost: number
+}
+
+export interface ScoringOptions {
+  weights: ScoringWeights
+  /** PI category score, 0-100. */
+  piScore: number
+  /** IA category score, 0-100. */
+  iaScore: number
+  /** Cost category score, 0-100. */
+  costScore: number
+  /** Small-practice toggle: 3-point floor for eligible measures. */
+  smallPractice: boolean
+  /** Assumed all-payer data completeness, 0-100 (default 100). */
+  completenessPercent: number
+  /** Performance threshold (default 75.0). */
+  threshold: number
+}
+
+export type MeasureScoreStatus =
+  | 'scored'
+  | 'no-benchmark'
+  | 'below-case-minimum'
+  | 'incomplete-data'
+  | 'ambiguous-multi-strata'
+  | 'unknown-measure'
+  | 'invalid-counts'
+  | 'zero-denominator'
+
+export interface MeasureScore {
+  /** Stable key: `${uuid}#${index}`. */
+  scoreKey: string
+  uuid: string
+  measureId: string | null
+  cmsId: string | null
+  title: string
+  populations: PopulationCounts
+  eligible: number | null
+  numerator: number | null
+  ratePercent: number | null
+  /** Awarded achievement points after every rule (cap, floor, etc.). */
+  points: number
+  /** Points before topped-out cap (or floor). */
+  uncappedPoints: number
+  /** True when a topped-out cap limited the points. */
+  cappedByToppedOut: boolean
+  status: MeasureScoreStatus
+  inTopSix: boolean
+  rank: number | null
+  isInverse: boolean
+  isHighPriority: boolean
+  isCapped: boolean
+  isToppedOut: boolean
+  benchmarkYear: number | null
+  measureType: string | null
+  notes: string[]
+}
+
+export interface CategoryScore {
+  score: number
+  weight: number
+  weightedPoints: number
+}
+
+export interface ScoreResult {
+  measureScores: MeasureScore[]
+  topSixKeys: string[]
+  qualityRawPoints: number
+  qualityMaxPoints: number
+  qualityCategoryScore: number
+  categories: {
+    quality: CategoryScore
+    pi: CategoryScore
+    ia: CategoryScore
+    cost: CategoryScore
+  }
+  compositeScore: number
+  threshold: number
+  aboveThreshold: boolean
+  gapToThreshold: number
+  paymentAdjustmentPercent: number
+  weightsUsed: ScoringWeights
+  weightsNormalized: boolean
+  smallPractice: boolean
+  completenessPercent: number
+}
+
+export interface SimulationAdjustment {
+  [scoreKey: string]: number
+}
+
+export interface SimulatedMeasure extends MeasureScore {
+  /** Clamped integer patient closures applied. */
+  appliedClosures: number
+  /** Closures requested before clamping. */
+  requestedClosures: number
+  /** Maximum possible closures (integer patients). */
+  maxClosures: number
+  basePopulations: PopulationCounts
+}
+
+export interface SimulationResult {
+  score: ScoreResult
+  baseline: ScoreResult
+  measures: SimulatedMeasure[]
+  compositeDelta: number
+  topSixChanged: boolean
+  enteredTopSix: string[]
+  leftTopSix: string[]
+}
+
+/* -------------------------------------------------------------------------- */
+/* ROI ranker                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export type RoiStatus =
+  | 'opportunity'
+  | 'already-at-max'
+  | 'no-benchmark'
+  | 'below-case-minimum'
+  | 'not-scoreable'
+  | 'cannot-reach-one-point-half'
+
+export interface RoiEntry {
+  scoreKey: string
+  measureId: string | null
+  title: string
+  status: RoiStatus
+  inTopSix: boolean
+  basePoints: number
+  maxPoints: number
+  /** Integer patient closures needed for >= +0.5 raw measure points, or null. */
+  closuresForHalfPoint: number | null
+  /** Integer patient closures needed for >= +1.0 raw measure points, or null. */
+  closuresForOnePoint: number | null
+  /** Composite point gain if closuresForOnePoint (or max achievable) is applied alone. */
+  compositeDeltaAtOnePoint: number | null
+  /** Composite point gain at the minimum closures for +0.5 raw measure points. */
+  compositeDeltaAtHalfPoint: number | null
+  /** Remaining integer patient closures available from the current adjusted state. */
+  maxClosuresRemaining: number
+  /** Composite gain per patient closure (higher is better). */
+  compositePerClosure: number | null
+  reason: string
+}
+
+export interface RoiSummary {
+  entries: RoiEntry[]
+  best: RoiEntry | null
+  bestReason: string
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2027 readiness                                                             */
+/* -------------------------------------------------------------------------- */
+
+export interface SampleMeasureReadiness {
+  scoreKey: string
+  measureId: string | null
+  cmsId: string | null
+  title: string
+  status: 'present-in-next' | 'removed-in-next' | 'no-next-metadata'
+  nextCmsId: string | null
+  cmsIdChanged: boolean
+  nextIsCoreMeasure: boolean | null
+}
+
+export interface ReadinessFlag {
+  severity: 'pass' | 'warn' | 'fail' | 'info'
+  code: string
+  title: string
+  detail: string
+  source: 'cms-data' | 'policy-reminder'
+}
+
+export interface ReadinessReport {
+  measureYear: number
+  nextYear: number
+  hasNextYearData: boolean
+  hasNextYearBenchmarks: boolean
+  counts: YearDiff['counts']
+  sampleImpact: SampleMeasureReadiness[]
+  removedInSample: SampleMeasureReadiness[]
+  versionChangedInSample: Array<{ measureId: string | null; fromCmsId: string | null; toCmsId: string | null; title: string }>
+  coreMeasuresInSample: Array<{ measureId: string | null; nextCmsId: string | null; title: string }>
+  nonCoreInSample: Array<{ measureId: string | null; nextCmsId: string | null; title: string }>
+  flags: ReadinessFlag[]
+  summary: string
+}

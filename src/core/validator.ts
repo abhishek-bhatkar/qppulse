@@ -1,0 +1,499 @@
+import {
+  CMS_TEMPLATE_ROOTS,
+  type EcqmData,
+  type MeasureRecord,
+  type ParsedMeasure,
+  type ParsedQrda,
+  type ValidationFinding,
+  type ValidationOptions,
+} from './types'
+
+const EHR_CERT_RE = /^[A-Za-z0-9]{15}$/
+const DATE_RE = /^\d{8}$/
+
+function measureLabel(measure: ParsedMeasure, record: MeasureRecord | undefined): string {
+  if (record) return `${record.measureId} ${record.cmsId ?? ''}`.trim()
+  return measure.rawUuid || measure.eMeasureUuid
+}
+
+function expectedYear(data: EcqmData): number {
+  return data._meta.measureYear
+}
+
+export function validateQrda(
+  parsed: ParsedQrda,
+  data: EcqmData,
+  options: ValidationOptions = {},
+): ValidationFinding[] {
+  const findings: ValidationFinding[] = []
+  const meta = data._meta
+
+  /* ---------------------------- File-level checks --------------------------- */
+
+  if (!parsed.ok) {
+    findings.push({
+      severity: 'fail',
+      code: parsed.error?.code ?? 'XML_MALFORMED',
+      title: 'XML could not be parsed',
+      detail: parsed.error?.detail
+        ? `${parsed.error.message} ${parsed.error.detail}`
+        : (parsed.error?.message ?? 'Unknown parse error.'),
+      fixHint: 'Open the file in an XML editor, confirm it is well-formed QRDA-III, and export it again.',
+    })
+    return findings
+  }
+
+  findings.push({
+    severity: 'pass',
+    code: 'XML_WELL_FORMED',
+    title: 'XML is well-formed',
+    detail: `Parsed ${parsed.measures.length} measure organizer group(s).`,
+    fixHint: 'No action needed.',
+  })
+
+  if (parsed.rootLocalName === 'ClinicalDocument') {
+    findings.push({
+      severity: 'pass',
+      code: 'ROOT_CLINICAL_DOCUMENT',
+      title: 'Root element is ClinicalDocument',
+      detail: `Namespace: ${parsed.namespaceUri ?? 'none declared'}.`,
+      fixHint: 'No action needed.',
+    })
+  } else {
+    findings.push({
+      severity: 'fail',
+      code: 'ROOT_NOT_CLINICAL_DOCUMENT',
+      title: 'Root element is not ClinicalDocument',
+      detail: `Found root element <${parsed.rootLocalName ?? 'unknown'}>. QRDA-III documents require <ClinicalDocument>.`,
+      fixHint: 'Submit a QRDA Category III ClinicalDocument export.',
+    })
+  }
+
+  if (parsed.namespaceUri === 'urn:hl7-org:v3') {
+    findings.push({
+      severity: 'pass',
+      code: 'HL7_NAMESPACE',
+      title: 'HL7 v3 namespace is correct',
+      detail: 'Root uses urn:hl7-org:v3.',
+      fixHint: 'No action needed.',
+    })
+  } else {
+    findings.push({
+      severity: 'warn',
+      code: 'HL7_NAMESPACE_MISSING',
+      title: 'HL7 v3 namespace not declared on root',
+      detail: `Root namespace is ${parsed.namespaceUri ?? 'none'}. The parser falls back to local names.`,
+      fixHint: 'Declare xmlns="urn:hl7-org:v3" on ClinicalDocument.',
+    })
+  }
+
+  if (parsed.qrdaTemplateIds.includes(CMS_TEMPLATE_ROOTS.qrda3)) {
+    findings.push({
+      severity: 'pass',
+      code: 'QRDA3_TEMPLATE',
+      title: 'QRDA-III document template is present',
+      detail: `templateId ${CMS_TEMPLATE_ROOTS.qrda3} found on ClinicalDocument.`,
+      fixHint: 'No action needed.',
+    })
+  } else {
+    findings.push({
+      severity: 'fail',
+      code: 'QRDA3_TEMPLATE_MISSING',
+      title: 'QRDA-III document templateId is missing',
+      detail: `Expected templateId root ${CMS_TEMPLATE_ROOTS.qrda3} on ClinicalDocument.`,
+      fixHint: 'Use a CMS QRDA Category III exporter and include the QRDA-III templateId.',
+    })
+  }
+
+  const hasMeasureSection = parsed.sectionTemplateIds.includes(CMS_TEMPLATE_ROOTS.measureSection)
+  findings.push(
+    hasMeasureSection
+      ? {
+          severity: 'pass',
+          code: 'MEASURE_SECTION_PRESENT',
+          title: 'Measure Section template is present',
+          detail: `Section templateId ${CMS_TEMPLATE_ROOTS.measureSection} found.`,
+          fixHint: 'No action needed.',
+        }
+      : {
+          severity: 'fail',
+          code: 'MEASURE_SECTION_MISSING',
+          title: 'Measure Section template is missing',
+          detail: `Expected a <section> with templateId root ${CMS_TEMPLATE_ROOTS.measureSection}.`,
+          fixHint: 'Export the QRDA-III Measure Section with measure organizers.',
+        },
+  )
+
+  const hasReportingParams = parsed.sectionTemplateIds.includes(
+    CMS_TEMPLATE_ROOTS.reportingParametersSection,
+  )
+  findings.push(
+    hasReportingParams
+      ? {
+          severity: 'pass',
+          code: 'REPORTING_PARAMETERS_PRESENT',
+          title: 'Reporting Parameters section template is present',
+          detail: `Section templateId ${CMS_TEMPLATE_ROOTS.reportingParametersSection} found.`,
+          fixHint: 'No action needed.',
+        }
+      : {
+          severity: 'warn',
+          code: 'REPORTING_PARAMETERS_MISSING',
+          title: 'Reporting Parameters section template is missing',
+          detail: `Expected a <section> with templateId root ${CMS_TEMPLATE_ROOTS.reportingParametersSection}.`,
+          fixHint: 'Include the Reporting Parameters section so CMS can read the reporting period.',
+        },
+  )
+
+  // CMS EHR Certification ID
+  const certId = parsed.ehrCertificationId
+  if (!certId) {
+    findings.push({
+      severity: 'fail',
+      code: 'EHR_CERT_ID_MISSING',
+      title: 'CMS EHR Certification ID is missing',
+      detail:
+        'No participant[@typeCode="DEV"] with id[@root="2.16.840.1.113883.3.72.1.1"]/@extension was found. CMS rejects QRDA-III files without a Certification ID.',
+      fixHint: 'Add the 15-character CMS EHR Certification ID issued to your certified EHR product.',
+    })
+  } else if (!EHR_CERT_RE.test(certId)) {
+    findings.push({
+      severity: 'fail',
+      code: 'EHR_CERT_ID_FORMAT',
+      title: 'CMS EHR Certification ID format is invalid',
+      detail: `Found "${certId}" (${certId.length} characters). Expected 15 uppercase alphanumeric characters.`,
+      fixHint: 'Copy the 15-character CMS EHR Certification ID exactly as issued.',
+    })
+  } else {
+    findings.push({
+      severity: 'pass',
+      code: 'EHR_CERT_ID_PRESENT',
+      title: 'CMS EHR Certification ID is present',
+      detail: `Certification ID ${certId} (15 characters).`,
+      fixHint: 'No action needed.',
+    })
+  }
+
+  // Reporting period
+  const year = expectedYear(data)
+  const expectedLow = `${year}0101`
+  const expectedHigh = `${year}1231`
+  const period = parsed.reportingPeriod
+  if (!period?.low || !period?.high) {
+    findings.push({
+      severity: 'fail',
+      code: 'REPORTING_PERIOD_MISSING',
+      title: 'Reporting period is missing',
+      detail: `Expected documentationOf/serviceEvent/effectiveTime low=${expectedLow} and high=${expectedHigh}.`,
+      fixHint: 'Add the full-year measurement period to documentationOf/serviceEvent/effectiveTime.',
+    })
+  } else if (!DATE_RE.test(period.low) || !DATE_RE.test(period.high)) {
+    findings.push({
+      severity: 'fail',
+      code: 'REPORTING_PERIOD_FORMAT',
+      title: 'Reporting period format is invalid',
+      detail: `Found low="${period.low}", high="${period.high}". Expected YYYYMMDD.`,
+      fixHint: 'Use YYYYMMDD date values in effectiveTime low and high.',
+    })
+  } else if (period.low === expectedLow && period.high === expectedHigh) {
+    findings.push({
+      severity: 'pass',
+      code: 'REPORTING_PERIOD_FULL_YEAR',
+      title: `Reporting period is full-year ${year}`,
+      detail: `low=${period.low}, high=${period.high}.`,
+      fixHint: 'No action needed.',
+    })
+  } else {
+    findings.push({
+      severity: 'warn',
+      code: 'REPORTING_PERIOD_PARTIAL',
+      title: `Reporting period is not full-year ${year}`,
+      detail: `Found low=${period.low}, high=${period.high}. Expected ${expectedLow} through ${expectedHigh} for a full-year MIPS eCQM report.`,
+      fixHint: 'Confirm the reporting period covers the full calendar year, or file the correct partial-period justification.',
+    })
+  }
+
+  /* --------------------------- Completeness note --------------------------- */
+
+  const completenessThreshold = meta.dataCompletenessThreshold
+  if (typeof options.completenessPercent === 'number') {
+    if (options.completenessPercent < completenessThreshold) {
+      findings.push({
+        severity: 'fail',
+        code: 'DATA_COMPLETENESS_LOW',
+        title: 'Data completeness is below threshold',
+        detail: `Assumed completeness ${options.completenessPercent}% is below the ${completenessThreshold}% CMS threshold.`,
+        fixHint: `Report at least ${completenessThreshold}% of the all-payer eligible denominator.`,
+      })
+    } else {
+      findings.push({
+        severity: 'pass',
+        code: 'DATA_COMPLETENESS_OK',
+        title: 'Assumed data completeness meets threshold',
+        detail: `${options.completenessPercent}% is at or above the ${completenessThreshold}% threshold.`,
+        fixHint: 'No action needed.',
+      })
+    }
+  } else {
+    findings.push({
+      severity: 'warn',
+      code: 'COMPLETENESS_UNVERIFIED',
+      title: 'Data completeness cannot be verified from QRDA-III alone',
+      detail: `QRDA-III carries the eCQM denominator, not the total all-payer eligible population. CMS requires at least ${completenessThreshold}% data completeness; this check assumes 100% until you confirm it in your EHR or registry.`,
+      fixHint: 'Compare the reported denominator with the all-payer eligible population before submission.',
+    })
+  }
+
+  /* ------------------------------ Parser notes ------------------------------ */
+
+  for (const warning of parsed.warnings) {
+    if (warning.startsWith('No QRDA-III measure organizers')) continue
+    findings.push({
+      severity: 'warn',
+      code: 'PARSER_NOTE',
+      title: 'Parser note',
+      detail: warning,
+      fixHint: 'Review the measure organizers in the XML.',
+    })
+  }
+
+  /* ------------------------------- Measures -------------------------------- */
+
+  if (parsed.measures.length === 0) {
+    findings.push({
+      severity: 'fail',
+      code: 'NO_MEASURES',
+      title: 'No eCQM measures were found',
+      detail: 'No organizer with templateId 2.16.840.1.113883.10.20.27.3.1 and a valid eMeasureUuid was found.',
+      fixHint: 'Add at least one measure section organizer referencing an eMeasureUuid.',
+    })
+  }
+
+  const seenUuids = new Map<string, number>()
+
+  for (const measure of parsed.measures) {
+    seenUuids.set(measure.eMeasureUuid, (seenUuids.get(measure.eMeasureUuid) ?? 0) + 1)
+    const record = data.measures[measure.eMeasureUuid]
+    const label = measureLabel(measure, record)
+
+    if (!record) {
+      findings.push({
+        severity: 'fail',
+        code: 'UNKNOWN_ECQM',
+        measureId: label,
+        title: 'Unknown eCQM UUID',
+        detail: `eMeasureUuid ${measure.rawUuid} is not in the CMS ${year} eCQM benchmark file (${Object.keys(data.measures).length} eCQMs checked).`,
+        fixHint: 'Confirm the externalDocument id root is 2.16.840.1.113883.4.738 and the UUID matches a CMS 2026 eCQM.',
+      })
+      continue
+    }
+
+    if (measure.ambiguous) {
+      findings.push({
+        severity: 'warn',
+        code: 'MULTI_STRATUM_AMBIGUOUS',
+        measureId: label,
+        title: 'Multiple organizers share one eMeasureUuid',
+        detail: `${measure.organizerCount} organizers were found for ${measure.eMeasureUuid}. Counts are kept separate in populationSets and the scorer will not guess a combined rate.`,
+        fixHint: 'Report one organizer per measure, or use a multi-rate aware aggregation before scoring.',
+      })
+    }
+
+    if (measure.notes.length > 0) {
+      for (const note of measure.notes) {
+        if (note.startsWith('Multiple measure organizers')) continue
+        findings.push({
+          severity: 'warn',
+          code: 'MEASURE_NOTE',
+          measureId: label,
+          title: 'Measure count note',
+          detail: note,
+          fixHint: 'Check the population observations for this measure.',
+        })
+      }
+    }
+
+    // Count parsing and negative values
+    let countsClean = true
+    for (const [code, raw] of Object.entries(measure.rawValues)) {
+      if (raw === undefined) continue
+      if (!/^-?\d+$/.test(raw.trim())) {
+        countsClean = false
+        findings.push({
+          severity: 'fail',
+          code: 'NON_INTEGER_COUNT',
+          measureId: label,
+          title: `Non-integer ${code} count`,
+          detail: `${code} value "${raw}" is not an integer.`,
+          fixHint: 'Report population counts as whole numbers with xsi:type="INT".',
+        })
+      }
+    }
+    for (const [code, value] of Object.entries(measure.populations)) {
+      if (value === undefined) continue
+      if (value < 0) {
+        countsClean = false
+        findings.push({
+          severity: 'fail',
+          code: 'NEGATIVE_COUNT',
+          measureId: label,
+          title: `Negative ${code} count`,
+          detail: `${code} is ${value}. Population counts cannot be negative.`,
+          fixHint: 'Correct the population count in the source EHR export.',
+        })
+      }
+    }
+
+    const denom = measure.populations.DENOM
+    const numer = measure.populations.NUMER
+    const denex = measure.populations.DENEX ?? 0
+    const denexcep = measure.populations.DENEXCEP ?? 0
+
+    if (measure.rawValues.DENOM !== undefined && denom === undefined) {
+      // Already reported as non-integer; do not emit a duplicate missing message.
+    }
+    if (denom === undefined) {
+      if (measure.rawValues.DENOM === undefined) {
+        findings.push({
+          severity: 'fail',
+          code: 'MISSING_DENOM',
+          measureId: label,
+          title: 'Denominator (DENOM) is missing',
+          detail: `Measure ${label} has no readable DENOM observation.`,
+          fixHint: 'Add observation code="DENOM" with an integer value.',
+        })
+      }
+      countsClean = false
+    }
+    if (numer === undefined) {
+      if (measure.rawValues.NUMER === undefined) {
+        findings.push({
+          severity: 'fail',
+          code: 'MISSING_NUMER',
+          measureId: label,
+          title: 'Numerator (NUMER) is missing',
+          detail: `Measure ${label} has no readable NUMER observation.`,
+          fixHint: 'Add observation code="NUMER" with an integer value.',
+        })
+      }
+      countsClean = false
+    }
+
+    if (denom !== undefined && numer !== undefined && countsClean) {
+      const eligible = denom - denex - denexcep
+
+      if (eligible < 0) {
+        findings.push({
+          severity: 'fail',
+          code: 'INVALID_DENOMINATOR',
+          measureId: label,
+          title: 'Exclusions exceed denominator',
+          detail: `DENOM ${denom} - DENEX ${denex} - DENEXCEP ${denexcep} = ${eligible}. Eligible denominator cannot be negative.`,
+          fixHint: 'Verify DENEX and DENEXCEP are subsets of DENOM.',
+        })
+      } else {
+        if (numer > eligible) {
+          findings.push({
+            severity: 'fail',
+            code: 'NUMER_EXCEEDS_ELIGIBLE',
+            measureId: label,
+            title: 'Numerator exceeds eligible denominator',
+            detail: `NUMER ${numer} > DENOM - DENEX - DENEXCEP = ${eligible}. The reported rate is impossible.`,
+            fixHint: 'Reconcile numerator, exclusion, and exception counts in the EHR export.',
+          })
+        }
+
+        if (eligible < meta.caseMinimum) {
+          findings.push({
+            severity: 'fail',
+            code: 'CASE_MINIMUM',
+            measureId: label,
+            title: `Eligible denominator is below the ${meta.caseMinimum}-patient case minimum`,
+            detail: `Eligible = ${eligible}. A measure needs at least ${meta.caseMinimum} eligible patients to earn benchmark points.`,
+            fixHint:
+              'Add eligible patients to the denominator if the EHR query missed them, or use the small-practice 3-point floor for 1-15 clinician practices.',
+          })
+        } else {
+          findings.push({
+            severity: 'pass',
+            code: 'CASE_MINIMUM_OK',
+            measureId: label,
+            title: `Eligible denominator meets the ${meta.caseMinimum}-patient case minimum`,
+            detail: `Eligible = ${eligible} (DENOM ${denom} - DENEX ${denex} - DENEXCEP ${denexcep}).`,
+            fixHint: 'No action needed.',
+          })
+        }
+      }
+    }
+
+    if (record.benchmarkStatus === 'no-benchmark') {
+      findings.push({
+        severity: 'warn',
+        code: 'NO_BENCHMARK',
+        measureId: label,
+        title: 'No CMS 2026 EHR benchmark for this eCQM',
+        detail: `${label} is in the CMS ${year} eCQM list but has no electronicHealthRecord benchmark in benchmarks/${year}.json. It cannot earn decile points.`,
+        fixHint: 'Choose a measure with an EHR benchmark, or rely on the small-practice 3-point floor if eligible.',
+      })
+    }
+
+    if (record.isCapped) {
+      findings.push({
+        severity: 'pass',
+        code: 'TOPPED_OUT_CAPPED',
+        measureId: label,
+        title: 'Topped-out 7-point cap applies',
+        detail: `${label} is topped out by program (isToppedOutByProgram=true) and the cap is not removed for electronicHealthRecord. Maximum is 7.0 points.`,
+        fixHint: 'Do not expect more than 7.0 points from this measure.',
+      })
+    }
+
+    if (record.isInverse) {
+      findings.push({
+        severity: 'pass',
+        code: 'INVERSE_MEASURE',
+        measureId: label,
+        title: 'Inverse measure',
+        detail: `${label} is an inverse measure: a lower rate earns a higher score.`,
+        fixHint: 'Close gaps by reducing the numerator, not increasing it.',
+      })
+    }
+  }
+
+  for (const [uuid, count] of seenUuids) {
+    if (count > 1) {
+      const record = data.measures[uuid]
+      findings.push({
+        severity: 'warn',
+        code: 'DUPLICATE_MEASURE',
+        measureId: record ? `${record.measureId} ${record.cmsId ?? ''}`.trim() : uuid,
+        title: 'Measure appears more than once',
+        detail: `eMeasureUuid ${uuid} appears in ${count} organizer groups.`,
+        fixHint: 'Report each eCQM once per submission.',
+      })
+    }
+  }
+
+  return findings
+}
+
+export function summarizeFindings(findings: ValidationFinding[]): {
+  pass: number
+  warn: number
+  fail: number
+  blockers: ValidationFinding[]
+} {
+  let pass = 0
+  let warn = 0
+  let fail = 0
+  const blockers: ValidationFinding[] = []
+  for (const f of findings) {
+    if (f.severity === 'pass') pass += 1
+    else if (f.severity === 'warn') warn += 1
+    else {
+      fail += 1
+      blockers.push(f)
+    }
+  }
+  return { pass, warn, fail, blockers }
+}
