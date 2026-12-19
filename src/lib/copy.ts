@@ -147,8 +147,65 @@ const PROGRAM_LABELS: Record<string, string> = {
   APP_PLUS_APMENTITY: 'APP Plus APM Entity',
 }
 
-function programNameLabel(raw: string): string {
+export function programNameLabel(raw: string): string {
   return PROGRAM_LABELS[raw.toUpperCase()] ?? raw
+}
+
+export function hiePathwayLabel(pathway: string): string | null {
+  switch (pathway) {
+    case 'option-a':
+      return 'Option A · Referral loops'
+    case 'option-b':
+      return 'Option B · Bi-directional HIE'
+    case 'option-c':
+      return 'Option C · TEFCA exchange'
+    default:
+      return null
+  }
+}
+
+export function piMeasureStatusLabel(status: string): string {
+  switch (status) {
+    case 'scored':
+      return 'Scored'
+    case 'attested-yes':
+      return 'Met'
+    case 'attested-no':
+      return 'Not met'
+    case 'excluded':
+      return 'Excluded'
+    case 'bonus-earned':
+      return 'Bonus earned'
+    case 'bonus-capped':
+      return 'Bonus capped'
+    case 'bonus-not-earned':
+      return 'Not claimed'
+    case 'zero-denominator':
+      return 'No patients'
+    case 'missing-value':
+      return 'Missing value'
+    case 'unknown-measure':
+      return 'Unrecognized'
+    case 'not-selected-pathway':
+      return 'Other option'
+    default:
+      return status.replaceAll('-', ' ')
+  }
+}
+
+export function iaMeasureStatusLabel(status: string): string {
+  switch (status) {
+    case 'attested-yes':
+      return 'Attested'
+    case 'attested-no':
+      return 'Not attested'
+    case 'missing-value':
+      return 'Missing value'
+    case 'unknown-measure':
+      return 'Unrecognized'
+    default:
+      return status.replaceAll('-', ' ')
+  }
 }
 
 export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
@@ -473,6 +530,175 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
           ? 'This measure appears more than once in the file.'
           : `This measure appears ${count} times in the file.`,
         'Include each measure once per submission.',
+      )
+    }
+    case 'QUALITY_OUTCOME_OR_HP_PRESENT': {
+      if (finding.severity === 'warn') {
+        return clear(
+          'Missing outcome or high-priority measure',
+          'None of the quality measures in this file is an outcome or high-priority measure. At most 5 measures count, and the 6th slot scores 0.',
+          'Add at least one outcome measure (preferred) or high-priority measure to unlock all 6 quality slots.',
+        )
+      }
+      if (finding.title.includes('High-Priority')) {
+        const match = finding.detail.match(/; (.+?) satisfies the required slot/)
+        const who = match ? `Measure ${match[1]}` : 'A high-priority measure'
+        return clear(
+          'High-priority measure fills the required slot',
+          `No outcome measure is in this file, so ${who} fills the required outcome / high-priority slot.`,
+          'No action needed.',
+        )
+      }
+      const match = finding.detail.match(/^(.+?) \(([^)]+)\) satisfies/)
+      const who = match ? `Measure ${match[1]}` : 'An outcome measure'
+      const kind = match ? (measureTypeLabel(match[2])?.toLowerCase() ?? 'outcome') : 'outcome'
+      return clear(
+        'Outcome measure fills the required slot',
+        `${who} (${kind}) satisfies the required outcome / high-priority quality slot.`,
+        'No action needed.',
+      )
+    }
+    case 'PI_SECTION_PRESENT': {
+      const count = numberMatch(/Found (\d+) PI measure/, finding.detail)
+      return clear(
+        'EHR Use (PI) section found',
+        count
+          ? `Found ${count} Promoting Interoperability ${count === '1' ? 'measure' : 'measures'} in this file.`
+          : 'This file includes a Promoting Interoperability section.',
+        'No action needed.',
+      )
+    }
+    case 'PI_CEHRT_ID_MISSING':
+      return clear(
+        'EHR Certification ID required for PI',
+        'This file includes an EHR Use (PI) section, but no 15-character EHR Certification ID was found.',
+        'Add your 15-character CMS EHR Certification ID before submitting Promoting Interoperability.',
+      )
+    case 'PI_REPORTING_PERIOD': {
+      const dates = finding.detail.match(/\((\d{8})–(\d{8})\)/)
+      const days = numberMatch(/(\d+) continuous days/, finding.detail)
+      const minDays = numberMatch(/at least (\d+) continuous days/, finding.detail) ?? '180'
+      const formattedRange = dates ? formatReportingPeriod(dates[1], dates[2]) : null
+      if (finding.severity === 'pass') {
+        return clear(
+          `PI reporting period meets ${minDays}-day minimum`,
+          formattedRange
+            ? `${formattedRange}${days ? ` (${days} continuous days)` : ''}.`
+            : `Covers at least ${minDays} continuous days.`,
+          'No action needed.',
+        )
+      }
+      if (!dates) {
+        return clear(
+          'PI reporting period is missing',
+          `No valid date range was found inside the PI section. CMS requires at least ${minDays} continuous days.`,
+          `Ask your EHR vendor to add a PI reporting period covering at least ${minDays} continuous days.`,
+        )
+      }
+      return clear(
+        `PI reporting period is shorter than ${minDays} days`,
+        `${formattedRange} is ${days ?? 'fewer'} continuous days. CMS requires at least ${minDays} continuous days.`,
+        `Extend the PI reporting period to at least ${minDays} continuous days.`,
+      )
+    }
+    case 'PI_UNKNOWN_MEASURE':
+      return clear(
+        'Unrecognized PI measure',
+        finding.measureId
+          ? `${finding.measureId} is not in the CMS 2026 Promoting Interoperability measure list.`
+          : 'A PI measure ID in this file is not in the CMS 2026 list.',
+        'Ask your EHR vendor to confirm the PI measure ID matches the CMS 2026 specification.',
+      )
+    case 'PI_HIE_CONFLICT': {
+      const chosen = finding.detail.match(/only (option-[abc]) is scored/)?.[1]
+      const chosenLabel = chosen ? hiePathwayLabel(chosen) : 'one option'
+      return clear(
+        'More than one HIE option reported',
+        `Multiple mutually exclusive health information exchange options are in this file. Only ${chosenLabel} is scored to avoid double-counting.`,
+        'Submit only one HIE option: referral loops (PI_HIE_1 + PI_HIE_4), bi-directional HIE (PI_HIE_5), or TEFCA (PI_HIE_6).',
+      )
+    }
+    case 'PI_REQUIRED_MEASURE_FAILED': {
+      const list = finding.detail.match(/answered N: ([^.]+)\./)?.[1] ?? ''
+      return clear(
+        'Required PI check not met',
+        `CMS assigns 0 points to the entire EHR Use (PI) category when a required item fails or is answered No${list ? `: ${list}.` : '.'}`,
+        'Verify each required PI attestation and count in your EHR before submission.',
+      )
+    }
+    case 'PI_REQUIRED_MEASURE_MISSING': {
+      const list = finding.detail.match(/PI section: ([^.]+)\./)?.[1] ?? ''
+      const earned = finding.detail.match(/raw points \(([^)]+)\)/)?.[1] ?? ''
+      return clear(
+        'Required PI item missing',
+        `Missing from the PI section: ${list || 'one or more required items'}.${earned ? ` ${earned} earned before this check would score 0 if submitted incomplete.` : ''}`,
+        'Include every required PI measure, mandatory attestation (Security Risk Analysis, SAFER Guide, Information Blocking), or a valid exclusion.',
+      )
+    }
+    case 'IA_SECTION_PRESENT': {
+      const count = numberMatch(/Found (\d+) IA organizer/, finding.detail)
+      return clear(
+        'Improvement Activities (IA) section found',
+        count
+          ? `Found ${count} Improvement ${count === '1' ? 'Activity' : 'Activities'} in this file.`
+          : 'This file includes an Improvement Activities section.',
+        'No action needed.',
+      )
+    }
+    case 'IA_REPORTING_PERIOD': {
+      const dates = finding.detail.match(/\((\d{8})–(\d{8})\)/)
+      const days = numberMatch(/(\d+) continuous days/, finding.detail)
+      const minDays = numberMatch(/at least (\d+) continuous days/, finding.detail) ?? '90'
+      const formattedRange = dates ? formatReportingPeriod(dates[1], dates[2]) : null
+      if (finding.severity === 'pass') {
+        return clear(
+          `IA reporting period meets ${minDays}-day minimum`,
+          formattedRange
+            ? `${formattedRange}${days ? ` (${days} continuous days)` : ''}.`
+            : `Covers at least ${minDays} continuous days.`,
+          'No action needed.',
+        )
+      }
+      if (!dates) {
+        return clear(
+          'IA reporting period is missing',
+          `No valid date range was found inside the IA section. CMS requires at least ${minDays} continuous days.`,
+          `Ask your EHR vendor to add an IA reporting period covering at least ${minDays} continuous days.`,
+        )
+      }
+      return clear(
+        `IA reporting period is shorter than ${minDays} days`,
+        `${formattedRange} is ${days ?? 'fewer'} continuous days. CMS requires at least ${minDays} continuous days.`,
+        `Extend the IA reporting period to at least ${minDays} continuous days.`,
+      )
+    }
+    case 'IA_UNKNOWN_MEASURE':
+      return clear(
+        'Unrecognized IA activity',
+        finding.measureId
+          ? `${finding.measureId} is not in the CMS 2026 Improvement Activities list.`
+          : 'An IA activity ID in this file is not in the CMS 2026 list.',
+        'Ask your EHR vendor to confirm the activity ID matches the CMS 2026 list.',
+      )
+    case 'IA_ACTIVITY_COUNT': {
+      const counts = finding.detail.match(/^(\d+) of (\d+) required/)
+      const attested = counts ? counts[1] : null
+      const required = counts ? counts[2] : '2'
+      if (finding.severity === 'pass') {
+        return clear(
+          'Improvement Activities count met',
+          attested
+            ? `${attested} of ${required} required ${required === '1' ? 'activity' : 'activities'} attested Yes.`
+            : 'Required number of Improvement Activities attested Yes.',
+          'No action needed.',
+        )
+      }
+      return clear(
+        'More Improvement Activities needed',
+        attested
+          ? `Only ${attested} of ${required} required ${required === '1' ? 'activity is' : 'activities are'} attested Yes.`
+          : 'Fewer than the required number of Improvement Activities are attested Yes.',
+        `Attest Yes to at least ${required} CMS 2026 Improvement ${required === '1' ? 'Activity' : 'Activities'}.`,
       )
     }
     default:

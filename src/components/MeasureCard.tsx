@@ -76,6 +76,37 @@ export function MeasureCard({
   const sliderPct = maxClosures > 0 ? (sliderValue / maxClosures) * 100 : 0
   const decileLabel = scored ? decileBadge(currentRate, percentiles, isInverse) : null
   const typeLabel = measureTypeLabel(measure.measureType)
+  const isDisplaced = measure.selectionReason === 'displaced-by-requirement'
+  const selectionBadge = (() => {
+    switch (measure.selectionReason) {
+      case 'outcome-required':
+        return {
+          label: `Top 6 · #${measure.rank} Outcome`,
+          cls: 'border-care-700 bg-care-700 text-white',
+        }
+      case 'high-priority-fallback':
+        return {
+          label: `Top 6 · #${measure.rank} High priority`,
+          cls: 'border-clinical-700 bg-clinical-700 text-white',
+        }
+      case 'top-score':
+        return {
+          label: `Top 6 · #${measure.rank}`,
+          cls: 'border-ink-900 bg-ink-900 text-white',
+        }
+      case 'displaced-by-requirement':
+        return {
+          label: 'Not counted · Displaced',
+          cls: 'border-amber-300 bg-amber-50 text-amber-900',
+        }
+      case 'not-selected-rank':
+      default:
+        return {
+          label: 'Backup · Outside top 6',
+          cls: 'border-rule bg-white text-ink-500',
+        }
+    }
+  })()
 
   const roiHint = (() => {
     if (!roiEntry) return null
@@ -109,15 +140,14 @@ export function MeasureCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1">
-            <span
-              className={`badge ${
-                measure.inTopSix
-                  ? 'border-ink-900 bg-ink-900 text-white'
-                  : 'border-rule bg-white text-ink-500'
-              }`}
-            >
-              {measure.inTopSix ? `Top 6 · #${measure.rank}` : 'Outside top 6'}
+            <span className={`badge ${selectionBadge.cls}`}>
+              {selectionBadge.label}
             </span>
+            {measure.isOutcome && measure.selectionReason !== 'outcome-required' ? (
+              <span className="badge border-care-200 bg-care-50 text-care-800">
+                {typeLabel ?? 'Outcome'}
+              </span>
+            ) : null}
             {isBestRoi ? (
               <span className="badge border-care-200 bg-care-50 text-care-700">
                 <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
@@ -185,6 +215,11 @@ export function MeasureCard({
               </>
             ) : null}
           </p>
+          {isDisplaced ? (
+            <p className="mt-1.5 rounded-md bg-amber-50/80 px-2 py-1 text-[11px] leading-snug text-amber-900">
+              Moved out of the top 6 to keep the required outcome or high-priority measure.
+            </p>
+          ) : null}
         </div>
 
         <div className="shrink-0 text-right tabular-nums">

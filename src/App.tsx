@@ -26,6 +26,7 @@ import {
 import { Banner } from './components/Banner'
 import { DataFooter } from './components/DataFooter'
 import { MeasureCard } from './components/MeasureCard'
+import { PiIaSection } from './components/PiIaSection'
 import { PreCheckInspector } from './components/PreCheckInspector'
 import { Readiness2027 } from './components/Readiness2027'
 import { RevenueEstimator } from './components/RevenueEstimator'
@@ -33,14 +34,16 @@ import { RoiCallout } from './components/RoiCallout'
 import { ScenarioControls } from './components/ScenarioControls'
 import { ScoreHero } from './components/ScoreHero'
 import { SampleSwitcher, UploadTrigger, WorkspaceDropOverlay } from './components/UploadBar'
+import { scoreIa, scorePi } from './core/piIaScorer'
 import { parseQrda } from './core/qrdaParser'
 import { buildReadinessReport } from './core/readiness2027'
 import { DEFAULT_SCORING_OPTIONS, DEFAULT_WEIGHTS, type ScoringMeasureInput } from './core/scorer'
 import { rankRoi, simulate } from './core/simulator'
-import type { EcqmData, ScoringOptions, SimulationAdjustment } from './core/types'
+import type { EcqmData, PiIaData, ScoringOptions, SimulationAdjustment } from './core/types'
 import { summarizeFindings, validateQrda } from './core/validator'
 import { buildActionPlanMarkdown } from './lib/actionPlan'
 import { SAMPLE_FILES } from './lib/constants'
+import { programNameLabel } from './lib/copy'
 import { fmtPoints } from './lib/format'
 
 const CategoryChart = lazy(() => import('./components/CategoryChart'))
@@ -48,6 +51,7 @@ const CategoryChart = lazy(() => import('./components/CategoryChart'))
 type TabId = 'overview' | 'precheck' | 'readiness'
 
 const DATA_URL = `${import.meta.env.BASE_URL}data/ecqm-compact.json`
+const PI_IA_DATA_URL = `${import.meta.env.BASE_URL}data/pi-ia-compact.json`
 const sampleUrl = (sampleId: string) => `${import.meta.env.BASE_URL}samples/${sampleId}`
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 const DEFAULT_PART_B_REVENUE = 500_000
@@ -115,6 +119,7 @@ function isFileDrag(event: DragEvent<HTMLDivElement>): boolean {
 
 export default function App() {
   const [data, setData] = useState<EcqmData | null>(null)
+  const [piIaData, setPiIaData] = useState<PiIaData | null>(null)
   const [dataError, setDataError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [reloadTick, setReloadTick] = useState(0)
@@ -129,6 +134,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('overview')
   const [adjustments, setAdjustments] = useState<SimulationAdjustment>({})
   const [options, setOptions] = useState<ScoringOptions>(() => defaultOptions())
+  const [piManualOverride, setPiManualOverride] = useState<number | null>(null)
+  const [iaManualOverride, setIaManualOverride] = useState<number | null>(null)
   const [partBRevenue, setPartBRevenue] = useState(DEFAULT_PART_B_REVENUE)
   const [highlightedMeasure, setHighlightedMeasure] = useState<string | null>(null)
   const [exported, setExported] = useState(false)
@@ -152,8 +159,9 @@ export default function App() {
 
     const load = async () => {
       try {
-        const [dataRes, sampleRes] = await Promise.all([
+        const [dataRes, piIaRes, sampleRes] = await Promise.all([
           fetch(DATA_URL, { cache: 'no-cache' }),
+          fetch(PI_IA_DATA_URL, { cache: 'no-cache' }),
           fetch(sampleUrl(SAMPLE_FILES[0].id), { cache: 'no-cache' }),
         ])
         if (!dataRes.ok) {
@@ -161,17 +169,28 @@ export default function App() {
             `Could not load quality measure data (error ${dataRes.status}). Check your connection and try again.`,
           )
         }
+        if (!piIaRes.ok) {
+          throw new Error(
+            `Could not load PI/IA measure data (error ${piIaRes.status}). Check your connection and try again.`,
+          )
+        }
         if (!sampleRes.ok) {
           throw new Error(`Could not load the sample file (error ${sampleRes.status}).`)
         }
-        const json = (await dataRes.json()) as EcqmData
-        const xml = await sampleRes.text()
+        const [json, piIaJson, xml] = await Promise.all([
+          dataRes.json() as Promise<EcqmData>,
+          piIaRes.json() as Promise<PiIaData>,
+          sampleRes.text(),
+        ])
         if (cancelled || token !== requestRef.current) return
         setData(json)
+        setPiIaData(piIaJson)
         setSource({ name: SAMPLE_FILES[0].id, xml })
         setActiveSampleId(SAMPLE_FILES[0].id)
         setAdjustments({})
         setOptions(defaultOptions())
+        setPiManualOverride(null)
+        setIaManualOverride(null)
         setPartBRevenue(DEFAULT_PART_B_REVENUE)
         setLoading(false)
       } catch (err) {
@@ -211,6 +230,8 @@ export default function App() {
   const resetForSource = useCallback(() => {
     setAdjustments({})
     setOptions(defaultOptions())
+    setPiManualOverride(null)
+    setIaManualOverride(null)
     setPartBRevenue(DEFAULT_PART_B_REVENUE)
     setUploadError(null)
   }, [])
@@ -319,21 +340,51 @@ export default function App() {
     }))
   }, [parsed])
 
+  const piResult = useMemo(() => {
+    if (!parsed?.ok || !parsed.piSectionPresent || !piIaData) return null
+    return scorePi(parsed.piMeasures, piIaData, {
+      sectionPresent: parsed.piSectionPresent,
+      reportingPeriod: parsed.piReportingPeriod,
+    })
+  }, [parsed, piIaData])
+
+  const iaResult = useMemo(() => {
+    if (!parsed?.ok || !parsed.iaSectionPresent || !piIaData) return null
+    return scoreIa(parsed.iaMeasures, piIaData, {
+      smallPractice: options.smallPractice,
+      sectionPresent: parsed.iaSectionPresent,
+      reportingPeriod: parsed.iaReportingPeriod,
+    })
+  }, [parsed, piIaData, options.smallPractice])
+
+  const effectiveOptions = useMemo<ScoringOptions>(
+    () => ({
+      ...options,
+      piScore: piManualOverride ?? (piResult ? piResult.effectiveScore : options.piScore),
+      iaScore: iaManualOverride ?? (iaResult ? iaResult.score : options.iaScore),
+    }),
+    [options, piManualOverride, iaManualOverride, piResult, iaResult],
+  )
+
   const findings = useMemo(() => {
     if (!data || !parsed) return []
-    return validateQrda(parsed, data, { completenessPercent: options.completenessPercent })
-  }, [data, parsed, options.completenessPercent])
+    return validateQrda(parsed, data, {
+      completenessPercent: options.completenessPercent,
+      piIaData: piIaData ?? undefined,
+      smallPractice: options.smallPractice,
+    })
+  }, [data, parsed, options.completenessPercent, options.smallPractice, piIaData])
 
   const findingSummary = useMemo(() => summarizeFindings(findings), [findings])
 
   const simulation = useMemo(
-    () => (data ? simulate(inputs, data, adjustments, options) : null),
-    [inputs, data, adjustments, options],
+    () => (data ? simulate(inputs, data, adjustments, effectiveOptions) : null),
+    [inputs, data, adjustments, effectiveOptions],
   )
 
   const roi = useMemo(
-    () => (data ? rankRoi(inputs, data, adjustments, options) : null),
-    [inputs, data, adjustments, options],
+    () => (data ? rankRoi(inputs, data, adjustments, effectiveOptions) : null),
+    [inputs, data, adjustments, effectiveOptions],
   )
 
   const readiness = useMemo(
@@ -405,7 +456,30 @@ export default function App() {
     setOptions((prev) => ({ ...prev, ...patch }))
   }, [])
 
-  const handleResetScenario = useCallback(() => setOptions(defaultOptions()), [])
+  const handlePiChange = useCallback(
+    (value: number) => {
+      if (piResult) setPiManualOverride(value)
+      else setOptions((prev) => ({ ...prev, piScore: value }))
+    },
+    [piResult],
+  )
+
+  const handleIaChange = useCallback(
+    (value: number) => {
+      if (iaResult) setIaManualOverride(value)
+      else setOptions((prev) => ({ ...prev, iaScore: value }))
+    },
+    [iaResult],
+  )
+
+  const handleResetPiOverride = useCallback(() => setPiManualOverride(null), [])
+  const handleResetIaOverride = useCallback(() => setIaManualOverride(null), [])
+
+  const handleResetScenario = useCallback(() => {
+    setOptions(defaultOptions())
+    setPiManualOverride(null)
+    setIaManualOverride(null)
+  }, [])
 
   const canExport = Boolean(data && parsed?.ok && simulation && roi && source)
 
@@ -421,8 +495,12 @@ export default function App() {
       roi,
       readiness,
       data,
-      options,
+      options: effectiveOptions,
       partBRevenue,
+      piResult,
+      iaResult,
+      piManualOverride,
+      iaManualOverride,
     })
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -441,7 +519,21 @@ export default function App() {
       setExported(false)
       exportTimerRef.current = null
     }, 2000)
-  }, [data, parsed, simulation, roi, source, findings, readiness, options, partBRevenue])
+  }, [
+    data,
+    parsed,
+    simulation,
+    roi,
+    source,
+    findings,
+    readiness,
+    effectiveOptions,
+    partBRevenue,
+    piResult,
+    iaResult,
+    piManualOverride,
+    iaManualOverride,
+  ])
 
   /* -------------------------------- Render --------------------------------- */
 
@@ -648,11 +740,16 @@ export default function App() {
                 })}
               </div>
 
-              <div className="flex items-center gap-2 text-[11px] text-ink-600">
-                <span className="h-1.5 w-1.5 rounded-full bg-care-600" aria-hidden="true" />
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-600">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-care-600" aria-hidden="true" />
                 <span className="max-w-[160px] truncate font-mono text-[10.5px] text-ink-500 sm:max-w-[240px]" title={source.name}>
                   {source.name}
                 </span>
+                {parsed.ok && parsed.programName ? (
+                  <span className="whitespace-nowrap rounded-md border border-rule bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-ink-700">
+                    {programNameLabel(parsed.programName)}
+                  </span>
+                ) : null}
                 <span className="text-ink-400" aria-hidden="true">·</span>
                 <span className="tabular-nums">
                   {parsed.ok
@@ -788,6 +885,80 @@ export default function App() {
                           </div>
                         </div>
 
+                        {/* Top-6 Selection Summary strip */}
+                        {(() => {
+                          const qSel = simulation.score.qualitySelection
+                          const requiredMeasure = qSel.requiredMeasureKey
+                            ? simulation.measures.find((m) => m.scoreKey === qSel.requiredMeasureKey)
+                            : null
+                          const displacedMeasures = qSel.displacedByRequirementKeys
+                            .map((key) => simulation.measures.find((m) => m.scoreKey === key))
+                            .filter((m): m is (typeof simulation.measures)[number] => Boolean(m))
+                          const reqTag = requiredMeasure
+                            ? requiredMeasure.measureId ?? requiredMeasure.cmsId ?? 'measure'
+                            : null
+                          return (
+                            <div className="border-y border-rule py-2.5 text-[12px] text-ink-700">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="tabular-nums">
+                                  <span className="font-semibold text-ink-900">
+                                    {qSel.totalSubmitted} measure{qSel.totalSubmitted === 1 ? '' : 's'} in file
+                                  </span>
+                                  <span className="mx-1.5 text-ink-400" aria-hidden="true">·</span>
+                                  <span>{qSel.countedCount} counted</span>
+                                  {qSel.extraCount > 0 ? (
+                                    <>
+                                      <span className="mx-1.5 text-ink-400" aria-hidden="true">·</span>
+                                      <span className="text-ink-600">{qSel.extraCount} backup</span>
+                                    </>
+                                  ) : null}
+                                </p>
+
+                                {qSel.totalSubmitted > 0 ? (
+                                  qSel.missingOutcomeOrHighPriority ? (
+                                    <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-alert-200 bg-alert-50 px-2 py-0.5 text-[11px] font-semibold text-alert-800">
+                                      Missing outcome or high-priority measure — 1 slot scores 0
+                                    </span>
+                                  ) : qSel.usedHighPriorityFallback ? (
+                                    <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px]">
+                                      <span className="rounded-md border border-clinical-200 bg-clinical-50 px-2 py-0.5 font-semibold text-clinical-700">
+                                        High-priority included
+                                        {reqTag ? <span className="ml-1 font-mono font-semibold">· {reqTag}</span> : null}
+                                      </span>
+                                      <span className="text-ink-500">No outcome measure in file</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-care-200 bg-care-50 px-2 py-0.5 text-[11px] font-semibold text-care-800">
+                                      Outcome included
+                                      {reqTag ? (
+                                        <span className="font-mono font-semibold">
+                                          · Measure {reqTag}
+                                        </span>
+                                      ) : null}
+                                    </span>
+                                  )
+                                ) : null}
+                              </div>
+
+                              {displacedMeasures.length > 0 && requiredMeasure ? (
+                                <p className="mt-1.5 text-[11.5px] leading-snug text-amber-900">
+                                  Kept{' '}
+                                  <span className="font-semibold">
+                                    Measure {requiredMeasure.measureId ?? requiredMeasure.uuid}
+                                  </span>{' '}
+                                  ({qSel.hasOutcomeMeasure ? 'outcome' : 'high priority'}) — moved{' '}
+                                  <span className="font-semibold">
+                                    {displacedMeasures
+                                      .map((m) => `Measure ${m.measureId ?? m.uuid}`)
+                                      .join(', ')}
+                                  </span>{' '}
+                                  out of the top 6.
+                                </p>
+                              ) : null}
+                            </div>
+                          )
+                        })()}
+
                         {/* Top 6 Scoring Measures */}
                         <div className="space-y-3">
                           <div className="flex items-center justify-between gap-2 border-b border-rule pb-2">
@@ -795,7 +966,9 @@ export default function App() {
                               <span className="h-1.5 w-1.5 rounded-full bg-ink-900" aria-hidden="true" />
                               Top 6 counted
                               <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
-                                {topSixMeasures.length}
+                                {simulation.score.qualitySelection.missingOutcomeOrHighPriority
+                                  ? `${topSixMeasures.length} + 0 slot`
+                                  : topSixMeasures.length}
                               </span>
                             </h3>
                             <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
@@ -817,16 +990,35 @@ export default function App() {
                                 onClosuresChange={handleClosuresChange}
                               />
                             ))}
+                            {simulation.score.qualitySelection.missingOutcomeOrHighPriority ? (
+                              <div className="flex min-w-0 flex-col justify-between rounded-xl border border-dashed border-alert-200 bg-alert-50/45 p-4 sm:p-5">
+                                <div>
+                                  <span className="badge border-alert-200 bg-white text-alert-800">
+                                    Empty required slot
+                                  </span>
+                                  <h4 className="mt-2.5 text-[13.5px] font-semibold leading-snug text-ink-900">
+                                    Missing required outcome / high-priority slot · 0.0 / 10 pts
+                                  </h4>
+                                  <p className="mt-1.5 text-[12px] leading-relaxed text-ink-600">
+                                    None of the measures in this file is an outcome or high-priority measure. Add one to unlock this 10-point slot.
+                                  </p>
+                                </div>
+                                <div className="mt-4 border-t border-alert-200/70 pt-3 text-right font-mono text-[22px] font-bold leading-none text-alert-700 tabular-nums">
+                                  0.0
+                                  <span className="ml-0.5 text-[11px] font-medium text-ink-500">/10</span>
+                                </div>
+                              </div>
+                            ) : null}
                           </div>
                         </div>
 
-                        {/* Outside top 6 */}
+                        {/* Backup / Outside top 6 */}
                         {excludedMeasures.length > 0 ? (
                           <div className="space-y-3 pt-1">
-                            <div className="flex items-center justify-between gap-2 border-b border-dashed border-ink-300 pb-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-ink-300 pb-2">
                               <h3 className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-600">
                                 <span className="h-1.5 w-1.5 rounded-full bg-ink-300" aria-hidden="true" />
-                                Outside top 6
+                                Backup measures
                                 <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
                                   {excludedMeasures.length}
                                 </span>
@@ -853,15 +1045,39 @@ export default function App() {
                             </div>
                           </div>
                         ) : null}
+
+                        {/* PI & IA Breakdown */}
+                        <PiIaSection
+                          piSectionPresent={parsed.piSectionPresent}
+                          iaSectionPresent={parsed.iaSectionPresent}
+                          piMeasures={parsed.piMeasures}
+                          iaMeasures={parsed.iaMeasures}
+                          piReportingPeriod={parsed.piReportingPeriod}
+                          iaReportingPeriod={parsed.iaReportingPeriod}
+                          piResult={piResult}
+                          iaResult={iaResult}
+                          piIaData={piIaData}
+                          piManualOverride={piManualOverride}
+                          iaManualOverride={iaManualOverride}
+                          smallPractice={options.smallPractice}
+                        />
                       </section>
 
                       {/* Sticky right rail: Scenario Controls + Lazy-loaded CategoryChart */}
                       <aside className="min-w-0 space-y-4 xl:sticky xl:top-[68px] xl:max-h-[calc(100vh-84px)] xl:overflow-y-auto xl:pr-1">
                         <ScenarioControls
-                          options={options}
+                          options={effectiveOptions}
                           meta={meta}
                           score={simulation.score}
+                          piResult={piResult}
+                          iaResult={iaResult}
+                          piManualOverride={piManualOverride}
+                          iaManualOverride={iaManualOverride}
                           onChange={handleOptionsChange}
+                          onPiChange={handlePiChange}
+                          onIaChange={handleIaChange}
+                          onResetPiOverride={handleResetPiOverride}
+                          onResetIaOverride={handleResetIaOverride}
                           onReset={handleResetScenario}
                         />
                         <Suspense fallback={<ChartSkeleton />}>

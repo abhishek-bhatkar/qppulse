@@ -20,6 +20,12 @@ export const SAMPLE_FILES = [
     blurb: '8 measures · 80.0 score · 1 measure not listed in 2027',
     tone: 'care',
   },
+  {
+    id: 'complete-with-pi-ia.xml',
+    label: 'Full (PI + IA)',
+    blurb: '7 quality + 10 PI (97.5) + 2 IA (100) · all sections parsed & scored',
+    tone: 'clinical',
+  },
 ] as const
 
 export type SampleFile = (typeof SAMPLE_FILES)[number]

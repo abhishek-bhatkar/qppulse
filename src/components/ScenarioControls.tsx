@@ -1,14 +1,29 @@
 import { useState, type CSSProperties } from 'react'
 import { ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { DEFAULT_WEIGHTS } from '../core/scorer'
-import type { EcqmMeta, ScoreResult, ScoringOptions, ScoringWeights } from '../core/types'
+import type {
+  EcqmMeta,
+  IaScoreResult,
+  PiScoreResult,
+  ScoreResult,
+  ScoringOptions,
+  ScoringWeights,
+} from '../core/types'
 import { fmtNumber } from '../lib/format'
 
 interface ScenarioControlsProps {
   options: ScoringOptions
   meta: EcqmMeta
   score: ScoreResult
+  piResult: PiScoreResult | null
+  iaResult: IaScoreResult | null
+  piManualOverride: number | null
+  iaManualOverride: number | null
   onChange: (patch: Partial<ScoringOptions>) => void
+  onPiChange: (value: number) => void
+  onIaChange: (value: number) => void
+  onResetPiOverride: () => void
+  onResetIaOverride: () => void
   onReset: () => void
 }
 
@@ -32,6 +47,8 @@ function RangeRow({
   step = 1,
   suffix = '%',
   accentClass,
+  statusLabel,
+  onResetOverride,
   onChange,
 }: {
   id: string
@@ -42,19 +59,49 @@ function RangeRow({
   step?: number
   suffix?: string
   accentClass: string
+  statusLabel?: 'from-file' | 'edited' | 'estimate'
+  onResetOverride?: () => void
   onChange: (value: number) => void
 }) {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0
+  const displayValue = Number.isInteger(value) ? String(value) : fmtNumber(value, 1)
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-[12px] font-medium text-ink-700">
+        <label htmlFor={id} className="min-w-0 truncate text-[12px] font-medium text-ink-700">
           {label}
         </label>
-        <span className="font-mono text-[11.5px] font-semibold text-ink-900 tabular-nums">
-          {value}
-          {suffix}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {statusLabel === 'from-file' ? (
+            <span className="rounded bg-care-50 px-1.5 py-0.5 text-[10px] font-semibold text-care-800">
+              From file
+            </span>
+          ) : statusLabel === 'edited' ? (
+            <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+              Edited
+              {onResetOverride ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={onResetOverride}
+                    className="underline decoration-amber-400 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-clinical-500"
+                  >
+                    Reset
+                  </button>
+                </>
+              ) : null}
+            </span>
+          ) : statusLabel === 'estimate' ? (
+            <span className="rounded bg-ink-100 px-1.5 py-0.5 text-[10px] font-medium text-ink-600">
+              Estimate
+            </span>
+          ) : null}
+          <span className="font-mono text-[11.5px] font-semibold text-ink-900 tabular-nums">
+            {displayValue}
+            {suffix}
+          </span>
+        </div>
       </div>
       <input
         id={id}
@@ -71,12 +118,31 @@ function RangeRow({
   )
 }
 
-export function ScenarioControls({ options, meta, score, onChange, onReset }: ScenarioControlsProps) {
+export function ScenarioControls({
+  options,
+  meta,
+  score,
+  piResult,
+  iaResult,
+  piManualOverride,
+  iaManualOverride,
+  onChange,
+  onPiChange,
+  onIaChange,
+  onResetPiOverride,
+  onResetIaOverride,
+  onReset,
+}: ScenarioControlsProps) {
   const weights = options.weights
   const customWeights = isCustomWeights(weights)
   const [weightsOpen, setWeightsOpen] = useState(customWeights)
   const weightSum = weights.quality + weights.pi + weights.ia + weights.cost
   const completenessLow = options.completenessPercent < meta.dataCompletenessThreshold
+  const piStatus = piResult ? (piManualOverride !== null ? 'edited' : 'from-file') : 'estimate'
+  const iaStatus = iaResult ? (iaManualOverride !== null ? 'edited' : 'from-file') : 'estimate'
+  const piRawBeforeCheck = piResult
+    ? Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints)
+    : 0
 
   const setWeight = (key: WeightKey, value: number) => {
     onChange({ weights: { ...weights, [key]: value } })
@@ -108,23 +174,36 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
 
       {/* Non-quality category sliders */}
       <div className="mt-3.5 space-y-3.5">
-        <RangeRow
-          id="scenario-pi"
-          label="Promoting Interoperability (PI)"
-          value={options.piScore}
-          min={0}
-          max={100}
-          accentClass="accent-clinical"
-          onChange={(value) => onChange({ piScore: value })}
-        />
+        <div>
+          <RangeRow
+            id="scenario-pi"
+            label="EHR Use (PI)"
+            value={options.piScore}
+            min={0}
+            max={100}
+            step={0.5}
+            accentClass="accent-clinical"
+            statusLabel={piStatus}
+            onResetOverride={piResult && piManualOverride !== null ? onResetPiOverride : undefined}
+            onChange={onPiChange}
+          />
+          {piResult?.zeroScoreRisk && piManualOverride === null ? (
+            <p className="mt-1 rounded-md bg-alert-50 px-2 py-1 text-[10.5px] leading-snug text-alert-800 tabular-nums">
+              Missing required check — CMS scores 0 ({fmtNumber(piRawBeforeCheck, 1)} pts earned before check).
+            </p>
+          ) : null}
+        </div>
         <RangeRow
           id="scenario-ia"
           label="Improvement Activities (IA)"
           value={options.iaScore}
           min={0}
           max={100}
+          step={1}
           accentClass="accent-care"
-          onChange={(value) => onChange({ iaScore: value })}
+          statusLabel={iaStatus}
+          onResetOverride={iaResult && iaManualOverride !== null ? onResetIaOverride : undefined}
+          onChange={onIaChange}
         />
         <RangeRow
           id="scenario-cost"
@@ -133,6 +212,7 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
           min={0}
           max={100}
           accentClass="accent-slate"
+          statusLabel="estimate"
           onChange={(value) => onChange({ costScore: value })}
         />
       </div>

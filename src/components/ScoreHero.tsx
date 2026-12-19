@@ -175,7 +175,11 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                 </span>
               </span>
               <span className="mt-1.5 block truncate text-[10.5px] text-ink-500">
-                Top 6 counted
+                {score.qualitySelection.missingOutcomeOrHighPriority
+                  ? `Top ${score.qualitySelection.countedCount} + 0 slot`
+                  : score.qualitySelection.countedCount < 6
+                    ? `Top ${score.qualitySelection.countedCount} counted`
+                    : 'Top 6 counted'}
               </span>
             </div>
             <div className="min-w-0 px-3 py-3 sm:px-4">

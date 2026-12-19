@@ -13,6 +13,7 @@ const dotClass: Record<string, string> = {
   amber: 'bg-amber-500',
   alert: 'bg-alert-500',
   care: 'bg-care-600',
+  clinical: 'bg-clinical-700',
 }
 
 export function SampleSwitcher({
@@ -25,7 +26,7 @@ export function SampleSwitcher({
     <div
       role="group"
       aria-label="Sample quality files"
-      className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-rule bg-ink-50 p-0.5 sm:flex-nowrap"
+      className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-rule bg-ink-50 p-0.5 lg:flex-nowrap"
     >
       {SAMPLE_FILES.map((sample) => {
         const active = activeSampleId === sample.id

@@ -23,6 +23,7 @@ import {
   humanizeFinding,
   humanizeParserWarning,
   humanizeTechnicalDetail,
+  programNameLabel,
 } from '../lib/copy'
 import { fmtBytes } from '../lib/format'
 
@@ -327,9 +328,35 @@ export function PreCheckInspector({
             <div className="py-2.5">
               <dt className="text-[10.5px] font-medium text-ink-600">Measures</dt>
               <dd className="mt-0.5 font-mono font-semibold text-ink-900 tabular-nums">
-                {parsed.measures.length}
+                {parsed.measures.length} Quality
+                {parsed.piSectionPresent ? ` · ${parsed.piMeasures.length} PI` : ''}
+                {parsed.iaSectionPresent ? ` · ${parsed.iaMeasures.length} IA` : ''}
               </dd>
             </div>
+            {parsed.programName ? (
+              <div className="py-2.5">
+                <dt className="text-[10.5px] font-medium text-ink-600">Program</dt>
+                <dd className="mt-0.5 font-semibold text-ink-900">
+                  {programNameLabel(parsed.programName)}
+                </dd>
+              </div>
+            ) : null}
+            {parsed.piSectionPresent ? (
+              <div className="py-2.5">
+                <dt className="text-[10.5px] font-medium text-ink-600">PI period</dt>
+                <dd className="mt-0.5 font-semibold text-ink-900 tabular-nums">
+                  {formatReportingPeriod(parsed.piReportingPeriod?.low, parsed.piReportingPeriod?.high)}
+                </dd>
+              </div>
+            ) : null}
+            {parsed.iaSectionPresent ? (
+              <div className="py-2.5">
+                <dt className="text-[10.5px] font-medium text-ink-600">IA period</dt>
+                <dd className="mt-0.5 font-semibold text-ink-900 tabular-nums">
+                  {formatReportingPeriod(parsed.iaReportingPeriod?.low, parsed.iaReportingPeriod?.high)}
+                </dd>
+              </div>
+            ) : null}
           </dl>
 
           {parsed.warnings.length > 0 ? (
@@ -387,6 +414,24 @@ export function PreCheckInspector({
                 <dt className="text-[10px] font-medium text-ink-500">Reporting period source</dt>
                 <dd className="font-mono text-ink-700">{periodSourceLabel}</dd>
               </div>
+              {parsed.piSectionPresent ? (
+                <div>
+                  <dt className="text-[10px] font-medium text-ink-500">PI section</dt>
+                  <dd className="font-mono text-ink-700 tabular-nums">
+                    {parsed.piMeasures.length} measure{parsed.piMeasures.length === 1 ? '' : 's'} ·{' '}
+                    {formatReportingPeriod(parsed.piReportingPeriod?.low, parsed.piReportingPeriod?.high)}
+                  </dd>
+                </div>
+              ) : null}
+              {parsed.iaSectionPresent ? (
+                <div>
+                  <dt className="text-[10px] font-medium text-ink-500">IA section</dt>
+                  <dd className="font-mono text-ink-700 tabular-nums">
+                    {parsed.iaMeasures.length} activit{parsed.iaMeasures.length === 1 ? 'y' : 'ies'} ·{' '}
+                    {formatReportingPeriod(parsed.iaReportingPeriod?.low, parsed.iaReportingPeriod?.high)}
+                  </dd>
+                </div>
+              ) : null}
               {parsed.npi ? (
                 <div>
                   <dt className="text-[10px] font-medium text-ink-500">NPI</dt>
@@ -447,9 +492,9 @@ export function PreCheckInspector({
                 }`}
               >
                 {hasSimulatedChanges
-                  ? 'Includes simulated patient changes — reset gaps for baseline export.'
+                  ? 'Includes simulated patient changes (and PI/IA sections when present) — reset gaps for baseline export.'
                   : qppExport.isSubmissionReady
-                    ? 'CMS 2026 QPP JSON preview generated in your browser.'
+                    ? 'CMS 2026 QPP JSON preview (includes PI and IA sections when present) generated in your browser.'
                     : `Preview only — fix blockers before uploading to CMS${
                         qppExport.warnings.length > 0
                           ? ` (${qppExport.warnings.length} warning${qppExport.warnings.length === 1 ? '' : 's'})`
@@ -458,7 +503,7 @@ export function PreCheckInspector({
                         qppExport.skippedMeasures.length > 0
                           ? `, ${qppExport.skippedMeasures.length} skipped`
                           : ''
-                      }.`}
+                      }. Includes PI and IA sections when present.`}
               </p>
             </div>
           </details>

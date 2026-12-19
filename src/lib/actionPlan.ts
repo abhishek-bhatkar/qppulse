@@ -2,15 +2,22 @@ import { DISCLAIMER } from './constants'
 import {
   friendlyReadinessSummary,
   formatReportingPeriod,
+  hiePathwayLabel,
   humanizeDataNote,
   humanizeFinding,
   humanizeReadinessFlag,
+  iaMeasureStatusLabel,
   measureStatusLabel,
+  piMeasureStatusLabel,
+  programNameLabel,
 } from './copy'
 import { fmtComposite, fmtNumber, fmtPoints, fmtRate, fmtSignedPercent, fmtSignedUsd } from './format'
 import type {
   EcqmData,
+  IaScoreResult,
+  MeasureSelectionReason,
   ParsedQrda,
+  PiScoreResult,
   ReadinessFlag,
   ReadinessReport,
   RoiSummary,
@@ -32,7 +39,27 @@ export interface ActionPlanInput {
   data: EcqmData
   options: ScoringOptions
   partBRevenue: number
+  piResult?: PiScoreResult | null
+  iaResult?: IaScoreResult | null
+  piManualOverride?: number | null
+  iaManualOverride?: number | null
   generatedAt?: Date
+}
+
+function selectionColumnLabel(reason: MeasureSelectionReason, rank: number | null, inTopSix: boolean): string {
+  switch (reason) {
+    case 'outcome-required':
+      return `Yes (#${rank} · Outcome)`
+    case 'high-priority-fallback':
+      return `Yes (#${rank} · High priority)`
+    case 'top-score':
+      return inTopSix ? `Yes (#${rank})` : 'No'
+    case 'displaced-by-requirement':
+      return 'No (Displaced)'
+    case 'not-selected-rank':
+    default:
+      return inTopSix ? `Yes (#${rank})` : 'No (Backup)'
+  }
 }
 
 function humanizeReason(reason: string): string {
@@ -74,6 +101,10 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     data,
     options,
     partBRevenue,
+    piResult = null,
+    iaResult = null,
+    piManualOverride = null,
+    iaManualOverride = null,
     generatedAt = new Date(),
   } = input
   const meta = data._meta
@@ -92,6 +123,9 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push('')
   lines.push(`- Generated: ${generatedAt.toISOString()}`)
   lines.push(`- Source file: ${sourceName}`)
+  if (parsed.programName) {
+    lines.push(`- Reporting program: ${programNameLabel(parsed.programName)}`)
+  }
   lines.push(
     `- Reporting period: ${formatReportingPeriod(parsed.reportingPeriod?.low, parsed.reportingPeriod?.high)}`,
   )
@@ -111,9 +145,38 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push(
     `- Illustrative Part B impact on ${partBRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}: **${fmtSignedUsd(revenueImpact)} / year**`,
   )
+  const qSel = score.qualitySelection
+  const requiredMeasure = qSel.requiredMeasureKey
+    ? simulation.measures.find((m) => m.scoreKey === qSel.requiredMeasureKey)
+    : null
+  const displacedMeasures = qSel.displacedByRequirementKeys
+    .map((key) => simulation.measures.find((m) => m.scoreKey === key))
+    .filter((m): m is (typeof simulation.measures)[number] => Boolean(m))
+  const qualityCountText = qSel.missingOutcomeOrHighPriority
+    ? `${qSel.countedCount} counted + 1 missing required slot (0 pts)`
+    : `${qSel.countedCount} counted`
   lines.push(
-    `- Quality: ${fmtNumber(score.qualityRawPoints, 1)} / ${score.qualityMaxPoints} points across the top 6 measures (category score ${fmtNumber(score.qualityCategoryScore, 1)})`,
+    `- Quality: ${fmtNumber(score.qualityRawPoints, 1)} / ${score.qualityMaxPoints} points (${qualityCountText}${qSel.extraCount > 0 ? `, ${qSel.extraCount} backup` : ''}; category score ${fmtNumber(score.qualityCategoryScore, 1)})`,
   )
+  if (qSel.missingOutcomeOrHighPriority) {
+    lines.push(
+      '- Quality selection rule: **Missing outcome or high-priority measure** — at most 5 measures count and 1 slot scores 0.',
+    )
+  } else if (qSel.usedHighPriorityFallback && requiredMeasure) {
+    lines.push(
+      `- Quality selection rule: High-priority measure ${requiredMeasure.measureId ?? requiredMeasure.uuid} fills the required slot (no outcome measure in file).`,
+    )
+  } else if (requiredMeasure) {
+    lines.push(
+      `- Quality selection rule: Outcome measure ${requiredMeasure.measureId ?? requiredMeasure.uuid} fills the required slot.`,
+    )
+  }
+  if (displacedMeasures.length > 0 && requiredMeasure) {
+    const moved = displacedMeasures.map((m) => `Measure ${m.measureId ?? m.uuid}`).join(', ')
+    lines.push(
+      `- Selection adjustment: Kept Measure ${requiredMeasure.measureId ?? requiredMeasure.uuid} (${qSel.hasOutcomeMeasure ? 'outcome' : 'high priority'}) and moved ${moved} out of the top 6.`,
+    )
+  }
   lines.push(
     `- Category weights used: Quality ${score.categories.quality.weight}% · PI ${score.categories.pi.weight}% · IA ${score.categories.ia.weight}% · Cost ${score.categories.cost.weight}%${score.weightsNormalized ? ' (adjusted to total 100%)' : ''}`,
   )
@@ -146,10 +209,88 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     if (m.appliedClosures > 0) flags.push(`+${m.appliedClosures} patient gap(s) simulated`)
     const status = m.status === 'scored' ? 'Scored' : measureStatusLabel(m.status)
     lines.push(
-      `| ${m.inTopSix ? `Yes (#${m.rank})` : 'No'} | ${m.title.replaceAll('|', '/')} | ${m.measureId ?? '—'} | ${m.cmsId ?? '—'} | ${fmtRate(m.ratePercent)} | ${m.eligible ?? '—'} | ${m.populations.NUMER ?? '—'} | ${fmtPoints(m.points)} | ${status} | ${flags.join('; ') || '—'} |`,
+      `| ${selectionColumnLabel(m.selectionReason, m.rank, m.inTopSix)} | ${m.title.replaceAll('|', '/')} | ${m.measureId ?? '—'} | ${m.cmsId ?? '—'} | ${fmtRate(m.ratePercent)} | ${m.eligible ?? '—'} | ${m.populations.NUMER ?? '—'} | ${fmtPoints(m.points)} | ${status} | ${flags.join('; ') || '—'} |`,
     )
   }
   lines.push('')
+
+  if (parsed.piSectionPresent && piResult) {
+    const parsedPiById = new Map(parsed.piMeasures.map((m) => [m.measureId, m]))
+    const hieLabel = hiePathwayLabel(piResult.hiePathway)
+    lines.push('## Promoting Interoperability (PI)')
+    lines.push('')
+    lines.push(
+      `- Score from file: **${fmtNumber(piResult.effectiveScore, 1)} / 100** (${fmtNumber(piResult.rawEarnedPoints, 1)} base${piResult.bonusPoints > 0 ? ` + ${fmtNumber(piResult.bonusPoints, 1)} bonus` : ''})`,
+    )
+    if (piManualOverride !== null) {
+      lines.push(`- Simulator override used: **${fmtNumber(piManualOverride, 1)} / 100**`)
+    }
+    lines.push(
+      `- Reporting period: ${formatReportingPeriod(parsed.piReportingPeriod?.low, parsed.piReportingPeriod?.high)}${piResult.reportingDays !== null ? ` (${piResult.reportingDays} days)` : ''}`,
+    )
+    if (hieLabel) {
+      lines.push(`- HIE option: ${hieLabel}`)
+    }
+    if (piResult.zeroScoreRisk) {
+      const reasons: string[] = []
+      if (piResult.failedRequiredIds.length > 0) reasons.push(`not met: ${piResult.failedRequiredIds.join(', ')}`)
+      if (piResult.missingRequiredIds.length > 0) reasons.push(`missing: ${piResult.missingRequiredIds.join(', ')}`)
+      lines.push(
+        `- **Zero-score risk**: CMS scores 0 because required check(s) are ${reasons.join('; ')} (${fmtNumber(Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints), 1)} pts earned before check).`,
+      )
+    }
+    lines.push('')
+    lines.push('| Measure | ID | Result | Status | Points |')
+    lines.push('| --- | --- | --- | --- | ---: |')
+    for (const item of piResult.items) {
+      const raw = parsedPiById.get(item.measureId)
+      const resultText =
+        raw?.kind === 'proportion' && raw.numerator !== undefined && raw.denominator !== undefined
+          ? `${raw.numerator} of ${raw.denominator}${item.ratePercent !== null ? ` (${fmtNumber(item.ratePercent, item.ratePercent % 1 === 0 ? 0 : 1)}%)` : ''}`
+          : raw?.valueBool === true
+            ? 'Yes'
+            : raw?.valueBool === false
+              ? 'No'
+              : 'Missing'
+      const ptsText =
+        item.maxPoints > 0
+          ? `${fmtNumber(item.earnedPoints, Number.isInteger(item.earnedPoints) ? 0 : 1)} / ${fmtNumber(item.maxPoints, Number.isInteger(item.maxPoints) ? 0 : 1)}`
+          : '—'
+      lines.push(
+        `| ${item.title.replaceAll('|', '/')} | ${item.measureId} | ${resultText} | ${piMeasureStatusLabel(item.status)} | ${ptsText} |`,
+      )
+    }
+    lines.push('')
+  }
+
+  if (parsed.iaSectionPresent && iaResult) {
+    const parsedIaById = new Map<string, (typeof parsed.iaMeasures)[number]>()
+    for (const m of parsed.iaMeasures) {
+      if (!parsedIaById.has(m.measureId)) parsedIaById.set(m.measureId, m)
+    }
+    lines.push('## Improvement Activities (IA)')
+    lines.push('')
+    lines.push(
+      `- Score from file: **${fmtNumber(iaResult.score, 0)} / 100** (${iaResult.attestedCount} of ${iaResult.requiredCount} required${options.smallPractice ? ', small practice' : ''})`,
+    )
+    if (iaManualOverride !== null) {
+      lines.push(`- Simulator override used: **${fmtNumber(iaManualOverride, 0)} / 100**`)
+    }
+    lines.push(
+      `- Reporting period: ${formatReportingPeriod(parsed.iaReportingPeriod?.low, parsed.iaReportingPeriod?.high)}${iaResult.reportingDays !== null ? ` (${iaResult.reportingDays} days)` : ''}`,
+    )
+    lines.push('')
+    lines.push('| Activity | ID | Attested | Status |')
+    lines.push('| --- | --- | --- | --- |')
+    for (const item of iaResult.items) {
+      const raw = parsedIaById.get(item.measureId)
+      const attestedText = raw?.valueBool === true ? 'Yes' : raw?.valueBool === false ? 'No' : 'Missing'
+      lines.push(
+        `| ${item.title.replaceAll('|', '/')} | ${item.measureId} | ${attestedText} | ${iaMeasureStatusLabel(item.status)} |`,
+      )
+    }
+    lines.push('')
+  }
 
   lines.push('## Simulated patient gaps')
   lines.push('')
