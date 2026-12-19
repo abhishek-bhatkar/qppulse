@@ -462,6 +462,9 @@ export function PreCheckInspector({
               </p>
             </div>
           </details>
+          <p className="mt-1.5 px-1 text-[10.5px] text-ink-500">
+            Includes CMS JSON export, vendor IDs, and template versions.
+          </p>
         </aside>
 
         <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="findings-heading">

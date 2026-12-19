@@ -713,7 +713,7 @@ export default function App() {
                             onClick={() => void handleSampleSelected(SAMPLE_FILES[0].id)}
                           >
                             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                            Load sample file
+                            Load At-risk clinic
                           </button>
                         </div>
                       </div>
