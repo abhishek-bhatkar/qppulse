@@ -1,4 +1,4 @@
-import { CircleDollarSign, Gauge, TrendingUp } from 'lucide-react'
+import { ArrowRight, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp } from 'lucide-react'
 import type { ScoreResult, SimulationResult } from '../core/types'
 import { fmtComposite, fmtNumber, fmtPoints, fmtSignedPercent } from '../lib/format'
 import { CompositeGauge } from './CompositeGauge'
@@ -11,6 +11,13 @@ interface ScoreHeroProps {
   measureYear: number
 }
 
+const SEGMENTS = [
+  { key: 'quality', label: 'Quality', color: '#0F4C5C' },
+  { key: 'pi', label: 'PI', color: '#0E7490' },
+  { key: 'ia', label: 'IA', color: '#34D399' },
+  { key: 'cost', label: 'Cost', color: '#94A3B8' },
+] as const
+
 export function ScoreHero({ score, baseline, simulation, measureCount, measureYear }: ScoreHeroProps) {
   const delta = score.compositeScore - baseline.compositeScore
   const threshold = score.threshold
@@ -18,123 +25,180 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
   const crossedCliff = !baseline.aboveThreshold && score.aboveThreshold
   const lostCliff = baseline.aboveThreshold && !score.aboveThreshold
   const hasSimulation = Math.abs(delta) > 1e-6
-  const weights = score.categories
+
+  const cats = score.categories
+  const segmentData = SEGMENTS.map((seg) => ({
+    ...seg,
+    weighted: cats[seg.key].weightedPoints,
+    weight: cats[seg.key].weight,
+    catScore: cats[seg.key].score,
+  }))
+
+  const headline = crossedCliff
+    ? `Crossed ${threshold.toFixed(1)} into SAFE zone`
+    : lostCliff
+      ? `Dropped below ${threshold.toFixed(1)} threshold`
+      : score.aboveThreshold
+        ? `${fmtNumber(gap, 1)} pts above penalty cliff`
+        : `${fmtNumber(gap, 1)} pts below penalty cliff`
 
   return (
-    <section className="card relative flex flex-col overflow-hidden p-5 sm:p-6" aria-labelledby="composite-heading">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="eyebrow flex items-center gap-1.5">
-            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
-            Composite score
-          </p>
-          <h2 id="composite-heading" className="mt-1 text-[19px] font-semibold tracking-[-0.015em] text-ink-950">
-            The 75.0 cliff, in one view
+    <section className="card flex flex-col justify-between p-4 sm:p-5" aria-labelledby="composite-heading">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="composite-heading" className="eyebrow">
+            Composite Score
           </h2>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="meta-pill" title="Performance year and benchmark year">
-            PY {measureYear} · threshold {threshold.toFixed(1)}
+          <span className="meta-pill tabular-nums">
+            PY {measureYear} · Cliff {threshold.toFixed(1)}
           </span>
-          {hasSimulation ? (
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${
-                delta > 0 ? 'bg-care-100 text-care-800' : 'bg-alert-100 text-alert-800'
-              }`}
-            >
-              <TrendingUp className={`h-3.5 w-3.5 ${delta < 0 ? 'rotate-180' : ''}`} aria-hidden="true" />
-              {delta > 0 ? '+' : ''}
-              {fmtNumber(delta, 1)} vs baseline
-            </span>
-          ) : (
-            <span className="meta-pill">Baseline snapshot</span>
-          )}
+          {simulation.topSixChanged ? (
+            <span className="badge border-clinical-200 bg-clinical-50 text-clinical-700">Top 6 swapped</span>
+          ) : null}
         </div>
+
+        {hasSimulation ? (
+          <div
+            className={`status-transition inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums ${
+              delta > 0
+                ? 'border-care-200 bg-care-50 text-care-800'
+                : 'border-alert-200 bg-alert-50 text-alert-800'
+            }`}
+          >
+            <span className="text-ink-500">{fmtComposite(baseline.compositeScore)}</span>
+            <ArrowRight className="h-3 w-3 text-ink-400" aria-hidden="true" />
+            <span className="font-bold">{fmtComposite(score.compositeScore)}</span>
+            <span className="inline-flex items-center gap-0.5 font-bold">
+              {delta > 0 ? (
+                <TrendingUp className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <TrendingDown className="h-3 w-3" aria-hidden="true" />
+              )}
+              {delta > 0 ? '+' : ''}
+              {fmtNumber(delta, 1)}
+            </span>
+          </div>
+        ) : (
+          <span className="meta-pill">Baseline</span>
+        )}
       </div>
 
-      <div className="mt-3 grid flex-1 items-center gap-5 md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] xl:gap-7">
-        <CompositeGauge score={score.compositeScore} threshold={threshold} aboveThreshold={score.aboveThreshold} />
+      <div className="mt-2 grid flex-1 items-center gap-4 md:grid-cols-[minmax(250px,305px)_minmax(0,1fr)] xl:gap-6">
+        <CompositeGauge
+          score={score.compositeScore}
+          baselineScore={baseline.compositeScore}
+          threshold={threshold}
+          aboveThreshold={score.aboveThreshold}
+        />
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`badge ${
-                score.aboveThreshold ? 'border-care-300 bg-care-100 text-care-800' : 'border-amber-300 bg-amber-100 text-amber-900'
+              className={`status-transition inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold tracking-[0.04em] ${
+                score.aboveThreshold
+                  ? 'border-care-200 bg-care-50 text-care-800'
+                  : 'border-alert-200 bg-alert-50 text-alert-800'
               }`}
             >
               {score.aboveThreshold ? (
-                <CircleDollarSign className="h-3.5 w-3.5" aria-hidden="true" />
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              {score.aboveThreshold ? 'Above threshold' : 'Below threshold'}
+              {score.aboveThreshold ? 'SAFE' : 'AT RISK'}
             </span>
             {crossedCliff ? (
-              <span className="badge border-care-300 bg-white text-care-800">Crossed the cliff in simulation</span>
-            ) : null}
-            {lostCliff ? (
-              <span className="badge border-alert-300 bg-white text-alert-800">Dropped below the cliff in simulation</span>
+              <span className="badge border-care-300 bg-care-600 text-white">Penalty avoided</span>
             ) : null}
           </div>
 
-          <h3 className="mt-3 text-[27px] font-semibold leading-[1.08] tracking-[-0.03em] text-ink-950 sm:text-[31px]">
-            {score.aboveThreshold ? 'Over the cliff.' : 'Below the cliff.'}
+          <h3 className="mt-2 text-[22px] font-bold leading-tight tracking-[-0.025em] text-ink-900 sm:text-[25px] tabular-nums">
+            {headline}
           </h3>
-          <p className="mt-2 max-w-[46ch] text-[13.5px] leading-relaxed text-ink-600">
-            {score.aboveThreshold ? (
-              <>
-                This file is <strong className="font-semibold text-ink-900">{fmtNumber(gap, 1)} points above</strong> the{' '}
-                {threshold.toFixed(1)} threshold. Payment adjustment turns positive above the line.
-              </>
-            ) : (
-              <>
-                This file is <strong className="font-semibold text-ink-900">{fmtNumber(gap, 1)} points short</strong> of the{' '}
-                {threshold.toFixed(1)} threshold. Close the right care gap to cross the line.
-              </>
-            )}
+          <p className="mt-1 text-[12.5px] leading-relaxed text-ink-600">
+            {score.aboveThreshold
+              ? 'Payment adjustment is positive above the Medicare performance threshold.'
+              : 'Close high-ROI care gaps below to lift the composite over 75.0.'}
           </p>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl border border-ink-200/80 bg-ink-50/60 px-3.5 py-3">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.11em] text-ink-500">Quality raw</p>
-              <p className="mt-1 text-[22px] font-bold leading-none tracking-[-0.03em] text-ink-950">
+          <div className="mt-3.5 grid grid-cols-3 gap-2">
+            <div className="stat-tile">
+              <span className="stat-label">Raw Quality</span>
+              <span className="stat-value">
                 {fmtPoints(score.qualityRawPoints)}
-                <span className="ml-1 text-[12px] font-semibold tracking-normal text-ink-500">/ {score.qualityMaxPoints}</span>
-              </p>
-              <p className="mt-1.5 text-[11.5px] leading-snug text-ink-600">
-                Top 6 of {measureCount} measures · category {fmtNumber(score.qualityCategoryScore, 1)}
-              </p>
+                <span className="ml-0.5 text-[11.5px] font-medium text-ink-400">/{score.qualityMaxPoints}</span>
+              </span>
+              <span className="stat-note truncate">Top 6 of {measureCount}</span>
             </div>
-            <div className="rounded-xl border border-ink-200/80 bg-ink-50/60 px-3.5 py-3">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.11em] text-ink-500">Payment adjustment</p>
-              <p
-                className={`mt-1 text-[22px] font-bold leading-none tracking-[-0.03em] ${
-                  score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'
-                }`}
+            <div className="stat-tile">
+              <span className="stat-label">Gap to {threshold.toFixed(1)}</span>
+              <span
+                className={`stat-value ${score.aboveThreshold ? 'text-care-700' : 'text-alert-700'}`}
               >
-                {fmtSignedPercent(score.paymentAdjustmentPercent, 3)}
-              </p>
-              <p className="mt-1.5 text-[11.5px] leading-snug text-ink-600">
-                Composite {fmtComposite(score.compositeScore)} · baseline {fmtComposite(baseline.compositeScore)}
-              </p>
+                {score.aboveThreshold ? `+${fmtNumber(gap, 1)}` : `−${fmtNumber(gap, 1)}`}
+              </span>
+              <span className="stat-note truncate">
+                {score.aboveThreshold ? 'above threshold' : 'pts needed'}
+              </span>
+            </div>
+            <div className="stat-tile">
+              <span className="stat-label">Est. Adjust</span>
+              <span
+                className={`stat-value ${score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'}`}
+              >
+                {fmtSignedPercent(score.paymentAdjustmentPercent, 2)}
+              </span>
+              <span className="stat-note truncate">MIPS Part B</span>
             </div>
           </div>
 
-          <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] text-ink-600">
-            <span className="font-semibold text-ink-700">Weights:</span>
-            <span>Quality {weights.quality.weight}%</span>
-            <span className="text-ink-300">·</span>
-            <span>PI {weights.pi.weight}%</span>
-            <span className="text-ink-300">·</span>
-            <span>IA {weights.ia.weight}%</span>
-            <span className="text-ink-300">·</span>
-            <span>Cost {weights.cost.weight}%</span>
-            {score.weightsNormalized ? (
-              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-900">normalized</span>
-            ) : null}
-            {simulation.topSixChanged ? (
-              <span className="rounded bg-care-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-care-800">top 6 changed</span>
-            ) : null}
+          {/* 4-category stacked contribution bar */}
+          <div className="mt-4">
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-semibold text-ink-700">Category contribution (out of 100)</span>
+              <span className="font-mono text-[10.5px] text-ink-500 tabular-nums">
+                {score.weightsNormalized ? 'normalized · ' : ''}
+                {cats.quality.weight}/{cats.pi.weight}/{cats.ia.weight}/{cats.cost.weight}%
+              </span>
+            </div>
+            <div
+              className="relative flex h-3 w-full overflow-hidden rounded-full bg-ink-100 ring-1 ring-inset ring-ink-200/60"
+              role="img"
+              aria-label={`Stacked contribution: Quality ${fmtNumber(cats.quality.weightedPoints, 1)}, PI ${fmtNumber(cats.pi.weightedPoints, 1)}, IA ${fmtNumber(cats.ia.weightedPoints, 1)}, Cost ${fmtNumber(cats.cost.weightedPoints, 1)}`}
+            >
+              {segmentData.map((seg) => (
+                <div
+                  key={seg.key}
+                  className="bar-segment h-full first:rounded-l-full"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, seg.weighted))}%`,
+                    backgroundColor: seg.color,
+                  }}
+                  title={`${seg.label}: ${fmtNumber(seg.catScore, 1)} × ${seg.weight}% = ${fmtNumber(seg.weighted, 1)} pts`}
+                />
+              ))}
+              {/* 75.0 vertical cliff line */}
+              <div
+                className="pointer-events-none absolute inset-y-[-2px] w-[2px] -translate-x-1/2 bg-ink-900/80"
+                style={{ left: `${Math.max(0, Math.min(100, threshold))}%` }}
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
+              {segmentData.map((seg) => (
+                <div key={seg.key} className="flex items-center gap-1.5 text-[11px] tabular-nums">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-sm"
+                    style={{ backgroundColor: seg.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="font-medium text-ink-600">{seg.label}</span>
+                  <span className="ml-auto font-mono font-semibold text-ink-900">
+                    {fmtNumber(seg.weighted, 1)}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

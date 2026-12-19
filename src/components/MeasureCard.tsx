@@ -1,36 +1,50 @@
-import { CircleCheck, RotateCcw, Sparkles } from 'lucide-react'
-import type { MeasureScore, RoiEntry, SimulatedMeasure } from '../core/types'
-import { fmtPoints, fmtRate, fmtSignedPoints } from '../lib/format'
+import type { CSSProperties } from 'react'
+import { CircleCheck, Minus, Plus, RotateCcw, Sparkles } from 'lucide-react'
+import type { MeasureScore, PercentileMap, RoiEntry, SimulatedMeasure } from '../core/types'
+import { decileBadgeLabel, fmtPoints, fmtRate, fmtSignedPoints } from '../lib/format'
+import { PercentileBar } from './PercentileBar'
 
 interface MeasureCardProps {
   measure: SimulatedMeasure
   baseline: MeasureScore
   roiEntry: RoiEntry | undefined
   isBestRoi: boolean
+  percentiles: PercentileMap | null
   measureYear: number
   completenessThreshold: number
   onClosuresChange: (scoreKey: string, closures: number) => void
 }
 
-function statusExplanation(measure: SimulatedMeasure, measureYear: number, completenessThreshold: number): string {
+function statusExplanation(
+  measure: SimulatedMeasure,
+  measureYear: number,
+  completenessThreshold: number,
+): string {
   switch (measure.status) {
     case 'no-benchmark':
-      return `No CMS ${measureYear} EHR benchmark exists for this eCQM, so closing gaps cannot add decile points. The small-practice floor may still apply.`
+      return `No CMS ${measureYear} EHR benchmark for this eCQM. Small-practice floor may still apply.`
     case 'below-case-minimum':
-      return 'Eligible denominator is below 20 patients. Closing numerator gaps does not increase the eligible denominator.'
+      return 'Eligible denominator is below 20 patients; closing numerator gaps cannot raise denominator.'
     case 'incomplete-data':
-      return `Assumed data completeness is below ${completenessThreshold}%. Raise the completeness assumption before closure points can count.`
+      return `Assumed completeness is below ${completenessThreshold}%. Raise completeness before gap points count.`
     case 'ambiguous-multi-strata':
-      return 'Multiple organizers share this UUID. Counts stay separate and are not summed; this measure cannot be scored safely here.'
+      return 'Multiple organizers share this UUID; counts are kept separate and not scored.'
     case 'unknown-measure':
-      return 'This eMeasureUuid is not in the CMS 2026 eCQM benchmark file. Check the externalDocument id root and UUID.'
+      return `UUID is not in the CMS ${measureYear} eCQM benchmark file.`
     case 'zero-denominator':
-      return 'Eligible denominator (DENOM − DENEX − DENEXCEP) is 0 or less, so no rate can be scored.'
+      return 'Eligible denominator (DENOM − DENEX − DENEXCEP) is 0 or less.'
     case 'invalid-counts':
-      return 'DENOM and NUMER must both be present as integers before this measure can be scored.'
+      return 'DENOM and NUMER must both be present as integers.'
     default:
       return ''
   }
+}
+
+function numeratorAtMax(measure: SimulatedMeasure): boolean {
+  if (measure.eligible === null) return false
+  const numer = measure.populations.NUMER
+  if (typeof numer !== 'number') return false
+  return measure.isInverse ? numer <= 0 : numer >= measure.eligible
 }
 
 export function MeasureCard({
@@ -38,6 +52,7 @@ export function MeasureCard({
   baseline,
   roiEntry,
   isBestRoi,
+  percentiles,
   measureYear,
   completenessThreshold,
   onClosuresChange,
@@ -55,205 +70,260 @@ export function MeasureCard({
   const enteredTopSix = measure.inTopSix && !baseline.inTopSix
   const leftTopSix = !measure.inTopSix && baseline.inTopSix
   const sliderId = `closures-${measure.scoreKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`
+  const sliderPct = maxClosures > 0 ? (sliderValue / maxClosures) * 100 : 0
+  const decileLabel = scored ? decileBadgeLabel(currentRate, percentiles, isInverse) : null
 
   const roiHint = (() => {
     if (!roiEntry) return null
-    if (roiEntry.status === 'already-at-max') return 'At the maximum achievable points for this measure.'
+    if (roiEntry.status === 'already-at-max') return 'At maximum achievable points.'
     if (roiEntry.status !== 'opportunity') return null
     if (roiEntry.closuresForOnePoint !== null) {
-      return `ROI: ${roiEntry.closuresForOnePoint} closure${roiEntry.closuresForOnePoint === 1 ? '' : 's'} for +1.0 raw pt (${fmtSignedPoints(roiEntry.compositeDeltaAtOnePoint ?? 0, 2)} composite).`
+      return `${roiEntry.closuresForOnePoint} gap${roiEntry.closuresForOnePoint === 1 ? '' : 's'} → +1.0 raw pt (${fmtSignedPoints(roiEntry.compositeDeltaAtOnePoint ?? 0, 2)} comp.)`
     }
     if (roiEntry.closuresForHalfPoint !== null) {
-      return `ROI: ${roiEntry.closuresForHalfPoint} closure${roiEntry.closuresForHalfPoint === 1 ? '' : 's'} for +0.5 raw pt (${fmtSignedPoints(roiEntry.compositeDeltaAtHalfPoint ?? 0, 2)} composite).`
+      return `${roiEntry.closuresForHalfPoint} gap${roiEntry.closuresForHalfPoint === 1 ? '' : 's'} → +0.5 raw pt (${fmtSignedPoints(roiEntry.compositeDeltaAtHalfPoint ?? 0, 2)} comp.)`
     }
     return null
   })()
 
   return (
     <article
-      className={`card relative flex flex-col p-4 transition-shadow sm:p-5 ${
-        isBestRoi ? 'border-care-400 shadow-[0_0_0_1px_rgba(37,143,125,0.18),0_10px_28px_rgba(37,143,125,0.10)]' : ''
+      className={`relative flex flex-col rounded-xl border p-3.5 transition-all ${
+        isBestRoi
+          ? 'border-care-400 bg-white shadow-[0_0_0_1px_rgba(5,150,105,0.16),0_6px_18px_rgba(5,150,105,0.08)]'
+          : measure.inTopSix
+            ? 'border-ink-200/90 bg-white shadow-card hover:border-ink-300'
+            : 'border-ink-200/70 bg-ink-50/55 hover:border-ink-300 hover:bg-white'
       }`}
       aria-label={`Measure ${measure.measureId ?? measure.uuid}`}
     >
-      {isBestRoi ? (
-        <div className="mb-3">
-          <span className="pill-care inline-flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Highest-ROI Opportunity
-          </span>
-        </div>
-      ) : null}
-
+      {/* Header row: badges + score */}
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1">
             <span
               className={`badge ${
                 measure.inTopSix
-                  ? 'border-ink-900 bg-ink-950 text-white'
+                  ? 'border-ink-900 bg-ink-900 text-white'
                   : 'border-ink-200 bg-white text-ink-500'
               }`}
             >
-              {measure.inTopSix ? `Top 6 · #${measure.rank}` : 'Outside top 6'}
+              {measure.inTopSix ? `Top 6 · #${measure.rank}` : 'Excluded'}
             </span>
+            {isBestRoi ? (
+              <span className="badge border-care-300 bg-care-50 text-care-800">
+                <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                Highest ROI
+              </span>
+            ) : null}
             {enteredTopSix ? (
-              <span className="badge border-care-300 bg-care-100 text-care-800">Entered top 6</span>
+              <span className="badge border-care-300 bg-care-100 text-care-800">Entered Top 6</span>
             ) : null}
             {leftTopSix ? (
-              <span className="badge border-amber-300 bg-amber-100 text-amber-900">Left top 6</span>
+              <span className="badge border-amber-300 bg-amber-100 text-amber-900">Left Top 6</span>
             ) : null}
             {isInverse ? (
-              <span className="badge border-amber-300 bg-amber-50 text-amber-900">Inverse</span>
+              <span className="badge border-amber-200 bg-amber-50 text-amber-800">Inverse</span>
             ) : null}
             {measure.isCapped ? (
-              <span className="badge border-alert-300 bg-alert-50 text-alert-800">Topped-out · 7-pt cap</span>
+              <span className="badge border-alert-200 bg-alert-50 text-alert-800">7.0 Cap</span>
             ) : measure.isToppedOut ? (
-              <span className="badge border-ink-300 bg-ink-50 text-ink-700">Topped-out · cap removed</span>
-            ) : null}
-            {measure.isCapped && measure.cappedByToppedOut ? (
-              <span className="badge border-alert-200 bg-white text-alert-700">Cap applied</span>
+              <span className="badge border-ink-200 bg-ink-100 text-ink-600">Cap removed</span>
             ) : null}
             {!scored ? (
-              <span className="badge border-alert-300 bg-alert-100 text-alert-900">
+              <span className="badge border-alert-200 bg-alert-50 text-alert-800">
                 {measure.status.replaceAll('-', ' ')}
               </span>
             ) : null}
           </div>
+
           <h3
-            className="mt-2.5 text-[14.5px] font-semibold leading-snug tracking-[-0.01em] text-ink-950"
+            className="mt-2 line-clamp-2 text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-ink-900"
             title={measure.title}
           >
             {measure.title}
           </h3>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-ink-500">
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-500">
             <span className="font-mono font-semibold text-ink-700">
-              {measure.measureId ? `Measure ${measure.measureId}` : 'Unknown measure'}
+              {measure.measureId ? measure.measureId : 'Unknown'}
             </span>
-            {measure.cmsId ? <span className="font-mono">{measure.cmsId}</span> : null}
-            {measure.measureType ? <span className="capitalize">{measure.measureType}</span> : null}
-            {measure.isHighPriority ? <span className="font-medium text-ink-600">High priority</span> : null}
-            {measure.benchmarkYear ? <span>Benchmark {measure.benchmarkYear}</span> : null}
+            {measure.cmsId ? (
+              <>
+                <span className="text-ink-300">·</span>
+                <span className="font-mono">{measure.cmsId}</span>
+              </>
+            ) : null}
+            {measure.measureType ? (
+              <>
+                <span className="text-ink-300">·</span>
+                <span className="capitalize">{measure.measureType}</span>
+              </>
+            ) : null}
+            {measure.isHighPriority ? (
+              <>
+                <span className="text-ink-300">·</span>
+                <span>High priority</span>
+              </>
+            ) : null}
           </p>
         </div>
 
-        <div className="shrink-0 text-right">
-          <div className="flex items-baseline justify-end gap-1">
-            <span className={`text-[27px] font-bold leading-none tracking-[-0.035em] ${scored ? 'text-ink-950' : 'text-ink-400'}`}>
-              {fmtPoints(measure.points)}
-            </span>
-            <span className="text-[11px] font-semibold text-ink-500">
-              {scored ? (measure.isCapped ? '/ 7.0 cap' : '/ 10.0') : 'pts'}
-            </span>
-          </div>
-          <p className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-500">
-            {measure.isCapped ? '7-pt maximum' : 'achievement pts'}
-          </p>
-          {scored && Math.abs(deltaPoints) > 1e-9 ? (
-            <p
-              className={`mt-1 text-[11px] font-bold ${
-                deltaPoints > 0 ? 'text-care-700' : 'text-alert-700'
+        <div className="shrink-0 text-right tabular-nums">
+          <div className="flex items-baseline justify-end gap-0.5">
+            <span
+              className={`text-[24px] font-bold leading-none tracking-[-0.035em] ${
+                scored ? 'text-ink-900' : 'text-ink-400'
               }`}
             >
-              {fmtSignedPoints(deltaPoints)} vs baseline
+              {fmtPoints(measure.points)}
+            </span>
+            <span className="text-[10.5px] font-medium text-ink-400">
+              {scored ? (measure.isCapped ? '/7' : '/10') : 'pts'}
+            </span>
+          </div>
+          {scored && Math.abs(deltaPoints) > 1e-9 ? (
+            <p
+              className={`mt-1 inline-flex rounded px-1 py-px text-[10.5px] font-bold ${
+                deltaPoints > 0 ? 'bg-care-50 text-care-700' : 'bg-alert-50 text-alert-700'
+              }`}
+            >
+              {fmtSignedPoints(deltaPoints)} pts
             </p>
-          ) : null}
+          ) : (
+            <p className="mt-1 text-[10px] font-medium text-ink-400">
+              {measure.cappedByToppedOut ? 'capped' : measure.isCapped ? '7-pt max' : 'raw pts'}
+            </p>
+          )}
         </div>
       </div>
 
+      {/* Compact numeric readout */}
       {scored ? (
-        <div className="mt-3.5 grid grid-cols-3 gap-2">
-          <div className="stat-tile">
-            <span className="stat-label">Rate</span>
-            <span className="stat-value">{fmtRate(currentRate)}</span>
-            {baseRate !== null && currentRate !== null && Math.abs(currentRate - baseRate) > 0.005 ? (
-              <span className="stat-note">from {fmtRate(baseRate)}</span>
-            ) : null}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-2.5 text-[11.5px] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div>
+              <span className="text-ink-400">Rate </span>
+              <span className="font-mono font-semibold text-ink-900">{fmtRate(currentRate)}</span>
+              {baseRate !== null && currentRate !== null && Math.abs(currentRate - baseRate) > 0.005 ? (
+                <span className="ml-1 font-mono text-[10.5px] text-care-700">
+                  ({fmtRate(baseRate)})
+                </span>
+              ) : null}
+            </div>
+            <div>
+              <span className="text-ink-400">N/D </span>
+              <span className="font-mono font-semibold text-ink-900">
+                {currentNumer ?? '—'}/{measure.eligible ?? '—'}
+              </span>
+              {baseNumer !== null && currentNumer !== null && baseNumer !== currentNumer ? (
+                <span className="ml-1 font-mono text-[10.5px] text-care-700">
+                  ({baseNumer}→{currentNumer})
+                </span>
+              ) : null}
+            </div>
           </div>
-          <div className="stat-tile">
-            <span className="stat-label">Eligible</span>
-            <span className="stat-value">{measure.eligible ?? '—'}</span>
-            <span className="stat-note">
-              DENOM {measure.populations.DENOM ?? '—'}
-              {measure.populations.DENEX || measure.populations.DENEXCEP
-                ? ` − ${(measure.populations.DENEX ?? 0) + (measure.populations.DENEXCEP ?? 0)} excl.`
-                : ''}
+
+          {decileLabel ? (
+            <span className="rounded border border-ink-200 bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-700">
+              {decileLabel}
             </span>
-          </div>
-          <div className="stat-tile">
-            <span className="stat-label">NUMER</span>
-            <span className="stat-value">{currentNumer ?? '—'}</span>
-            {baseNumer !== null && currentNumer !== null && baseNumer !== currentNumer ? (
-              <span className="stat-note">from {baseNumer}</span>
-            ) : (
-              <span className="stat-note">{isInverse ? 'lower is better' : 'higher is better'}</span>
-            )}
-          </div>
+          ) : null}
         </div>
       ) : null}
 
-      {canSlide ? (
-        <div className="mt-3.5 rounded-xl border border-ink-200/80 bg-ink-50/70 px-3.5 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor={sliderId} className="text-[12px] font-semibold text-ink-800">
-              {isInverse ? 'Close gaps · reduce NUMER by' : 'Close gaps · add to NUMER'}
-            </label>
-            <span className="rounded-md border border-ink-200 bg-white px-2 py-0.5 font-mono text-[11.5px] font-bold text-ink-900">
-              {sliderValue} / {maxClosures}
-            </span>
-          </div>
-          <input
-            id={sliderId}
-            type="range"
-            min={0}
-            max={maxClosures}
-            step={1}
-            value={sliderValue}
-            onChange={(event) => onClosuresChange(measure.scoreKey, Number(event.target.value))}
-            className={`range-input mt-2 w-full ${isBestRoi ? 'accent-care-600' : 'accent-ink-700'}`}
-            aria-valuetext={`${sliderValue} of ${maxClosures} care gaps closed; ${fmtPoints(measure.points)} points`}
-          />
-          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10.5px] text-ink-500">
-            <span>
-              {baseNumer !== null && currentNumer !== null && baseNumer !== currentNumer
-                ? `NUMER ${baseNumer} → ${currentNumer} · rate ${fmtRate(currentRate)}`
-                : isInverse
-                  ? 'Close a gap by reducing the inverse numerator.'
-                  : 'Close a gap by increasing the numerator.'}
-            </span>
-            {sliderValue > 0 ? (
+      {/* Inline benchmark percentile bar */}
+      {scored && percentiles ? (
+        <PercentileBar
+          percentiles={percentiles}
+          currentRate={currentRate}
+          baselineRate={baseRate}
+          isInverse={isInverse}
+          isCapped={measure.isCapped}
+        />
+      ) : null}
+
+      {/* Gap-closure slider or non-scoreable status */}
+      <div className="mt-auto pt-3">
+        {canSlide ? (
+          <div className="rounded-lg border border-ink-200/80 bg-ink-50/75 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={sliderId} className="text-[11px] font-semibold text-ink-700">
+                {isInverse ? 'Close gaps (−NUMER)' : 'Close gaps (+NUMER)'}
+              </label>
+              <div className="flex items-center gap-1.5">
+                {sliderValue > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => onClosuresChange(measure.scoreKey, 0)}
+                    className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-ink-500 hover:text-ink-900 focus:outline-none focus-visible:underline"
+                    aria-label={`Reset closures for Measure ${measure.measureId ?? measure.uuid}`}
+                  >
+                    <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
+                    Reset
+                  </button>
+                ) : null}
+                <span className="rounded border border-ink-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-ink-900 tabular-nums">
+                  {sliderValue}/{maxClosures}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-1.5 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onClosuresChange(measure.scoreKey, 0)}
-                className="inline-flex items-center gap-1 font-semibold text-ink-700 hover:text-ink-950"
+                className="btn-stepper"
+                disabled={sliderValue <= 0}
+                onClick={() => onClosuresChange(measure.scoreKey, Math.max(0, sliderValue - 1))}
+                aria-label={`Decrease closures for Measure ${measure.measureId ?? measure.uuid}`}
               >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                Reset
+                <Minus className="h-3 w-3" aria-hidden="true" />
               </button>
+              <input
+                id={sliderId}
+                type="range"
+                min={0}
+                max={maxClosures}
+                step={1}
+                value={sliderValue}
+                onChange={(event) => onClosuresChange(measure.scoreKey, Number(event.target.value))}
+                style={{ '--range-pct': `${sliderPct}%` } as CSSProperties}
+                className={`range-input w-full ${isBestRoi ? 'accent-care' : 'accent-clinical'}`}
+                aria-valuetext={`${sliderValue} of ${maxClosures} care gaps closed; ${fmtPoints(measure.points)} points`}
+              />
+              <button
+                type="button"
+                className="btn-stepper"
+                disabled={sliderValue >= maxClosures}
+                onClick={() =>
+                  onClosuresChange(measure.scoreKey, Math.min(maxClosures, sliderValue + 1))
+                }
+                aria-label={`Increase closures for Measure ${measure.measureId ?? measure.uuid}`}
+              >
+                <Plus className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
+
+            {roiHint ? (
+              <p className="mt-1 truncate text-[10.5px] text-ink-500 tabular-nums" title={roiHint}>
+                {roiHint}
+              </p>
             ) : null}
           </div>
-          {roiHint ? <p className="mt-2 border-t border-ink-200/70 pt-2 text-[10.5px] leading-snug text-ink-600">{roiHint}</p> : null}
-        </div>
-      ) : (
-        <div className="mt-3.5 rounded-xl border border-ink-200/70 bg-ink-50/50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-ink-600">
-          {scored ? (
-            <span className="inline-flex items-start gap-1.5">
-              <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-care-600" aria-hidden="true" />
-              No remaining gaps for this denominator{numeratorAtMax(measure) ? '; the numerator is already at its ceiling' : ''}.
-            </span>
-          ) : (
-            statusExplanation(measure, measureYear, completenessThreshold)
-          )}
-          {roiHint && !scored ? <span className="mt-1 block">{roiHint}</span> : null}
-        </div>
-      )}
+        ) : (
+          <div className="rounded-lg border border-ink-200/70 bg-ink-50/50 px-3 py-2 text-[11px] leading-snug text-ink-600">
+            {scored ? (
+              <span className="inline-flex items-start gap-1.5">
+                <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-care-600" aria-hidden="true" />
+                {numeratorAtMax(measure)
+                  ? 'No remaining gaps — numerator at ceiling.'
+                  : 'No remaining gaps for this denominator.'}
+              </span>
+            ) : (
+              statusExplanation(measure, measureYear, completenessThreshold)
+            )}
+          </div>
+        )}
+      </div>
     </article>
   )
-}
-
-function numeratorAtMax(measure: SimulatedMeasure): boolean {
-  if (measure.eligible === null) return false
-  const numer = measure.populations.NUMER
-  if (typeof numer !== 'number') return false
-  return measure.isInverse ? numer <= 0 : numer >= measure.eligible
 }

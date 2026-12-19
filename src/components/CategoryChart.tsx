@@ -7,13 +7,13 @@ interface CategoryChartProps {
 }
 
 const COLORS = {
-  quality: '#1a7365',
-  pi: '#258f7d',
-  ia: '#74c9b8',
-  cost: '#5d7a8c',
+  quality: '#0F4C5C',
+  pi: '#0E7490',
+  ia: '#34D399',
+  cost: '#94A3B8',
 }
 
-export function CategoryChart({ score }: CategoryChartProps) {
+export default function CategoryChart({ score }: CategoryChartProps) {
   const categories = score.categories
   const rows = [
     {
@@ -21,7 +21,6 @@ export function CategoryChart({ score }: CategoryChartProps) {
       score: Number(categories.quality.score.toFixed(1)),
       weight: categories.quality.weight,
       weighted: categories.quality.weightedPoints,
-      note: `${score.qualityRawPoints.toFixed(1)} / ${score.qualityMaxPoints} raw pts from top 6`,
       color: COLORS.quality,
     },
     {
@@ -29,7 +28,6 @@ export function CategoryChart({ score }: CategoryChartProps) {
       score: Number(categories.pi.score.toFixed(1)),
       weight: categories.pi.weight,
       weighted: categories.pi.weightedPoints,
-      note: 'Promoting Interoperability scenario score',
       color: COLORS.pi,
     },
     {
@@ -37,7 +35,6 @@ export function CategoryChart({ score }: CategoryChartProps) {
       score: Number(categories.ia.score.toFixed(1)),
       weight: categories.ia.weight,
       weighted: categories.ia.weightedPoints,
-      note: 'Improvement Activities scenario score',
       color: COLORS.ia,
     },
     {
@@ -45,58 +42,65 @@ export function CategoryChart({ score }: CategoryChartProps) {
       score: Number(categories.cost.score.toFixed(1)),
       weight: categories.cost.weight,
       weighted: categories.cost.weightedPoints,
-      note: 'Cost performance scenario score',
       color: COLORS.cost,
     },
   ]
 
   return (
-    <section className="card flex h-full flex-col p-5 sm:p-6" aria-labelledby="category-chart-heading">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="eyebrow">Where the points come from</p>
-          <h2 id="category-chart-heading" className="mt-1 text-[17px] font-semibold tracking-[-0.015em] text-ink-950">
-            Category scores &amp; weights
-          </h2>
-        </div>
-        <span className="rounded-full bg-ink-100 px-2.5 py-1 text-[11px] font-semibold text-ink-700">
-          sum {fmtNumber(score.compositeScore, 1)}
+    <section className="card p-4" aria-labelledby="category-chart-heading">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="category-chart-heading" className="eyebrow">
+          Category Breakdown
+        </h2>
+        <span className="rounded-full bg-ink-100 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-ink-700 tabular-nums">
+          {fmtNumber(score.compositeScore, 1)} / 100
         </span>
       </div>
 
-      <div className="mt-3 h-[176px] w-full" aria-hidden="true">
+      <div className="mt-2 h-[144px] w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} layout="vertical" margin={{ top: 2, right: 18, bottom: 2, left: 0 }} barCategoryGap="26%">
-            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e8edf0" />
+          <BarChart
+            data={rows}
+            layout="vertical"
+            margin={{ top: 4, right: 14, bottom: 0, left: 0 }}
+            barCategoryGap="24%"
+          >
+            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E2E8F0" />
             <XAxis
               type="number"
               domain={[0, 100]}
               ticks={[0, 25, 50, 75, 100]}
-              tick={{ fontSize: 10.5, fill: '#7f98a8' }}
+              tick={{ fontSize: 10, fill: '#64748B' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               type="category"
               dataKey="name"
-              width={54}
-              tick={{ fontSize: 11.5, fill: '#2c3a45', fontWeight: 650 }}
+              width={48}
+              tick={{ fontSize: 11, fill: '#334155', fontWeight: 600 }}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip
-              cursor={{ fill: 'rgba(15, 23, 29, 0.04)' }}
+              cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
               contentStyle={{
-                borderRadius: 10,
-                border: '1px solid #d3dde3',
-                boxShadow: '0 8px 24px rgba(15,23,29,0.10)',
-                fontSize: 12,
-                padding: '8px 10px',
+                borderRadius: 8,
+                border: '1px solid #CBD5E1',
+                boxShadow: '0 6px 20px rgba(15,23,42,0.08)',
+                fontSize: 11.5,
+                padding: '6px 10px',
               }}
-              labelStyle={{ color: '#0f171d', fontWeight: 700, marginBottom: 2 }}
-              formatter={(value) => [`${Number(value).toFixed(1)} / 100`, 'Category score']}
+              labelStyle={{ color: '#0F172A', fontWeight: 700, marginBottom: 1 }}
+              formatter={(value) => [`${Number(value).toFixed(1)} / 100`, 'Score']}
             />
-            <Bar dataKey="score" name="Category score" radius={[0, 6, 6, 0]} barSize={14} isAnimationActive={false}>
+            <Bar
+              dataKey="score"
+              name="Category score"
+              radius={[0, 5, 5, 0]}
+              barSize={12}
+              isAnimationActive={false}
+            >
               {rows.map((row) => (
                 <Cell key={row.name} fill={row.color} />
               ))}
@@ -105,25 +109,23 @@ export function CategoryChart({ score }: CategoryChartProps) {
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-3 space-y-1.5 border-t border-ink-200/70 pt-3">
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-ink-100 pt-2.5 text-[11px] tabular-nums">
         {rows.map((row) => (
-          <div key={row.name} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-2.5 text-[11.5px]">
-            <span className="inline-flex w-[58px] items-center gap-1.5 font-semibold text-ink-800">
-              <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: row.color }} aria-hidden="true" />
+          <div key={row.name} className="flex items-center justify-between gap-1.5">
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink-600">
+              <span
+                className="h-2 w-2 shrink-0 rounded-sm"
+                style={{ backgroundColor: row.color }}
+                aria-hidden="true"
+              />
               {row.name}
             </span>
-            <span className="truncate text-ink-500">{row.note}</span>
-            <span className="whitespace-nowrap font-mono text-[11px] font-semibold text-ink-800">
+            <span className="font-mono font-semibold text-ink-800">
               {row.weight}% · +{fmtNumber(row.weighted, 1)}
             </span>
           </div>
         ))}
       </div>
-
-      <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-[11px] leading-relaxed text-ink-600">
-        Weighted points are each category score × normalized weight. Quality is derived from the QRDA-III; PI, IA, and Cost
-        are scenario inputs because a QRDA-III does not carry those categories.
-      </p>
     </section>
   )
 }

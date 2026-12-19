@@ -1,3 +1,5 @@
+import type { PercentileMap } from '../core/types'
+
 export function fmtNumber(value: number, digits = 1): string {
   if (!Number.isFinite(value)) return '—'
   return value.toLocaleString('en-US', {
@@ -12,8 +14,7 @@ export function fmtComposite(value: number): string {
 
 export function fmtPoints(value: number): string {
   if (!Number.isFinite(value)) return '—'
-  const rounded = Math.round(value * 10) / 10
-  return Number.isInteger(rounded) ? rounded.toFixed(1) : rounded.toFixed(1)
+  return (Math.round(value * 10) / 10).toFixed(1)
 }
 
 export function fmtRate(value: number | null): string {
@@ -68,4 +69,50 @@ export function fmtDateTime(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+function percentileNum(percentiles: PercentileMap, key: number): number | null {
+  const v = percentiles[String(key)]
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+export function decileBadgeLabel(
+  ratePercent: number | null,
+  percentiles: PercentileMap | null,
+  isInverse: boolean,
+): string | null {
+  if (ratePercent === null || !percentiles) return null
+  const p10 = percentileNum(percentiles, 10)
+  const p90 = percentileNum(percentiles, 90)
+  if (p10 === null || p90 === null) return null
+
+  if (!isInverse) {
+    if (ratePercent >= p90) return '≥ p90 · D10'
+    const p1 = percentileNum(percentiles, 1) ?? 0
+    if (ratePercent < p1) return '< p1 · floor'
+    if (ratePercent < p10) return 'p1–p10 · D1'
+    for (let k = 20; k <= 90; k += 10) {
+      const lo = percentileNum(percentiles, k - 10)
+      const hi = percentileNum(percentiles, k)
+      if (lo !== null && hi !== null && ratePercent >= lo && ratePercent < hi) {
+        return `p${k - 10}–p${k} · D${k / 10}`
+      }
+    }
+    return null
+  }
+
+  const p99 = percentileNum(percentiles, 99) ?? 100
+  if (ratePercent <= p10) return '≤ p10 · D10'
+  if (ratePercent > p99) return '> p99 · floor'
+  if (ratePercent > p90) return 'p90–p99 · D1'
+  for (let d = 2; d <= 9; d += 1) {
+    const hiKey = 100 - (d - 1) * 10
+    const loKey = 100 - d * 10
+    const hi = percentileNum(percentiles, hiKey)
+    const lo = percentileNum(percentiles, loKey)
+    if (hi !== null && lo !== null && ratePercent <= hi && ratePercent > lo) {
+      return `p${loKey}–p${hiKey} · D${d}`
+    }
+  }
+  return null
 }
