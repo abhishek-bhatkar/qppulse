@@ -13,19 +13,19 @@
   }
 
   a {
-    text-underline-offset: 0.2em;
+    text-underline-offset: 0.22em;
     text-decoration-thickness: 1px;
   }
 
   body {
     @apply m-0 bg-canvas font-sans text-ink-900 antialiased;
-    caret-color: #0f4c5c;
-    accent-color: #0f5c70;
+    caret-color: #0a4650;
+    accent-color: #0a4650;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #cbd5e1 transparent;
+    scrollbar-color: #d5d1c5 transparent;
   }
 
   *::-webkit-scrollbar {
@@ -40,12 +40,12 @@
   *::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
-    background-color: #cbd5e1;
+    background-color: #d5d1c5;
     background-clip: content-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #94a3b8;
+    background-color: #b9b4a6;
   }
 
   button,
@@ -75,21 +75,21 @@
   }
 
   ::selection {
-    @apply bg-clinical-200 text-ink-900;
+    @apply bg-clinical-100 text-ink-900;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-xl border border-ink-200/90 bg-white;
+    @apply rounded-xl border border-rule bg-white;
   }
 
   .card-title {
-    @apply flex items-center gap-1.5 text-[13.5px] font-bold tracking-[-0.01em] text-ink-900;
+    @apply flex items-center gap-1.5 text-[13px] font-semibold tracking-[-0.01em] text-ink-900;
   }
 
   .meta-pill {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-[11px] font-medium text-ink-600;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-rule bg-ink-50 px-2.5 py-0.5 text-[11px] font-medium text-ink-600;
   }
 
   .pill-care {
@@ -105,39 +105,39 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-clinical-700 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-clinical-700;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-clinical-700 px-3 py-1.5 text-[12px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-clinical-800 active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-clinical-700 disabled:active:scale-100;
   }
 
   .btn-emerald {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-care-600 px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-care-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-care-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-care-600;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-care-600 px-3.5 py-2 text-[12.5px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-care-700 active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-care-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-care-600 disabled:active:scale-100;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-700 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink-200 disabled:hover:bg-white disabled:hover:text-ink-700;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-rule bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-700 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-rule disabled:hover:bg-white disabled:hover:text-ink-700;
   }
 
   .btn-stepper {
-    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-ink-200 bg-white text-ink-700 transition-colors hover:border-ink-300 hover:bg-ink-100 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-ink-200 disabled:hover:bg-white;
+    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-rule bg-white text-ink-700 transition-[background-color,border-color,color,transform] duration-100 hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-not-allowed disabled:opacity-35 disabled:active:scale-100 disabled:hover:border-rule disabled:hover:bg-white;
   }
 
   .input-field {
-    @apply h-8 w-full rounded-lg border border-ink-200 bg-white px-2.5 text-ink-900 outline-none transition-colors placeholder:text-ink-500 focus:border-clinical-500 focus:ring-2 focus:ring-clinical-500/20;
+    @apply h-8 w-full rounded-lg border border-rule bg-white px-2.5 text-ink-900 outline-none transition-colors placeholder:text-ink-500 focus:border-clinical-600 focus:ring-2 focus:ring-clinical-500/20;
   }
 
   .section-label {
-    @apply text-[10.5px] font-semibold uppercase tracking-[0.09em] text-ink-600;
+    @apply text-[11px] font-semibold text-ink-700;
   }
 
   .stat-tile {
-    @apply flex min-w-0 flex-col gap-0.5 rounded-lg bg-ink-50/70 px-3 py-2;
+    @apply flex min-w-0 flex-col gap-0.5 px-3 py-2.5;
   }
 
   .stat-label {
-    @apply text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600;
+    @apply text-[10.5px] font-medium text-ink-600;
   }
 
   .stat-value {
-    @apply text-[19px] font-bold leading-tight tracking-[-0.025em] text-ink-900 tabular-nums;
+    @apply font-mono text-[19px] font-bold leading-tight tracking-[-0.025em] text-ink-900 tabular-nums;
   }
 
   .stat-note {
@@ -145,12 +145,25 @@
   }
 }
 
-/* ----------------------------- Gauge motion ----------------------------- */
+/* ----------------------------- Motion primitives ----------------------------- */
+
+.stage-in {
+  animation: stage-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes stage-in {
+  from {
+    opacity: 0.92;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
 .gauge-arc {
-  transition:
-    stroke-dasharray 380ms cubic-bezier(0.22, 1, 0.36, 1),
-    stroke 260ms ease;
+  transition: stroke 260ms ease;
 }
 
 .status-transition {
@@ -164,6 +177,22 @@
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes cliff-ripple {
+  0% {
+    opacity: 0.55;
+    stroke-width: 14;
+  }
+  100% {
+    opacity: 0;
+    stroke-width: 30;
+  }
+}
+
+.cliff-ripple {
+  pointer-events: none;
+  animation: cliff-ripple 760ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
 /* ----------------------------- Range sliders ----------------------------- */
 
 .range-input {
@@ -172,24 +201,25 @@
   height: 18px;
   background: transparent;
   cursor: pointer;
-  --range-color: #0e7490;
+  --range-color: #0a4650;
+  --range-track: #eceae2;
   --range-pct: 0%;
 }
 
 .range-input.accent-clinical {
-  --range-color: #0e7490;
+  --range-color: #0a4650;
 }
 
 .range-input.accent-care {
-  --range-color: #059669;
+  --range-color: #0a7a58;
 }
 
 .range-input.accent-slate {
-  --range-color: #475569;
+  --range-color: #7b878c;
 }
 
 .range-input.accent-alert {
-  --range-color: #dc2626;
+  --range-color: #c43d2c;
 }
 
 .range-input:focus {
@@ -203,8 +233,8 @@
     to right,
     var(--range-color) 0%,
     var(--range-color) var(--range-pct),
-    #e2e8f0 var(--range-pct),
-    #e2e8f0 100%
+    var(--range-track) var(--range-pct),
+    var(--range-track) 100%
   );
 }
 
@@ -217,10 +247,7 @@
   border-radius: 999px;
   background: #ffffff;
   border: 2.5px solid var(--range-color);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
-  transition:
-    transform 120ms ease,
-    box-shadow 120ms ease;
+  transition: transform 120ms ease;
 }
 
 .range-input:hover::-webkit-slider-thumb {
@@ -232,13 +259,13 @@
 }
 
 .range-input:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgba(14, 116, 144, 0.22);
+  box-shadow: 0 0 0 4px rgba(10, 70, 80, 0.2);
 }
 
 .range-input::-moz-range-track {
   height: 5px;
   border-radius: 999px;
-  background: #e2e8f0;
+  background: var(--range-track);
 }
 
 .range-input::-moz-range-progress {
@@ -248,16 +275,24 @@
 }
 
 .range-input::-moz-range-thumb {
-  height: 11px;
-  width: 11px;
+  height: 15px;
+  width: 15px;
   border-radius: 999px;
   background: #ffffff;
   border: 2.5px solid var(--range-color);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
+  transition: transform 120ms ease;
+}
+
+.range-input:hover::-moz-range-thumb {
+  transform: scale(1.1);
+}
+
+.range-input:active::-moz-range-thumb {
+  transform: scale(1.04);
 }
 
 .range-input:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 4px rgba(14, 116, 144, 0.22);
+  box-shadow: 0 0 0 4px rgba(10, 70, 80, 0.2);
 }
 
 /* ----------------------------- Details chevron --------------------------- */
@@ -283,5 +318,6 @@ details[open] > summary .details-chevron {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -24,9 +24,9 @@ export function DataFooter({ meta }: DataFooterProps) {
   ]
 
   return (
-    <footer className="mt-6 border-t border-ink-200 pt-3 pb-6" aria-label="CMS data provenance">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-1 py-1 text-[11.5px] text-ink-600">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <footer className="mt-8 border-t border-rule pb-8 pt-4" aria-label="CMS data provenance">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11.5px] text-ink-600">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
             <Database className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
             CMS Data
@@ -35,7 +35,7 @@ export function DataFooter({ meta }: DataFooterProps) {
             href={repoUrl}
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex items-center gap-1 font-mono text-[11px] text-clinical-700 underline decoration-clinical-200 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:rounded"
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-clinical-700 underline decoration-clinical-200 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
           >
             CMSgov/qpp-measures-data
             <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
@@ -48,7 +48,7 @@ export function DataFooter({ meta }: DataFooterProps) {
                 href={commitUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="underline decoration-ink-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:rounded"
+                className="underline decoration-ink-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
               >
                 {shortSha}
               </a>
@@ -82,7 +82,7 @@ export function DataFooter({ meta }: DataFooterProps) {
       {open ? (
         <div
           id="provenance-details"
-          className="mt-2.5 grid gap-4 rounded-xl border border-ink-200 bg-white p-4 lg:grid-cols-2"
+          className="mt-3 grid gap-6 rounded-xl border border-rule bg-white p-4 sm:p-5 lg:grid-cols-2"
         >
           <div>
             <p className="section-label">Source files &amp; format</p>
@@ -90,11 +90,11 @@ export function DataFooter({ meta }: DataFooterProps) {
               {meta.sourceRepo} · {meta.collectionType} · {meta.benchmarkFormat} · threshold{' '}
               {meta.performanceThreshold.toFixed(1)} · commit {meta.commitSha ?? 'unknown'}
             </p>
-            <ul className="mt-2.5 space-y-1">
+            <ul className="mt-3 divide-y divide-rule-soft border-y border-rule">
               {files.map((file) => (
                 <li
                   key={file.label}
-                  className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-ink-50/70 px-2.5 py-1 text-[11px]"
+                  className="flex flex-wrap items-baseline justify-between gap-2 py-1.5 text-[11px]"
                 >
                   <span className="font-medium text-ink-700">{file.label}</span>
                   {file.path ? (
@@ -125,7 +125,7 @@ export function DataFooter({ meta }: DataFooterProps) {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 rounded-lg bg-ink-50 px-2.5 py-2 text-[11px] leading-relaxed text-ink-600">
+            <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-[11px] leading-relaxed text-ink-600">
               {DISCLAIMER} XML is parsed via browser DOMParser and never uploaded or stored.
             </p>
           </div>

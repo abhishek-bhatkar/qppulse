@@ -3,7 +3,6 @@ import {
   CircleCheck,
   CircleQuestionMark,
   CircleX,
-  ClipboardCheck,
   FileText,
   TriangleExclamationPoint,
 } from 'lucide-react'
@@ -48,13 +47,13 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
             row: 'bg-ink-50/65',
             iconWrap: 'bg-care-50 text-care-700',
             label: 'Passed',
-            pill: 'border-ink-200 bg-white text-ink-600',
+            pill: 'border-rule bg-white text-ink-600',
           }
 
   const fixPrefix = finding.severity === 'fail' ? 'Fix' : 'Next step'
 
   return (
-    <li className={`rounded-lg px-3.5 py-2.5 ${tone.row}`}>
+    <li className={`rounded-lg px-3.5 py-3 sm:px-4 ${tone.row}`}>
       <div className="flex items-start gap-2.5">
         <div
           className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${tone.iconWrap}`}
@@ -71,7 +70,7 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
           <div className="flex flex-wrap items-center gap-1.5">
             <h3 className="text-[13px] font-semibold leading-snug text-ink-900">{finding.title}</h3>
             <span className={`badge ${tone.pill}`}>{tone.label}</span>
-            <span className="badge border-ink-200 bg-ink-50 font-mono text-[10px] text-ink-600">
+            <span className="badge border-rule bg-white/80 font-mono text-[10px] text-ink-700">
               {finding.code}
             </span>
             {finding.measureId ? (
@@ -82,10 +81,8 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
           </div>
           <p className="mt-1 text-[12px] leading-relaxed text-ink-600">{finding.detail}</p>
           {finding.severity !== 'pass' ? (
-            <p className="mt-1.5 rounded-md bg-white/75 px-2.5 py-1.5 text-[11.5px] leading-relaxed text-ink-700">
-              <span className="font-semibold uppercase tracking-[0.06em] text-ink-600">
-                {fixPrefix}:{' '}
-              </span>
+            <p className="mt-2 rounded-md bg-white/70 px-2.5 py-1.5 text-[11.5px] leading-relaxed text-ink-700">
+              <span className="font-semibold text-ink-800">{fixPrefix}: </span>
               {finding.fixHint}
             </p>
           ) : null}
@@ -116,21 +113,17 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
   const allTemplates = [...parsed.qrdaTemplateIds, ...parsed.sectionTemplateIds]
 
   return (
-    <div className="space-y-4">
-      <section className="card p-4 sm:p-5" aria-labelledby="precheck-heading">
+    <div className="space-y-5">
+      <section className="card min-w-0 p-5 sm:p-6" aria-labelledby="precheck-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2
               id="precheck-heading"
-              className="flex items-start gap-2 text-[18px] font-bold leading-snug tracking-[-0.02em] text-ink-900 text-pretty"
+              className="text-pretty font-display text-[26px] font-medium leading-[1.1] tracking-[-0.02em] text-ink-900 sm:text-[30px]"
             >
-              <ClipboardCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-clinical-600"
-                aria-hidden="true"
-              />
               Structural, format, and benchmark checks
             </h2>
-            <p className="mt-1 max-w-[78ch] text-[12px] leading-relaxed text-ink-600 text-pretty">
+            <p className="mt-1.5 max-w-[70ch] text-[12.5px] leading-relaxed text-ink-600 text-pretty">
               Catches common submission blockers against the fetched CMS benchmark snapshot. Not a CMS certification guarantee.
             </p>
           </div>
@@ -142,36 +135,38 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
           </span>
         </div>
 
-        {/* Summary stat strip */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className={`stat-tile ${summary.fail > 0 ? 'bg-alert-50/80' : ''}`}>
-            <span className="stat-label">Blockers</span>
-            <span className={`stat-value ${summary.fail > 0 ? 'text-alert-700' : 'text-care-700'}`}>
+        {/* Hairline summary ledger */}
+        <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-y border-rule py-4 sm:grid-cols-4 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-rule">
+          <div className="min-w-0 sm:px-4 sm:first:pl-0">
+            <span className="stat-label block">Blockers</span>
+            <span
+              className={`stat-value mt-1 block ${summary.fail > 0 ? 'text-alert-700' : 'text-care-700'}`}
+            >
               {summary.fail}
             </span>
-            <span className="stat-note">Must fix before submit</span>
+            <span className="stat-note mt-1.5 block">Must fix before submit</span>
           </div>
-          <div className={`stat-tile ${summary.warn > 0 ? 'bg-amber-50/70' : ''}`}>
-            <span className="stat-label">Warnings</span>
-            <span className={`stat-value ${summary.warn > 0 ? 'text-amber-700' : 'text-ink-900'}`}>
+          <div className="min-w-0 sm:px-4 sm:first:pl-0">
+            <span className="stat-label block">Warnings</span>
+            <span className={`stat-value mt-1 block ${summary.warn > 0 ? 'text-amber-700' : 'text-ink-900'}`}>
               {summary.warn}
             </span>
-            <span className="stat-note">Review or confirm</span>
+            <span className="stat-note mt-1.5 block">Review or confirm</span>
           </div>
-          <div className="stat-tile">
-            <span className="stat-label">Passed</span>
-            <span className="stat-value text-care-700">{summary.pass}</span>
-            <span className="stat-note">Checks satisfied</span>
+          <div className="min-w-0 sm:px-4 sm:first:pl-0">
+            <span className="stat-label block">Passed</span>
+            <span className="stat-value mt-1 block text-care-700">{summary.pass}</span>
+            <span className="stat-note mt-1.5 block">Checks satisfied</span>
           </div>
-          <div className="stat-tile">
-            <span className="stat-label">Measures parsed</span>
-            <span className="stat-value text-ink-900">{parsed.measures.length}</span>
-            <span className="stat-note">{organizerTotal} organizer group(s)</span>
+          <div className="min-w-0 sm:px-4 sm:first:pl-0 sm:last:pr-0">
+            <span className="stat-label block">Measures parsed</span>
+            <span className="stat-value mt-1 block text-ink-900">{parsed.measures.length}</span>
+            <span className="stat-note mt-1.5 block">{organizerTotal} organizer group(s)</span>
           </div>
         </div>
 
         {summary.fail > 0 ? (
-          <div className="mt-3.5 rounded-lg bg-alert-50 px-3.5 py-2.5">
+          <div className="mt-4 rounded-lg bg-alert-50 px-3.5 py-3">
             <p className="flex items-start gap-2 text-[12px] font-semibold text-alert-900">
               <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-alert-600" aria-hidden="true" />
               {summary.fail} blocker{summary.fail === 1 ? '' : 's'} found. Resolve before submitting this QRDA-III file.
@@ -186,7 +181,7 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
             </ul>
           </div>
         ) : (
-          <div className="mt-3.5 flex items-center gap-2 rounded-lg bg-care-50 px-3.5 py-2.5 text-[12px] text-care-900">
+          <div className="mt-4 flex items-center gap-2 rounded-lg bg-care-50 px-3.5 py-3 text-[12px] text-care-900">
             <CircleCheck className="h-4 w-4 shrink-0 text-care-600" aria-hidden="true" />
             <span>
               <strong className="font-semibold">No structural blockers found.</strong> Review warnings below and confirm data completeness in your EHR.
@@ -195,13 +190,13 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
         )}
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:items-start">
-        <aside className="card p-4" aria-labelledby="file-details-heading">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:items-start">
+        <aside className="card min-w-0 p-4 sm:p-5" aria-labelledby="file-details-heading">
           <h2
             id="file-details-heading"
-            className="flex items-center gap-1.5 text-[14.5px] font-semibold text-ink-900"
+            className="flex items-center gap-1.5 text-[13px] font-semibold tracking-[-0.01em] text-ink-900"
           >
-            <FileText className="h-4 w-4 text-clinical-600" aria-hidden="true" />
+            <FileText className="h-4 w-4 text-clinical-700" aria-hidden="true" />
             Document details
           </h2>
 
@@ -218,42 +213,32 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
             </div>
           ) : null}
 
-          <dl className="mt-3 divide-y divide-ink-100 rounded-lg bg-ink-50/70 px-2.5 text-[11.5px]">
-            <div className="py-2">
-              <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
-                Source file
-              </dt>
+          <dl className="mt-3 divide-y divide-rule-soft border-y border-rule text-[11.5px]">
+            <div className="py-2.5">
+              <dt className="text-[10.5px] font-medium text-ink-600">Source file</dt>
               <dd className="mt-0.5 break-all font-mono font-semibold text-ink-900">{sourceName}</dd>
               <dd className="text-[10.5px] text-ink-600 tabular-nums">{fmtBytes(parsed.sourceLength)} XML</dd>
             </div>
-            <div className="py-2">
-              <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
-                Root
-              </dt>
+            <div className="py-2.5">
+              <dt className="text-[10.5px] font-medium text-ink-600">Root</dt>
               <dd className="mt-0.5 break-all font-mono font-semibold text-ink-900">
                 {parsed.rootLocalName ? `<${parsed.rootLocalName}>` : '—'}
               </dd>
             </div>
-            <div className="py-2">
-              <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
-                Organizers
-              </dt>
+            <div className="py-2.5">
+              <dt className="text-[10.5px] font-medium text-ink-600">Organizers</dt>
               <dd className="mt-0.5 font-mono font-semibold text-ink-900 tabular-nums">
                 {parsed.measures.length} ({organizerTotal} grp)
               </dd>
             </div>
-            <div className="py-2">
-              <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
-                Reporting period
-              </dt>
+            <div className="py-2.5">
+              <dt className="text-[10.5px] font-medium text-ink-600">Reporting period</dt>
               <dd className="mt-0.5 font-mono font-semibold text-ink-900 tabular-nums">
                 {period?.low ?? 'missing'} → {period?.high ?? 'missing'}
               </dd>
             </div>
-            <div className="py-2">
-              <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
-                CMS EHR Cert ID
-              </dt>
+            <div className="py-2.5">
+              <dt className="text-[10.5px] font-medium text-ink-600">CMS EHR Cert ID</dt>
               <dd
                 className={`mt-0.5 font-mono font-semibold ${
                   parsed.ehrCertificationId ? 'text-ink-900' : 'text-alert-700'
@@ -262,27 +247,22 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
                 {parsed.ehrCertificationId ?? 'missing'}
               </dd>
             </div>
-            <div className="py-2">
-              <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
-                HL7 namespace
-              </dt>
+            <div className="py-2.5">
+              <dt className="text-[10.5px] font-medium text-ink-600">HL7 namespace</dt>
               <dd className="mt-0.5 break-all font-mono text-[10.5px] text-ink-700">
                 {parsed.namespaceUri ?? 'not declared'}
               </dd>
             </div>
           </dl>
 
-          <div className="mt-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-600">
+          <div className="mt-4">
+            <p className="text-[11px] font-semibold text-ink-700">
               Template OIDs ({allTemplates.length})
             </p>
             {allTemplates.length > 0 ? (
-              <ul className="mt-1.5 space-y-1">
+              <ul className="mt-1.5 divide-y divide-rule-soft border-y border-rule">
                 {allTemplates.map((root) => (
-                  <li
-                    key={root}
-                    className="break-all rounded bg-ink-50/80 px-2 py-1 font-mono text-[10px] text-ink-600"
-                  >
+                  <li key={root} className="break-all py-1.5 font-mono text-[10px] text-ink-600">
                     {root}
                   </li>
                 ))}
@@ -293,8 +273,8 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
           </div>
 
           {parsed.warnings.length > 0 ? (
-            <div className="mt-3">
-              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-amber-800">
+            <div className="mt-4">
+              <p className="flex items-center gap-1 text-[11px] font-semibold text-amber-800">
                 <CircleQuestionMark className="h-3 w-3" aria-hidden="true" />
                 Parser notes ({parsed.warnings.length})
               </p>
@@ -309,11 +289,11 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
           ) : null}
         </aside>
 
-        <section className="card p-4 sm:p-5" aria-labelledby="findings-heading">
+        <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="findings-heading">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <h2
               id="findings-heading"
-              className="text-[16px] font-semibold tracking-[-0.015em] text-ink-900"
+              className="text-[14px] font-semibold tracking-[-0.01em] text-ink-900"
             >
               {filter === 'all' ? 'All pre-check checks' : FILTER_LABELS[filter]}
               <span className="ml-2 font-mono text-[12.5px] font-semibold text-ink-600 tabular-nums">
@@ -322,12 +302,18 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
             </h2>
 
             <div
-              className="inline-flex flex-wrap gap-0.5 rounded-lg border border-ink-200 bg-ink-100/80 p-0.5"
+              className="inline-flex flex-wrap gap-0.5 rounded-lg border border-rule bg-ink-50 p-0.5"
               role="group"
               aria-label="Filter findings"
             >
               {(Object.keys(FILTER_LABELS) as FilterKey[]).map((key) => {
                 const active = filter === key
+                const activeClass =
+                  key === 'fail'
+                    ? 'bg-alert-600 text-white'
+                    : key === 'warn'
+                      ? 'bg-amber-700 text-white'
+                      : 'bg-ink-900 text-white'
                 return (
                   <button
                     key={key}
@@ -335,19 +321,13 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
                     onClick={() => setFilter(key)}
                     aria-pressed={active}
                     className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
-                      active
-                        ? key === 'fail'
-                          ? 'bg-alert-700 text-white shadow-sm'
-                          : key === 'warn'
-                            ? 'bg-amber-700 text-white shadow-sm'
-                            : 'bg-ink-900 text-white shadow-sm'
-                        : 'text-ink-600 hover:bg-white/70 hover:text-ink-900'
+                      active ? activeClass : 'text-ink-600 hover:bg-white hover:text-ink-900'
                     }`}
                   >
                     {FILTER_LABELS[key]}
                     <span
                       className={`ml-1.5 font-mono text-[10.5px] tabular-nums ${
-                        active ? 'text-white' : 'text-ink-600'
+                        active ? 'text-white/90' : 'text-ink-600'
                       }`}
                     >
                       {counts[key]}
@@ -359,7 +339,7 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
           </div>
 
           {visible.length > 0 ? (
-            <ul className="mt-3.5 space-y-2">
+            <ul className="mt-4 space-y-2">
               {visible.map((finding, index) => (
                 <FindingRow
                   key={`${finding.code}-${finding.measureId ?? 'file'}-${index}`}
@@ -368,7 +348,7 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
               ))}
             </ul>
           ) : (
-            <div className="mt-3.5 rounded-lg bg-ink-50/70 px-4 py-8 text-center">
+            <div className="mt-4 rounded-lg bg-ink-50/70 px-4 py-10 text-center">
               <CircleCheck className="mx-auto h-5 w-5 text-care-600" aria-hidden="true" />
               <p className="mt-2 text-[12.5px] font-semibold text-ink-800">
                 No {FILTER_LABELS[filter].toLowerCase()} in this file.

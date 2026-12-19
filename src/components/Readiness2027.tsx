@@ -25,7 +25,7 @@ interface Readiness2027Props {
 
 function FlagCard({ flag, muted = false }: { flag: ReadinessFlag; muted?: boolean }) {
   const tone = muted
-    ? 'bg-white/75'
+    ? ''
     : flag.severity === 'fail'
       ? 'bg-alert-50/70'
       : flag.severity === 'warn'
@@ -45,7 +45,13 @@ function FlagCard({ flag, muted = false }: { flag: ReadinessFlag; muted?: boolea
           : 'text-ink-500'
 
   return (
-    <li className={`rounded-lg px-3.5 py-2.5 ${tone}`}>
+    <li
+      className={
+        muted
+          ? `py-2.5 first:pt-0 last:pb-0`
+          : `rounded-lg px-3.5 py-3 ${tone}`
+      }
+    >
       <div className="flex items-start gap-2.5">
         <span className={`mt-0.5 shrink-0 ${iconTone}`}>
           {flag.severity === 'fail' && !muted ? (
@@ -63,7 +69,7 @@ function FlagCard({ flag, muted = false }: { flag: ReadinessFlag; muted?: boolea
             <h4 className={`text-[12.5px] font-semibold leading-snug ${muted ? 'text-ink-700' : 'text-ink-900'}`}>
               {flag.title}
             </h4>
-            <span className="badge border-ink-200 bg-white font-mono text-[10px] text-ink-600">
+            <span className="badge border-rule bg-white/80 font-mono text-[10px] text-ink-600">
               {flag.code}
             </span>
           </div>
@@ -81,9 +87,9 @@ function sampleStatusBadge(item: SampleMeasureReadiness, nextYear: number) {
     return <span className="badge border-care-200 bg-care-50 text-care-800">Present in {nextYear}</span>
   }
   if (item.status === 'removed-in-next') {
-    return <span className="badge border-amber-300 bg-amber-100 text-amber-900">Absent in {nextYear}</span>
+    return <span className="badge border-amber-200 bg-amber-50 text-amber-900">Absent in {nextYear}</span>
   }
-  return <span className="badge border-ink-200 bg-ink-100 text-ink-600">No {nextYear} metadata</span>
+  return <span className="badge border-rule bg-ink-50 text-ink-600">No {nextYear} metadata</span>
 }
 
 export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
@@ -97,14 +103,14 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
 
   if (!report.hasNextYearData) {
     return (
-      <section className="card p-5" aria-labelledby="readiness-empty-heading">
+      <section className="card min-w-0 p-5 sm:p-6" aria-labelledby="readiness-empty-heading">
         <h2
           id="readiness-empty-heading"
-          className="text-[18px] font-bold tracking-[-0.02em] text-ink-900 text-pretty"
+          className="text-pretty font-display text-[24px] font-medium leading-[1.12] tracking-[-0.02em] text-ink-900 sm:text-[28px]"
         >
           No {report.nextYear} CMS measures file was available at sync time
         </h2>
-        <p className="mt-1.5 max-w-[78ch] text-[12.5px] leading-relaxed text-ink-600">
+        <p className="mt-2 max-w-[78ch] text-[12.5px] leading-relaxed text-ink-600">
           {report.summary} Re-run{' '}
           <code className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[11.5px]">
             npm run sync:cms
@@ -116,29 +122,29 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Zone 1: Observed CMS Data Diff */}
-      <section aria-labelledby="zone-observed-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200 pb-2.5">
+      <section aria-labelledby="zone-observed-heading" className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-rule pb-3">
           <div className="min-w-0">
             <h2
               id="zone-observed-heading"
-              className="flex flex-wrap items-center gap-2 text-[18px] font-bold leading-snug tracking-[-0.02em] text-ink-900 text-pretty"
+              className="flex flex-wrap items-center gap-2 text-pretty font-display text-[26px] font-medium leading-[1.1] tracking-[-0.02em] text-ink-900 sm:text-[30px]"
             >
-              <Database className="h-4 w-4 shrink-0 text-clinical-600" aria-hidden="true" />
+              <Database className="h-5 w-5 shrink-0 text-clinical-700" aria-hidden="true" />
               Observed CMS {report.measureYear} → {report.nextYear} Data Diff
             </h2>
-            <p className="mt-0.5 text-[12px] text-ink-600">Facts computed from CMSgov/qpp-measures-data</p>
+            <p className="mt-1 text-[12px] text-ink-600">Facts computed from CMSgov/qpp-measures-data</p>
           </div>
           <span className="pill-clinical font-mono">
             {report.sampleImpact.length} file measure(s) checked
           </span>
         </div>
 
-        <div className="card p-4 sm:p-5">
+        <div className="card min-w-0 p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-700">
-              <CalendarClock className="h-4 w-4 shrink-0 text-clinical-600" aria-hidden="true" />
+              <CalendarClock className="h-4 w-4 shrink-0 text-clinical-700" aria-hidden="true" />
               {report.summary}
             </p>
             <span className="meta-pill font-mono text-[10.5px]" title={parsed.rootLocalName ?? undefined}>
@@ -146,40 +152,40 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
             </span>
           </div>
 
-          <div className="mt-3.5 grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <div className="stat-tile">
-              <span className="stat-label">{report.nextYear} quality measures</span>
-              <span className="stat-value">{report.counts.quality2027.toLocaleString('en-US')}</span>
-              <span className="stat-note tabular-nums">
+          <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 border-y border-rule sm:gap-x-6 lg:grid-cols-4 lg:gap-x-0 lg:divide-x lg:divide-rule">
+            <div className="min-w-0 py-3.5 lg:px-4 lg:first:pl-0">
+              <span className="stat-label block">{report.nextYear} quality measures</span>
+              <span className="stat-value mt-1 block">{report.counts.quality2027.toLocaleString('en-US')}</span>
+              <span className="stat-note mt-1.5 block tabular-nums">
                 {report.measureYear}: {report.counts.quality2026} · {diff.comparisonYear}: {report.counts.quality2025}
               </span>
             </div>
-            <div className="stat-tile">
-              <span className="stat-label">{report.nextYear} core measures</span>
-              <span className="stat-value text-care-700">{report.counts.coreMeasures2027}</span>
-              <span className="stat-note">isCoreMeasure = true</span>
+            <div className="min-w-0 py-3.5 lg:px-4">
+              <span className="stat-label block">{report.nextYear} core measures</span>
+              <span className="stat-value mt-1 block text-care-700">{report.counts.coreMeasures2027}</span>
+              <span className="stat-note mt-1.5 block">isCoreMeasure = true</span>
             </div>
-            <div className="stat-tile">
-              <span className="stat-label">In file · present in {report.nextYear}</span>
-              <span className="stat-value">
+            <div className="min-w-0 py-3.5 lg:px-4">
+              <span className="stat-label block">In file · present in {report.nextYear}</span>
+              <span className="stat-value mt-1 block">
                 {presentInSample}
                 <span className="text-[13px] font-medium text-ink-500">
                   {' '}
                   / {report.sampleImpact.length}
                 </span>
               </span>
-              <span className="stat-note tabular-nums">
+              <span className="stat-note mt-1.5 block tabular-nums">
                 {report.removedInSample.length} absent · {report.coreMeasuresInSample.length} core
               </span>
             </div>
-            <div className="stat-tile">
-              <span className="stat-label">{report.nextYear} benchmarks</span>
+            <div className="min-w-0 py-3.5 lg:px-4 lg:last:pr-0">
+              <span className="stat-label block">{report.nextYear} benchmarks</span>
               <span
-                className={`stat-value ${report.hasNextYearBenchmarks ? 'text-care-700' : 'text-amber-700'}`}
+                className={`stat-value mt-1 block ${report.hasNextYearBenchmarks ? 'text-care-700' : 'text-amber-700'}`}
               >
                 {report.hasNextYearBenchmarks ? 'Available' : 'Unavailable'}
               </span>
-              <span className="stat-note">
+              <span className="stat-note mt-1.5 block">
                 {report.hasNextYearBenchmarks
                   ? 'Next-year benchmark file present'
                   : `Using ${String(meta.benchmarkYear)} benchmarks`}
@@ -188,7 +194,7 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
           </div>
 
           {report.removedInSample.length > 0 ? (
-            <div className="mt-3.5 rounded-lg bg-amber-50 px-3.5 py-2.5">
+            <div className="mt-4 rounded-lg bg-amber-50 px-3.5 py-3">
               <p className="text-[12px] font-semibold text-amber-900">
                 {report.removedInSample.length} measure{report.removedInSample.length === 1 ? '' : 's'} in this file absent from{' '}
                 <code className="rounded bg-white/80 px-1 font-mono text-[11px]">
@@ -209,20 +215,20 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
         </div>
 
         {/* Per-measure mapping table */}
-        <div className="card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200/80 px-4 py-3 sm:px-5">
+        <div className="card min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-4 py-3.5 sm:px-5">
             <div>
-              <h3 className="text-[14.5px] font-semibold text-ink-900">
+              <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-ink-900">
                 This file vs {report.nextYear} CMS catalog
               </h3>
-              <p className="text-[11.5px] text-ink-600">
+              <p className="mt-0.5 text-[11.5px] text-ink-600">
                 {report.counts.ecqmWithUuid2027} eMeasureUuid values published in {report.nextYear}; matched via CMS measureId.
               </p>
             </div>
           </div>
 
           {report.sampleImpact.length === 0 ? (
-            <div className="px-4 py-8 text-center">
+            <div className="px-4 py-10 text-center">
               <CircleQuestionMark className="mx-auto h-5 w-5 text-ink-500" aria-hidden="true" />
               <p className="mt-2 text-[12.5px] font-semibold text-ink-800">
                 No eCQM measures were parsed from this file.
@@ -231,55 +237,55 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full border-collapse text-left text-[12px]">
-                <thead className="bg-ink-50 text-[10.5px] uppercase tracking-[0.07em] text-ink-600">
+                <thead className="bg-ink-50 text-[10.5px] uppercase tracking-[0.06em] text-ink-600">
                   <tr>
-                    <th scope="col" className="px-4 py-2 font-semibold">
+                    <th scope="col" className="px-4 py-2.5 font-semibold">
                       Measure
                     </th>
-                    <th scope="col" className="px-3 py-2 font-semibold">
+                    <th scope="col" className="px-3 py-2.5 font-semibold">
                       {report.measureYear} CMS ID
                     </th>
-                    <th scope="col" className="px-3 py-2 font-semibold">
+                    <th scope="col" className="px-3 py-2.5 font-semibold">
                       {report.nextYear} CMS ID
                     </th>
-                    <th scope="col" className="px-3 py-2 font-semibold">
+                    <th scope="col" className="px-3 py-2.5 font-semibold">
                       {report.nextYear} Core
                     </th>
-                    <th scope="col" className="px-4 py-2 font-semibold">
+                    <th scope="col" className="px-4 py-2.5 font-semibold">
                       Status
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-ink-100">
+                <tbody className="divide-y divide-rule-soft">
                   {report.sampleImpact.map((item) => (
-                    <tr key={item.scoreKey} className="align-top hover:bg-ink-50/50">
-                      <td className="max-w-[400px] px-4 py-2.5">
+                    <tr key={item.scoreKey} className="align-top hover:bg-ink-50/60">
+                      <td className="max-w-[400px] px-4 py-3">
                         <p className="font-semibold leading-snug text-ink-900">{item.title}</p>
                         <p className="mt-0.5 font-mono text-[10.5px] text-ink-600">
                           {item.measureId ? `Measure ${item.measureId}` : item.scoreKey.split('#')[0]}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11.5px] text-ink-600">
+                      <td className="whitespace-nowrap px-3 py-3 font-mono text-[11.5px] text-ink-600">
                         {item.cmsId ?? '—'}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11.5px] text-ink-900">
+                      <td className="whitespace-nowrap px-3 py-3 font-mono text-[11.5px] text-ink-900">
                         {item.nextCmsId ?? '—'}
                         {item.cmsIdChanged ? (
-                          <span className="ml-1.5 rounded bg-clinical-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-clinical-700">
+                          <span className="ml-1.5 rounded bg-clinical-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-clinical-700">
                             updated
                           </span>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
+                      <td className="whitespace-nowrap px-3 py-3">
                         {item.nextIsCoreMeasure === true ? (
                           <span className="badge border-care-200 bg-care-50 text-care-800">Core</span>
                         ) : item.nextIsCoreMeasure === false ? (
-                          <span className="badge border-ink-200 bg-white text-ink-600">Not core</span>
+                          <span className="badge border-rule bg-white text-ink-600">Not core</span>
                         ) : (
                           <span className="text-ink-500">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         <div className="flex flex-col items-start gap-1">
                           {sampleStatusBadge(item, report.nextYear)}
                           {item.status === 'present-in-next' &&
@@ -301,62 +307,62 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
         </div>
 
         {/* Computed snapshot facts + full catalog delta */}
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="card p-4 sm:p-5">
-            <h3 className="text-[14.5px] font-semibold text-ink-900">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="card min-w-0 p-4 sm:p-5">
+            <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-ink-900">
               Observed snapshot findings
             </h3>
-            <p className="mt-0.5 text-[11.5px] text-ink-600">
+            <p className="mt-1 text-[11.5px] text-ink-600">
               Derived strictly by comparing the fetched CMS JSON files.
             </p>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-3.5 space-y-2">
               {cmsFlags.map((flag) => (
                 <FlagCard key={flag.code} flag={flag} />
               ))}
             </ul>
           </div>
 
-          <div className="card p-4 sm:p-5">
+          <div className="card min-w-0 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-[14.5px] font-semibold text-ink-900">
-                <GitCompareArrows className="h-4 w-4 text-clinical-600" aria-hidden="true" />
+              <h3 className="flex items-center gap-1.5 text-[14px] font-semibold tracking-[-0.01em] text-ink-900">
+                <GitCompareArrows className="h-4 w-4 text-clinical-700" aria-hidden="true" />
                 {diff.fromYear} → {diff.toYear} catalog delta
               </h3>
               <span className="meta-pill font-mono text-[10.5px]">measures-data.json</span>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="stat-tile">
-                <span className="stat-label">Removed</span>
-                <span className="stat-value text-amber-700">{diff.removedInNext.length}</span>
-                <span className="stat-note">
+            <div className="mt-3.5 grid grid-cols-2 border-y border-rule">
+              <div className="min-w-0 py-3 pr-3">
+                <span className="stat-label block">Removed</span>
+                <span className="stat-value mt-1 block text-amber-700">{diff.removedInNext.length}</span>
+                <span className="stat-note mt-1.5 block">
                   {removedEcqms.length} eCQM{removedEcqms.length === 1 ? '' : 's'}
                 </span>
               </div>
-              <div className="stat-tile">
-                <span className="stat-label">Added</span>
-                <span className="stat-value text-care-700">{diff.addedInNext.length}</span>
-                <span className="stat-note">{addedCore.length} core</span>
+              <div className="min-w-0 border-l border-rule py-3 pl-3">
+                <span className="stat-label block">Added</span>
+                <span className="stat-value mt-1 block text-care-700">{diff.addedInNext.length}</span>
+                <span className="stat-note mt-1.5 block">{addedCore.length} core</span>
               </div>
-              <div className="stat-tile">
-                <span className="stat-label">CMS ID updates</span>
-                <span className="stat-value">{diff.cmsIdChangedInNext.length}</span>
-                <span className="stat-note">version bumped</span>
+              <div className="min-w-0 border-t border-rule-soft py-3 pr-3">
+                <span className="stat-label block">CMS ID updates</span>
+                <span className="stat-value mt-1 block">{diff.cmsIdChangedInNext.length}</span>
+                <span className="stat-note mt-1.5 block">version bumped</span>
               </div>
-              <div className="stat-tile">
-                <span className="stat-label">eMeasureUuid count</span>
+              <div className="min-w-0 border-l border-t border-l-rule border-t-rule-soft py-3 pl-3">
+                <span className="stat-label block">eMeasureUuid count</span>
                 <span
-                  className={`stat-value ${report.counts.ecqmWithUuid2027 === 0 ? 'text-amber-700' : ''}`}
+                  className={`stat-value mt-1 block ${report.counts.ecqmWithUuid2027 === 0 ? 'text-amber-700' : ''}`}
                 >
                   {report.counts.ecqmWithUuid2027}
                 </span>
-                <span className="stat-note truncate" title={diff.ecqmUuidFieldDroppedInNext.detail}>
+                <span className="stat-note mt-1.5 block truncate" title={diff.ecqmUuidFieldDroppedInNext.detail}>
                   in {diff.toYear} JSON
                 </span>
               </div>
             </div>
 
-            <div className="mt-3 space-y-2">
+            <div className="mt-3.5 space-y-2">
               <details className="rounded-lg bg-ink-50/70 px-3 py-2">
                 <summary className="flex cursor-pointer items-center justify-between text-[12px] font-semibold text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500">
                   <span className="inline-flex items-center gap-1.5">
@@ -415,16 +421,16 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
         </div>
       </section>
 
-      {/* Zone 2: General Policy Reminders (visually distinct muted style) */}
+      {/* Zone 2: General Policy Reminders (visually distinct muted panel) */}
       <section
         aria-labelledby="zone-policy-heading"
-        className="rounded-xl border border-dashed border-ink-300 bg-ink-100/65 p-4 sm:p-5"
+        className="min-w-0 rounded-xl border border-dashed border-ink-300 bg-ink-50/80 p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2
               id="zone-policy-heading"
-              className="flex flex-wrap items-center gap-2 text-[15.5px] font-semibold tracking-[-0.01em] text-ink-800"
+              className="flex flex-wrap items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink-800"
             >
               <Info className="h-4 w-4 shrink-0 text-ink-600" aria-hidden="true" />
               General {report.nextYear} CMS Policy Reminders
@@ -437,10 +443,10 @@ export function Readiness2027({ report, data, parsed }: Readiness2027Props) {
             Not computed from fetched data
           </span>
         </div>
-        <p className="mt-1.5 max-w-[82ch] text-[11.5px] leading-relaxed text-ink-600 text-pretty">
+        <p className="mt-2 max-w-[82ch] text-[11.5px] leading-relaxed text-ink-600 text-pretty">
           These notes are general reminders rather than snapshot facts. Verify against the current CMS Final Rule before updating clinical workflows.
         </p>
-        <ul className="mt-3 grid gap-2 md:grid-cols-2">
+        <ul className="mt-3 divide-y divide-rule-soft border-t border-rule">
           {policyFlags.map((flag) => (
             <FlagCard key={flag.code} flag={flag} muted />
           ))}

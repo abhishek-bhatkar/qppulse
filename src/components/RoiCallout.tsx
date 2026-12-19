@@ -1,12 +1,13 @@
 import { ArrowRight, CheckCircle2, Sparkles } from 'lucide-react'
 import type { RoiEntry, RoiSummary, ScoreResult, SimulationResult } from '../core/types'
-import { fmtNumber, fmtPoints } from '../lib/format'
+import { fmtComposite, fmtNumber, fmtPoints } from '../lib/format'
 
 interface RoiCalloutProps {
   roi: RoiSummary
   score: ScoreResult
   simulation: SimulationResult
   onApply: (scoreKey: string, additionalClosures: number) => void
+  onHighlightMeasure?: (scoreKey: string | null) => void
 }
 
 function actionFor(entry: RoiEntry): { closures: number | null; delta: number | null } {
@@ -16,24 +17,40 @@ function actionFor(entry: RoiEntry): { closures: number | null; delta: number | 
   return { closures: entry.closuresForHalfPoint, delta: entry.compositeDeltaAtHalfPoint }
 }
 
-export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps) {
+export function RoiCallout({
+  roi,
+  score,
+  simulation,
+  onApply,
+  onHighlightMeasure,
+}: RoiCalloutProps) {
   const best = roi.best
 
   if (!best) {
     return (
-      <section className="card flex items-start gap-3 p-4" aria-labelledby="roi-heading">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-care-200 bg-care-50 text-care-600">
-          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-        </div>
-        <div className="min-w-0">
-          <span className="pill-clinical">
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
-            Highest-ROI Opportunity
-          </span>
-          <h2 id="roi-heading" className="mt-1.5 text-[14px] font-semibold text-ink-900">
-            No remaining gap moves the composite
-          </h2>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-ink-600">{roi.bestReason}</p>
+      <section
+        className="card stage-in relative min-w-0 overflow-hidden p-4 sm:p-5"
+        style={{ animationDelay: '60ms' }}
+        aria-labelledby="roi-heading"
+      >
+        <div className="absolute inset-x-0 top-0 h-[3px] bg-clinical-700" aria-hidden="true" />
+        <div className="flex items-start gap-3 pt-1">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-care-50 text-care-700">
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <span className="pill-clinical">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              Highest-ROI Opportunity
+            </span>
+            <h2
+              id="roi-heading"
+              className="mt-2 font-display text-[20px] font-medium leading-snug tracking-[-0.015em] text-ink-900"
+            >
+              No remaining gap moves the composite
+            </h2>
+            <p className="mt-1 text-[12px] leading-relaxed text-ink-600">{roi.bestReason}</p>
+          </div>
         </div>
       </section>
     )
@@ -58,13 +75,12 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
 
   return (
     <section
-      className={`card relative overflow-hidden p-4 ${
-        crossesCliff ? 'border-care-300' : 'border-clinical-200'
-      }`}
+      className="card stage-in relative min-w-0 overflow-hidden p-4 sm:p-5"
+      style={{ animationDelay: '60ms' }}
       aria-labelledby="roi-heading"
     >
       <div
-        className={`absolute inset-x-0 top-0 h-[3px] ${crossesCliff ? 'bg-care-500' : 'bg-clinical-600'}`}
+        className={`absolute inset-x-0 top-0 h-[3px] ${crossesCliff ? 'bg-care-600' : 'bg-clinical-700'}`}
         aria-hidden="true"
       />
 
@@ -82,38 +98,59 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
 
       <h2
         id="roi-heading"
-        className="mt-2.5 text-[15px] font-bold leading-snug tracking-[-0.015em] text-ink-900 tabular-nums"
+        className="mt-3 font-display text-[21px] font-medium leading-[1.15] tracking-[-0.015em] text-ink-900 tabular-nums sm:text-[23px]"
       >
-        Close {closures} gap{closures === 1 ? '' : 's'} on Measure {best.measureId ?? '—'}{' '}
-        <span className="text-care-700">→ +{fmtNumber(delta, 1)} pts</span>
-        {crossesCliff ? (
-          <span className="ml-1.5 inline-flex items-center rounded bg-care-600 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-white">
-            Crosses {fmtNumber(score.threshold, 1)} SAFE
-          </span>
-        ) : null}
+        Close {closures} gap{closures === 1 ? '' : 's'} on Measure{' '}
+        <span className="font-semibold">{best.measureId ?? '—'}</span>
       </h2>
 
-      <p className="mt-1 text-[12px] leading-snug text-ink-600 text-pretty" title={best.title}>
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums ${
+            crossesCliff
+              ? 'border-care-200 bg-care-50 text-care-800'
+              : 'border-rule bg-ink-50 text-ink-700'
+          }`}
+        >
+          {fmtComposite(score.compositeScore)}
+          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          {fmtComposite(preview)}
+          {crossesCliff ? (
+            <span>· Crosses {fmtNumber(score.threshold, 1)} SAFE</span>
+          ) : (
+            <span>· projected</span>
+          )}
+        </span>
+        <span className="font-mono text-[11px] font-semibold text-ink-700 tabular-nums">
+          +{fmtNumber(delta, 1)} pts
+        </span>
+      </div>
+
+      <p className="mt-2 text-[11.5px] leading-snug text-ink-600 text-pretty" title={best.title}>
         {best.title} ·{' '}
         <span className="whitespace-nowrap tabular-nums">
           {fmtPoints(best.basePoints)} → {fmtPoints(best.maxPoints)} raw pts avail.
         </span>
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2.5">
+      <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          className={crossesCliff ? 'btn-emerald' : 'btn-primary'}
+          className={`group ${crossesCliff ? 'btn-emerald' : 'btn-primary'} px-3.5 py-2 text-[12.5px]`}
           onClick={() => onApply(best.scoreKey, closures)}
+          onMouseEnter={() => onHighlightMeasure?.(best.scoreKey)}
+          onMouseLeave={() => onHighlightMeasure?.(null)}
+          onFocus={() => onHighlightMeasure?.(best.scoreKey)}
+          onBlur={() => onHighlightMeasure?.(null)}
           disabled={closures <= 0 || delta <= 0}
         >
           <span>
             Apply Fix ({closures} gap{closures === 1 ? '' : 's'})
           </span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
-            {fmtNumber(preview, 1)}
-          </span>
+          <ArrowRight
+            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         </button>
         {currentApplied > 0 ? (
           <span className="text-[11px] font-medium text-ink-500 tabular-nums">
@@ -123,13 +160,13 @@ export function RoiCallout({ roi, score, simulation, onApply }: RoiCalloutProps)
       </div>
 
       {runnerUp ? (
-        <p className="mt-2.5 flex items-center justify-between gap-2 border-t border-ink-100 pt-2 text-[11px] text-ink-500">
+        <p className="mt-3.5 flex items-center justify-between gap-2 border-t border-rule-soft pt-2.5 text-[11px] text-ink-600">
           <span
             className="min-w-0 truncate"
             title={`Next: ${runnerUp.measureId ?? '—'} ${runnerUp.title}`}
           >
-            Next:{' '}
-            <span className="font-mono font-semibold text-ink-700">{runnerUp.measureId ?? '—'}</span>{' '}
+            <span className="font-medium text-ink-500">Next:</span>{' '}
+            <span className="font-mono font-semibold text-ink-800">{runnerUp.measureId ?? '—'}</span>{' '}
             {runnerUp.title}
           </span>
           <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-ink-700 tabular-nums">

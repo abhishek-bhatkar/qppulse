@@ -1,6 +1,7 @@
 import { CircleDollarSign } from 'lucide-react'
 import type { ScoreResult } from '../core/types'
 import { fmtSignedPercent, fmtSignedUsd, fmtUsd } from '../lib/format'
+import { useAnimatedNumber } from '../lib/useAnimatedNumber'
 
 interface RevenueEstimatorProps {
   score: ScoreResult
@@ -17,6 +18,7 @@ const PRESETS = [
 export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: RevenueEstimatorProps) {
   const adjustment = score.paymentAdjustmentPercent
   const annualImpact = (partBRevenue * adjustment) / 100
+  const animatedImpact = useAnimatedNumber(annualImpact)
   const clamped = Math.max(-9, Math.min(9, adjustment))
   const position = 50 + (clamped / 9) * 50
   const barWidth = Math.abs(position - 50)
@@ -24,7 +26,11 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
   const positive = adjustment >= 0
 
   return (
-    <section className="card p-4" aria-labelledby="revenue-heading">
+    <section
+      className="card stage-in min-w-0 p-4 sm:p-5"
+      style={{ animationDelay: '120ms' }}
+      aria-labelledby="revenue-heading"
+    >
       <div className="flex items-center justify-between gap-2">
         <h2 id="revenue-heading" className="card-title">
           <CircleDollarSign className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
@@ -39,16 +45,16 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         </span>
       </div>
 
-      <div className="mt-2 flex items-baseline justify-between gap-3">
-        <div>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0">
           <p
-            className={`status-transition font-mono text-[24px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
+            className={`status-transition font-mono text-[26px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
               positive ? 'text-care-700' : 'text-alert-700'
             }`}
           >
-            {fmtSignedUsd(annualImpact)}
+            {fmtSignedUsd(animatedImpact)}
           </p>
-          <p className="mt-1 text-[11px] text-ink-500">
+          <p className="mt-1.5 text-[11px] text-ink-500">
             est. annual impact on {fmtUsd(partBRevenue)}
           </p>
         </div>
@@ -62,10 +68,10 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
                 type="button"
                 aria-pressed={active}
                 onClick={() => onPartBRevenueChange(preset.value)}
-                className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold transition-colors tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-1 ${
+                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 ${
                   active
-                    ? 'border-ink-900 bg-ink-900 text-white'
-                    : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:text-ink-900'
+                    ? 'border-clinical-700 bg-clinical-700 text-white'
+                    : 'border-rule bg-white text-ink-600 hover:border-ink-300 hover:text-ink-900'
                 }`}
               >
                 {preset.label}
@@ -75,11 +81,11 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         </div>
       </div>
 
-      <div className="mt-2.5 flex items-center gap-2">
+      <div className="mt-3 flex items-center gap-2">
         <label htmlFor="part-b-revenue" className="sr-only">
           Annual Medicare Part B payments subject to MIPS
         </label>
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px] font-semibold text-ink-500">
             $
           </span>
@@ -97,14 +103,14 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         <span className="shrink-0 text-[10.5px] font-medium text-ink-500">Part B / yr</span>
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3.5">
         <div className="relative h-1.5 rounded-full bg-ink-100" aria-hidden="true">
           <div className="absolute left-1/2 top-[-2px] h-2.5 w-px -translate-x-1/2 bg-ink-400" />
           {barWidth > 0.2 ? (
             positive ? (
               <div className="absolute left-1/2 top-0 h-1.5 w-1/2 overflow-hidden">
                 <div
-                  className="bar-segment h-full w-full origin-left rounded-r-full bg-care-500"
+                  className="bar-segment h-full w-full origin-left rounded-r-full bg-care-600"
                   style={{ transform: `scaleX(${barScale})` }}
                 />
               </div>
@@ -118,14 +124,14 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
             )
           ) : null}
         </div>
-        <div className="mt-1 flex justify-between font-mono text-[9.5px] text-ink-500 tabular-nums">
+        <div className="mt-1.5 flex justify-between font-mono text-[9.5px] text-ink-500 tabular-nums">
           <span>−9%</span>
           <span className="font-sans font-medium text-ink-600">0% at {score.threshold.toFixed(1)}</span>
           <span>+9%</span>
         </div>
       </div>
 
-      <p className="mt-1.5 text-[10.5px] leading-snug text-ink-500">
+      <p className="mt-2 text-[10.5px] leading-snug text-ink-500">
         Illustrative estimate only — actual CMS adjustments depend on budget neutrality and eligibility rules.
       </p>
     </section>

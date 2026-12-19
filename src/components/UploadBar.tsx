@@ -12,7 +12,7 @@ interface SampleSwitcherProps {
 const dotClass: Record<string, string> = {
   amber: 'bg-amber-500',
   alert: 'bg-alert-500',
-  care: 'bg-care-500',
+  care: 'bg-care-600',
 }
 
 export function SampleSwitcher({
@@ -25,7 +25,7 @@ export function SampleSwitcher({
     <div
       role="group"
       aria-label="Synthetic QRDA-III sample files"
-      className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-ink-200 bg-ink-100/80 p-0.5 sm:flex-nowrap"
+      className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-rule bg-ink-50 p-0.5 sm:flex-nowrap"
     >
       {SAMPLE_FILES.map((sample) => {
         const active = activeSampleId === sample.id
@@ -40,8 +40,8 @@ export function SampleSwitcher({
             onClick={() => onSampleSelected(sample.id)}
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait ${
               active
-                ? 'bg-white font-semibold text-ink-900 shadow-sm'
-                : 'text-ink-600 hover:bg-white/60 hover:text-ink-900'
+                ? 'bg-white font-semibold text-ink-900 ring-1 ring-rule'
+                : 'text-ink-600 hover:bg-white/70 hover:text-ink-900'
             }`}
           >
             {busy ? (
@@ -108,7 +108,7 @@ export function WorkspaceDropOverlay({ visible }: { visible: boolean }) {
       className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-ink-900/25 p-6 backdrop-blur-[2px]"
       aria-hidden="true"
     >
-      <div className="flex max-w-md flex-col items-center rounded-2xl border-2 border-dashed border-clinical-500 bg-white px-10 py-8 text-center shadow-xl">
+      <div className="flex max-w-md flex-col items-center rounded-2xl border-2 border-dashed border-clinical-600 bg-white px-10 py-8 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-clinical-50 text-clinical-700">
           <Upload className="h-6 w-6" />
         </div>

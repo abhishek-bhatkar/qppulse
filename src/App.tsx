@@ -11,6 +11,7 @@ import {
 } from 'react'
 import {
   ChartBar,
+  Check,
   CircleX,
   ClipboardCheck,
   Download,
@@ -70,32 +71,33 @@ function QppulseMark() {
       className="h-8 w-8 shrink-0"
       aria-hidden="true"
     >
-      <rect width="32" height="32" rx="8" fill="#0F4C5C" />
+      <rect width="32" height="32" rx="8" fill="#0A4650" />
       <path
         d="M5 17.5h4.2l2.3-6.5 3.6 11 2.9-7.5 1.9 3H27"
-        stroke="#6EE7B7"
-        strokeWidth="2.4"
+        stroke="#ECF7F3"
+        strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle cx="27" cy="17.5" r="1.4" fill="#ECF7F3" />
     </svg>
   )
 }
 
 function ChartSkeleton() {
   return (
-    <div className="card animate-pulse p-4" aria-hidden="true">
+    <div className="card animate-pulse p-4 sm:p-5" aria-hidden="true">
       <div className="flex h-5 items-center justify-between gap-2">
         <div className="h-3 w-28 rounded bg-ink-200" />
-        <div className="h-4 w-16 rounded-full bg-ink-100" />
+        <div className="h-4 w-20 rounded-full bg-ink-100" />
       </div>
-      <div className="mt-2 flex h-[144px] w-full flex-col justify-around py-2">
+      <div className="mt-3 flex h-[144px] w-full flex-col justify-around py-2">
         <div className="h-3 w-5/6 rounded bg-ink-100" />
         <div className="h-3 w-4/5 rounded bg-ink-100" />
         <div className="h-3 w-3/5 rounded bg-ink-100" />
         <div className="h-3 w-4/6 rounded bg-ink-100" />
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-ink-100 pt-2.5">
+      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-rule-soft pt-3">
         <div className="h-4 rounded bg-ink-100" />
         <div className="h-4 rounded bg-ink-100" />
         <div className="h-4 rounded bg-ink-100" />
@@ -128,9 +130,19 @@ export default function App() {
   const [adjustments, setAdjustments] = useState<SimulationAdjustment>({})
   const [options, setOptions] = useState<ScoringOptions>(() => defaultOptions())
   const [partBRevenue, setPartBRevenue] = useState(DEFAULT_PART_B_REVENUE)
+  const [highlightedMeasure, setHighlightedMeasure] = useState<string | null>(null)
+  const [exported, setExported] = useState(false)
 
   const requestRef = useRef(0)
   const dragDepthRef = useRef(0)
+  const exportTimerRef = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current)
+    },
+    [],
+  )
 
   /* ----------------------------- Initial load ----------------------------- */
 
@@ -381,6 +393,10 @@ export default function App() {
 
   const handleResetAdjustments = useCallback(() => setAdjustments({}), [])
 
+  const handleHighlightMeasure = useCallback((scoreKey: string | null) => {
+    setHighlightedMeasure(scoreKey)
+  }, [])
+
   const handleOptionsChange = useCallback((patch: Partial<ScoringOptions>) => {
     setOptions((prev) => ({ ...prev, ...patch }))
   }, [])
@@ -415,6 +431,12 @@ export default function App() {
     anchor.click()
     anchor.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setExported(true)
+    if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current)
+    exportTimerRef.current = window.setTimeout(() => {
+      setExported(false)
+      exportTimerRef.current = null
+    }, 2000)
   }, [data, parsed, simulation, roi, source, findings, readiness, options, partBRevenue])
 
   /* -------------------------------- Render --------------------------------- */
@@ -433,8 +455,8 @@ export default function App() {
       <Banner />
 
       {/* Compact sticky workspace header */}
-      <header className="sticky top-0 z-40 border-b border-ink-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-rule bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-10">
           <div className="flex min-w-0 items-center gap-2.5">
             <QppulseMark />
             <div className="flex items-baseline gap-2">
@@ -442,7 +464,7 @@ export default function App() {
                 QPPulse
               </h1>
               {meta ? (
-                <span className="hidden rounded-md border border-clinical-200 bg-clinical-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-clinical-700 sm:inline">
+                <span className="hidden rounded-md border border-rule bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 sm:inline">
                   PY {meta.measureYear}
                 </span>
               ) : null}
@@ -470,27 +492,31 @@ export default function App() {
               className="btn-primary whitespace-nowrap"
               onClick={handleExport}
               disabled={!canExport}
-              aria-label="Export Action Plan (.md)"
+              aria-label={exported ? 'Action plan saved' : 'Export Action Plan (.md)'}
               title={
                 canExport
                   ? 'Download a Markdown action plan for the current simulation'
                   : 'Load a parsable QRDA-III file to export'
               }
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Export Action Plan</span>
-              <span className="sm:hidden">Export</span>
+              {exported ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">{exported ? 'Saved' : 'Export Action Plan'}</span>
+              <span className="sm:hidden">{exported ? 'Saved' : 'Export'}</span>
               <span className="rounded bg-white/15 px-1 py-0.5 font-mono text-[10px]">.md</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 px-4 py-4 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-5 px-4 py-5 sm:px-6 lg:px-10">
         {uploadError ? (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-lg border border-alert-200 bg-alert-50 px-3.5 py-2 text-[12px] font-medium text-alert-800"
+            className="flex items-center justify-between gap-3 rounded-lg border border-alert-200 bg-alert-50 px-3.5 py-2.5 text-[12px] font-medium text-alert-800"
           >
             <span>{uploadError}</span>
             <button
@@ -506,19 +532,19 @@ export default function App() {
 
         {loading ? (
           <section className="card flex items-center gap-3 p-6" aria-live="polite">
-            <LoaderCircle className="h-5 w-5 animate-spin text-clinical-600" aria-hidden="true" />
+            <LoaderCircle className="h-5 w-5 animate-spin text-clinical-700" aria-hidden="true" />
             <div>
               <p className="text-[13.5px] font-semibold text-ink-900">
                 Loading CMS eCQM benchmark snapshot…
               </p>
-              <p className="mt-0.5 text-[12px] text-ink-500">
+              <p className="mt-0.5 text-[12px] text-ink-600">
                 Static local data — XML stays strictly in your browser.
               </p>
             </div>
           </section>
         ) : dataError || !data || !meta ? (
           <section className="card border-alert-200 p-6" role="alert">
-            <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink-900">
+            <h2 className="font-display text-[22px] font-medium leading-snug tracking-[-0.015em] text-ink-900">
               QPPulse could not load its CMS snapshot
             </h2>
             <p className="mt-1.5 max-w-[78ch] text-[12.5px] text-ink-600">
@@ -540,17 +566,17 @@ export default function App() {
           </section>
         ) : !source || !parsed ? (
           <section className="card flex items-center gap-3 p-6" aria-live="polite">
-            <LoaderCircle className="h-5 w-5 animate-spin text-clinical-600" aria-hidden="true" />
+            <LoaderCircle className="h-5 w-5 animate-spin text-clinical-700" aria-hidden="true" />
             <p className="text-[13px] font-semibold text-ink-900">Waiting for a QRDA-III file…</p>
           </section>
         ) : (
           <>
-            {/* Clean segmented tab bar with live badges */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            {/* Refined segmented tab bar with live badges */}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div
                 role="tablist"
                 aria-label="QPPulse views"
-                className="inline-flex w-full flex-wrap gap-0.5 rounded-lg border border-ink-200 bg-ink-100/80 p-0.5 sm:w-auto sm:flex-nowrap"
+                className="inline-flex w-full flex-wrap gap-0.5 rounded-lg border border-rule bg-ink-50/80 p-0.5 sm:w-auto sm:flex-nowrap"
               >
                 {TABS.map((tab) => {
                   const active = activeTab === tab.id
@@ -563,22 +589,22 @@ export default function App() {
                   if (tab.id === 'precheck') {
                     badge =
                       findingSummary.fail > 0 ? (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-alert-600 px-1 text-[10px] font-bold text-white tabular-nums">
+                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-alert-600 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
                           {findingSummary.fail}
                         </span>
                       ) : findingSummary.warn > 0 ? (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 text-[10px] font-bold text-white tabular-nums">
+                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
                           {findingSummary.warn}
                         </span>
                       ) : null
                   } else if (tab.id === 'readiness' && readiness) {
                     badge =
                       readiness.removedInSample.length > 0 ? (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 text-[10px] font-bold text-white tabular-nums">
+                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
                           {readiness.removedInSample.length}
                         </span>
                       ) : (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-clinical-100 px-1 text-[10px] font-bold text-clinical-700 tabular-nums">
+                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-clinical-100 px-1 font-mono text-[10px] font-bold text-clinical-700 tabular-nums">
                           {readiness.sampleImpact.length}
                         </span>
                       )
@@ -606,9 +632,9 @@ export default function App() {
                         setActiveTab(next.id)
                         document.getElementById(`tab-${next.id}`)?.focus()
                       }}
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-semibold transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
                         active
-                          ? 'bg-white text-ink-900 shadow-sm'
+                          ? 'bg-white font-semibold text-ink-900 ring-1 ring-rule'
                           : 'text-ink-600 hover:bg-white/60 hover:text-ink-900'
                       }`}
                     >
@@ -624,11 +650,11 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2 text-[11px] text-ink-600">
-                <span className="h-1.5 w-1.5 rounded-full bg-care-500" aria-hidden="true" />
+                <span className="h-1.5 w-1.5 rounded-full bg-care-600" aria-hidden="true" />
                 <span className="max-w-[240px] truncate font-mono font-medium text-ink-700" title={source.name}>
                   {source.name}
                 </span>
-                <span className="text-ink-300" aria-hidden="true">·</span>
+                <span className="text-ink-400" aria-hidden="true">·</span>
                 <span className="tabular-nums">
                   {parsed.ok ? `${parsed.measures.length} measures · local` : 'parse error'}
                 </span>
@@ -645,11 +671,11 @@ export default function App() {
                 !parsed.ok ? (
                   <section className="card border-alert-200 p-5 sm:p-6" role="alert">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-alert-100 text-alert-700">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-alert-50 text-alert-700">
                         <CircleX className="h-5 w-5" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <h2 className="text-[18px] font-bold leading-snug tracking-[-0.015em] text-ink-900 text-pretty">
+                        <h2 className="text-pretty font-display text-[22px] font-medium leading-snug tracking-[-0.015em] text-ink-900 sm:text-[25px]">
                           {parsed.error?.message ?? 'The XML is not well-formed.'}
                         </h2>
                         <p className="mt-1.5">
@@ -687,7 +713,7 @@ export default function App() {
                     </div>
                   </section>
                 ) : simulation && roi ? (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     {parsed.measures.length === 0 ? (
                       <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-900">
                         <strong className="font-semibold">No eCQM measure organizers found.</strong>{' '}
@@ -711,6 +737,7 @@ export default function App() {
                           score={simulation.score}
                           simulation={simulation}
                           onApply={handleApplyRoi}
+                          onHighlightMeasure={handleHighlightMeasure}
                         />
                         <RevenueEstimator
                           score={simulation.score}
@@ -721,15 +748,15 @@ export default function App() {
                     </div>
 
                     {/* Main 2-column Simulator Body: Measures (~68%) + Sticky Right Rail (~32%) */}
-                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start">
-                      <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-4">
+                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start">
+                      <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-5">
                         <div className="flex flex-wrap items-center justify-between gap-2.5">
                           <h2
                             id="measure-grid-heading"
-                            className="flex items-center gap-2 text-[16.5px] font-bold tracking-[-0.015em] text-ink-900"
+                            className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-ink-900"
                           >
                             <SlidersHorizontal
-                              className="h-4 w-4 shrink-0 text-clinical-600"
+                              className="h-4 w-4 shrink-0 text-clinical-700"
                               aria-hidden="true"
                             />
                             Simulate patient care-gap closures
@@ -754,20 +781,20 @@ export default function App() {
                         </div>
 
                         {/* Top 6 Scoring Measures */}
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2 border-b border-ink-200 pb-1.5">
-                            <h3 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.06em] text-ink-800">
-                              <span className="h-2 w-2 rounded-full bg-ink-900" aria-hidden="true" />
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2 border-b border-rule pb-2">
+                            <h3 className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-800">
+                              <span className="h-1.5 w-1.5 rounded-full bg-ink-900" aria-hidden="true" />
                               Top 6 Scoring Measures
-                              <span className="rounded bg-ink-200/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-700 tabular-nums">
+                              <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
                                 {topSixMeasures.length}
                               </span>
                             </h3>
-                            <span className="font-mono text-[11.5px] font-semibold text-ink-700 tabular-nums">
+                            <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
                               {fmtPoints(simulation.score.qualityRawPoints)} / {simulation.score.qualityMaxPoints} raw pts
                             </span>
                           </div>
-                          <div className="grid gap-3 md:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                             {topSixMeasures.map((measure) => (
                               <MeasureCard
                                 key={measure.scoreKey}
@@ -775,6 +802,7 @@ export default function App() {
                                 baseline={baselineByKey.get(measure.scoreKey) ?? measure}
                                 roiEntry={roiByKey.get(measure.scoreKey)}
                                 isBestRoi={roi.best?.scoreKey === measure.scoreKey}
+                                highlighted={highlightedMeasure === measure.scoreKey}
                                 percentiles={getPercentiles(measure.uuid)}
                                 measureYear={meta.measureYear}
                                 completenessThreshold={meta.dataCompletenessThreshold}
@@ -786,20 +814,20 @@ export default function App() {
 
                         {/* Excluded / Benchmarked Out */}
                         {excludedMeasures.length > 0 ? (
-                          <div className="space-y-2.5 pt-2">
-                            <div className="flex items-center justify-between gap-2 border-b border-dashed border-ink-300 pb-1.5">
-                              <h3 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.06em] text-ink-600">
-                                <span className="h-2 w-2 rounded-full bg-ink-300" aria-hidden="true" />
+                          <div className="space-y-3 pt-1">
+                            <div className="flex items-center justify-between gap-2 border-b border-dashed border-ink-300 pb-2">
+                              <h3 className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-600">
+                                <span className="h-1.5 w-1.5 rounded-full bg-ink-300" aria-hidden="true" />
                                 Excluded / Benchmarked Out
                                 <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
                                   {excludedMeasures.length}
                                 </span>
                               </h3>
-                              <span className="text-[11px] text-ink-600">
+                              <span className="text-[11px] text-ink-500">
                                 Can swap into Top 6 when score improves
                               </span>
                             </div>
-                            <div className="grid gap-3 md:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                               {excludedMeasures.map((measure) => (
                                 <MeasureCard
                                   key={measure.scoreKey}
@@ -807,6 +835,7 @@ export default function App() {
                                   baseline={baselineByKey.get(measure.scoreKey) ?? measure}
                                   roiEntry={roiByKey.get(measure.scoreKey)}
                                   isBestRoi={roi.best?.scoreKey === measure.scoreKey}
+                                  highlighted={highlightedMeasure === measure.scoreKey}
                                   percentiles={getPercentiles(measure.uuid)}
                                   measureYear={meta.measureYear}
                                   completenessThreshold={meta.dataCompletenessThreshold}
@@ -819,7 +848,7 @@ export default function App() {
                       </section>
 
                       {/* Sticky right rail: Scenario Controls + Lazy-loaded CategoryChart */}
-                      <aside className="space-y-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-88px)] xl:overflow-y-auto xl:pr-1">
+                      <aside className="min-w-0 space-y-4 xl:sticky xl:top-[68px] xl:max-h-[calc(100vh-84px)] xl:overflow-y-auto xl:pr-1">
                         <ScenarioControls
                           options={options}
                           meta={meta}
@@ -844,7 +873,7 @@ export default function App() {
                 <Readiness2027 report={readiness} data={data} parsed={parsed} />
               ) : (
                 <section className="card p-5">
-                  <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink-900">
+                  <h2 className="font-display text-[22px] font-medium tracking-[-0.015em] text-ink-900">
                     No parsed measures to compare
                   </h2>
                   <p className="mt-1 max-w-[78ch] text-[12.5px] leading-relaxed text-ink-600">

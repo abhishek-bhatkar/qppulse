@@ -77,99 +77,99 @@ export function PercentileBar({
 
   const markerColor = inTopDecile
     ? isCapped
-      ? '#D97706'
-      : '#059669'
+      ? '#B36B00'
+      : '#0A7A58'
     : inFloor
-      ? '#DC2626'
-      : '#0F4C5C'
+      ? '#C43D2C'
+      : '#0A4650'
 
   return (
-    <div className="mt-2.5">
+    <div className="mt-2.5 min-w-0">
       <div
         className="relative -mx-2 h-5 overflow-hidden px-2"
         role="img"
         aria-label={`Benchmark range ${fmtShortPct(minDom)} to ${fmtShortPct(maxDom)}. p10 ${fmtShortPct(p10)}, p50 ${p50 !== null ? fmtShortPct(p50) : 'n/a'}, p90 ${fmtShortPct(p90)}. Current rate ${safeCurrentRate !== null ? `${safeCurrentRate.toFixed(2)}%` : 'unavailable'}.`}
       >
         <div className="relative h-full w-full">
-        {/* Track base */}
-        <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-ink-100 ring-1 ring-inset ring-ink-200/70">
-          {/* Floor zone */}
-          {floorWidth > 0.3 ? (
-            <div
-              className="absolute inset-y-0 bg-alert-100"
-              style={{ left: `${floorLeft}%`, width: `${floorWidth}%` }}
-            />
-          ) : null}
-          {/* Deciles 1..9 span */}
-          {bandWidth > 0.3 ? (
-            <div
-              className="absolute inset-y-0 bg-clinical-100/80"
-              style={{ left: `${bandLeft}%`, width: `${bandWidth}%` }}
-            />
-          ) : null}
-          {/* Decile 10 zone */}
-          {d10Width > 0.3 ? (
-            <div
-              className={`absolute inset-y-0 ${isCapped ? 'bg-amber-200/80' : 'bg-care-200/85'}`}
-              style={{ left: `${d10Left}%`, width: `${d10Width}%` }}
-            />
-          ) : null}
-        </div>
+          {/* Track base */}
+          <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-ink-100 ring-1 ring-inset ring-rule">
+            {/* Floor zone */}
+            {floorWidth > 0.3 ? (
+              <div
+                className="absolute inset-y-0 bg-alert-100"
+                style={{ left: `${floorLeft}%`, width: `${floorWidth}%` }}
+              />
+            ) : null}
+            {/* Deciles 2..9 span */}
+            {bandWidth > 0.3 ? (
+              <div
+                className="absolute inset-y-0 bg-clinical-50"
+                style={{ left: `${bandLeft}%`, width: `${bandWidth}%` }}
+              />
+            ) : null}
+            {/* Decile 10 zone */}
+            {d10Width > 0.3 ? (
+              <div
+                className={`absolute inset-y-0 ${isCapped ? 'bg-amber-100' : 'bg-care-100'}`}
+                style={{ left: `${d10Left}%`, width: `${d10Width}%` }}
+              />
+            ) : null}
+          </div>
 
-        {/* Decile ticks (p10..p90) */}
-        {DECILE_KEYS.map((key) => {
-          const anchor = val(percentiles, key)
-          if (anchor === null) return null
-          const x = toPct(anchor)
-          const major = key === 10 || key === 50 || key === 90
-          return (
-            <span
-              key={key}
-              className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-                major ? 'h-3.5 w-[1.5px] bg-ink-500/70' : 'h-2 w-px bg-ink-400/50'
-              }`}
-              style={{ left: `${x}%` }}
+          {/* Decile ticks (p10..p90) */}
+          {DECILE_KEYS.map((key) => {
+            const anchor = val(percentiles, key)
+            if (anchor === null) return null
+            const x = toPct(anchor)
+            const major = key === 10 || key === 50 || key === 90
+            return (
+              <span
+                key={key}
+                className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                  major ? 'h-3.5 w-[1.5px] bg-ink-500/70' : 'h-2 w-px bg-ink-400/50'
+                }`}
+                style={{ left: `${x}%` }}
+                aria-hidden="true"
+              />
+            )
+          })}
+
+          {/* Simulated delta connector */}
+          {hasDelta && curPos !== null && basePos !== null ? (
+            <div
+              className="pointer-events-none absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-care-600/70"
+              style={{
+                left: `${Math.min(curPos, basePos)}%`,
+                width: `${Math.abs(curPos - basePos)}%`,
+              }}
               aria-hidden="true"
             />
-          )
-        })}
+          ) : null}
 
-        {/* Simulated delta connector */}
-        {hasDelta && curPos !== null && basePos !== null ? (
-          <div
-            className="pointer-events-none absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-care-500/80"
-            style={{
-              left: `${Math.min(curPos, basePos)}%`,
-              width: `${Math.abs(curPos - basePos)}%`,
-            }}
-            aria-hidden="true"
-          />
-        ) : null}
-
-        {/* Baseline ghost marker */}
-        {hasDelta && basePos !== null && safeBaselineRate !== null ? (
-          <span
-            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-500 bg-white/95 shadow-sm"
-            style={{ left: `${basePos}%` }}
-            title={`Baseline: ${safeBaselineRate.toFixed(2)}%`}
-            aria-hidden="true"
-          />
-        ) : null}
-
-        {/* Current rate marker */}
-        {curPos !== null && safeCurrentRate !== null ? (
-          <span
-            className="pointer-events-none absolute inset-0 transition-transform duration-150 ease-out"
-            style={{ transform: `translateX(${curPos}%)` }}
-            aria-hidden="true"
-          >
+          {/* Baseline ghost marker */}
+          {hasDelta && basePos !== null && safeBaselineRate !== null ? (
             <span
-              className="pointer-events-auto absolute left-0 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_3px_rgba(15,23,42,0.35)]"
-              style={{ backgroundColor: markerColor }}
-              title={`Current: ${safeCurrentRate.toFixed(2)}%`}
+              className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-500 bg-white"
+              style={{ left: `${basePos}%` }}
+              title={`Baseline: ${safeBaselineRate.toFixed(2)}%`}
+              aria-hidden="true"
             />
-          </span>
-        ) : null}
+          ) : null}
+
+          {/* Current rate marker */}
+          {curPos !== null && safeCurrentRate !== null ? (
+            <span
+              className="pointer-events-none absolute inset-0 transition-transform duration-150 ease-out"
+              style={{ transform: `translateX(${curPos}%)` }}
+              aria-hidden="true"
+            >
+              <span
+                className="pointer-events-auto absolute left-0 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white ring-1 ring-ink-900/25"
+                style={{ backgroundColor: markerColor }}
+                title={`Current: ${safeCurrentRate.toFixed(2)}%`}
+              />
+            </span>
+          ) : null}
         </div>
       </div>
 
