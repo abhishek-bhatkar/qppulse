@@ -132,6 +132,25 @@ function numberMatch(pattern: RegExp, text: string): string | null {
   return match ? match[1] : null
 }
 
+const PROGRAM_LABELS: Record<string, string> = {
+  MIPS: 'MIPS',
+  MIPS_INDIV: 'MIPS Individual',
+  MIPS_GROUP: 'MIPS Group',
+  MIPS_VIRTUALGROUP: 'MIPS Virtual Group',
+  MIPS_APMENTITY: 'MIPS APM Entity',
+  MIPS_SUBGROUP: 'MIPS Subgroup',
+  MIPS_APP1_INDIV: 'APP Individual',
+  MIPS_APP1_GROUP: 'APP Group',
+  MIPS_APP1_APMENTITY: 'APP APM Entity',
+  APP_PLUS_INDIV: 'APP Plus Individual',
+  APP_PLUS_GROUP: 'APP Plus Group',
+  APP_PLUS_APMENTITY: 'APP Plus APM Entity',
+}
+
+function programNameLabel(raw: string): string {
+  return PROGRAM_LABELS[raw.toUpperCase()] ?? raw
+}
+
 export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
   const rawDetail = finding.detail
   const base = { ...finding, rawDetail }
@@ -188,6 +207,12 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
         'The file identifies itself as a CMS QRDA-III report.',
         'No action needed.',
       )
+    case 'QRDA3_TEMPLATE_LEGACY':
+      return clear(
+        'File uses an older QRDA-III format',
+        'This file uses an earlier CMS QRDA-III report version instead of the 2026 version.',
+        'Ask your EHR vendor to export the report using the 2026 CMS QRDA-III format.',
+      )
     case 'QRDA3_TEMPLATE_MISSING':
       return clear(
         'QRDA-III document template is missing',
@@ -233,8 +258,44 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
         'Copy the 15-character CMS EHR Certification ID exactly as issued.',
       )
     }
-    case 'EHR_CERT_ID_PRESENT':
-      return clear('EHR Certification ID is present', rawDetail, 'No action needed.')
+    case 'PROGRAM_NAME_PRESENT': {
+      const raw = finding.detail.match(/programName=(.+?)\.?$/)?.[1] ?? ''
+      return clear(
+        'Reporting program is listed',
+        raw ? `Listed as ${programNameLabel(raw)}.` : 'The file lists a valid CMS 2026 reporting program.',
+        'No action needed.',
+      )
+    }
+    case 'PROGRAM_NAME_MISSING':
+      return clear(
+        'Reporting program is missing',
+        'CMS requires your reporting program (such as MIPS Individual or Group) in the file header.',
+        'Ask your EHR vendor to include the reporting program in the QRDA-III export.',
+      )
+    case 'PROGRAM_NAME_INVALID': {
+      const raw = finding.detail.match(/Found "([^"]*)"/)?.[1] ?? ''
+      return clear(
+        'Reporting program is not recognized',
+        raw
+          ? `"${raw}" is not a recognized CMS 2026 reporting program.`
+          : 'The listed reporting program is not recognized for CMS 2026.',
+        'Ask your EHR vendor to set a valid CMS 2026 reporting program.',
+      )
+    }
+    case 'EHR_CERT_ID_LEGACY_OID':
+      return clear(
+        'EHR Certification ID uses an older tag',
+        'The certification ID was found, but it is stored under an older EHR tag instead of the 2026 CMS format.',
+        'Ask your EHR vendor to update the certification ID tag to the 2026 CMS QRDA-III format.',
+      )
+    case 'EHR_CERT_ID_PRESENT': {
+      const cert = finding.detail.match(/Certification ID (\S+)/)?.[1] ?? ''
+      return clear(
+        'EHR Certification ID is present',
+        cert ? `Certification ID ${cert} (15 characters).` : 'Valid 15-character Certification ID found.',
+        'No action needed.',
+      )
+    }
     case 'REPORTING_PERIOD_MISSING':
       return clear(
         'Reporting period is missing',

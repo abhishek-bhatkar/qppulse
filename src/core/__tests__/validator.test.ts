@@ -24,25 +24,43 @@ interface DocOptions {
   low?: string
   high?: string
   cert?: string | null
+  certRoot?: string
+  certTypeCode?: string
+  certClassCode?: string
+  programName?: string | null
+  docTemplate?: string
   omitQrda?: boolean
   omitReportParams?: boolean
   omitPeriod?: boolean
 }
 
 function validDoc(body: string, options: DocOptions = {}): string {
-  const { low = '20260101', high = '20261231', cert = '0015E00DEMO0001' } = options
+  const {
+    low = '20260101',
+    high = '20261231',
+    cert = '0015E00DEMO0001',
+    certRoot = '2.16.840.1.113883.3.2074.1',
+    certTypeCode = 'OTH',
+    certClassCode = 'PROG',
+    programName = 'MIPS_INDIV',
+    docTemplate = '<templateId root="2.16.840.1.113883.10.20.27.1.2" extension="2025-05-01"/>',
+  } = options
   const period = options.omitPeriod
     ? ''
     : `<documentationOf><serviceEvent><effectiveTime><low value="${low}"/><high value="${high}"/></effectiveTime></serviceEvent></documentationOf>`
+  const programXml =
+    programName === null
+      ? ''
+      : `<informationRecipient><intendedRecipient><id root="2.16.840.1.113883.3.249.7" extension="${programName}"/></intendedRecipient></informationRecipient>`
   const certXml =
     cert === null
       ? ''
-      : `<participant typeCode="DEV"><associatedEntity><id root="2.16.840.1.113883.3.72.1.1" extension="${cert}"/></associatedEntity></participant>`
-  const qrda = options.omitQrda ? '' : '<templateId root="2.16.840.1.113883.10.20.27.1.1"/>'
+      : `<participant typeCode="${certTypeCode}"><associatedEntity classCode="${certClassCode}"><id root="${certRoot}" extension="${cert}"/></associatedEntity></participant>`
+  const qrda = options.omitQrda ? '' : docTemplate
   const reportParams = options.omitReportParams
     ? ''
     : `<component><section><templateId root="2.16.840.1.113883.10.20.27.2.1"/><entry><act><effectiveTime><low value="20260101"/><high value="20261231"/></effectiveTime></act></entry></section></component>`
-  return `<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3" ${XSI}>${qrda}${period}${certXml}<component><structuredBody>${reportParams}${body}</structuredBody></component></ClinicalDocument>`
+  return `<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3" ${XSI}>${qrda}${programXml}${period}${certXml}<component><structuredBody>${reportParams}${body}</structuredBody></component></ClinicalDocument>`
 }
 
 function parseValid(body: string, options: DocOptions = {}): ParsedQrda {
@@ -76,6 +94,8 @@ describe('validateQrda — samples', () => {
     expect(summary.warn).toBe(1)
     expect(find(findings, 'warn', 'COMPLETENESS_UNVERIFIED')).toBeDefined()
     expect(find(findings, 'pass', 'EHR_CERT_ID_PRESENT')).toBeDefined()
+    expect(find(findings, 'pass', 'PROGRAM_NAME_PRESENT')).toBeDefined()
+    expect(find(findings, 'pass', 'QRDA3_TEMPLATE')).toBeDefined()
     expect(find(findings, 'pass', 'REPORTING_PERIOD_FULL_YEAR')).toBeDefined()
     expect(find(findings, 'pass', 'TOPPED_OUT_CAPPED', '130')).toBeDefined()
     expect(find(findings, 'pass', 'INVERSE_MEASURE', '001')).toBeDefined()
@@ -193,6 +213,49 @@ describe('validateQrda — file-level checks', () => {
     const badFormat = parseValid(org(UUID.m005, { DENOM: 40, NUMER: 30 }), { low: '2026-01-01' })
     const badFindings = validateQrda(badFormat, cmsData, { completenessPercent: 100 })
     expect(find(badFindings, 'fail', 'REPORTING_PERIOD_FORMAT')).toBeDefined()
+  })
+
+  it('warns on legacy .27.1.1 template or .27.1.2 without 2025-05-01 extension', () => {
+    const legacy = parseValid(org(UUID.m005, { DENOM: 40, NUMER: 30 }), {
+      docTemplate: '<templateId root="2.16.840.1.113883.10.20.27.1.1" extension="2024-05-01"/>',
+    })
+    const legacyFindings = validateQrda(legacy, cmsData, { completenessPercent: 100 })
+    expect(find(legacyFindings, 'warn', 'QRDA3_TEMPLATE_LEGACY')).toBeDefined()
+    expect(find(legacyFindings, 'fail', 'QRDA3_TEMPLATE_MISSING')).toBeUndefined()
+
+    const wrongExt = parseValid(org(UUID.m005, { DENOM: 40, NUMER: 30 }), {
+      docTemplate: '<templateId root="2.16.840.1.113883.10.20.27.1.2" extension="2024-05-01"/>',
+    })
+    const wrongExtFindings = validateQrda(wrongExt, cmsData, { completenessPercent: 100 })
+    expect(find(wrongExtFindings, 'warn', 'QRDA3_TEMPLATE_LEGACY')?.detail).toContain('2024-05-01')
+  })
+
+  it('warns when CEHRT ID uses legacy .3.72.1.1 OID', () => {
+    const parsed = parseValid(org(UUID.m005, { DENOM: 40, NUMER: 30 }), {
+      certRoot: '2.16.840.1.113883.3.72.1.1',
+      certTypeCode: 'DEV',
+      certClassCode: 'RGPR',
+    })
+    const findings = validateQrda(parsed, cmsData, { completenessPercent: 100 })
+
+    expect(find(findings, 'pass', 'EHR_CERT_ID_PRESENT')).toBeDefined()
+    expect(find(findings, 'warn', 'EHR_CERT_ID_LEGACY_OID')).toBeDefined()
+  })
+
+  it('validates programName for valid, missing, and invalid values', () => {
+    const valid = parseValid(org(UUID.m005, { DENOM: 40, NUMER: 30 }), { programName: 'MIPS_GROUP' })
+    expect(find(validateQrda(valid, cmsData, { completenessPercent: 100 }), 'pass', 'PROGRAM_NAME_PRESENT')).toBeDefined()
+
+    const validLower = parseValid(org(UUID.m005, { DENOM: 40, NUMER: 30 }), { programName: 'mips_indiv' })
+    expect(find(validateQrda(validLower, cmsData, { completenessPercent: 100 }), 'pass', 'PROGRAM_NAME_PRESENT')).toBeDefined()
+
+    const missing = parseValid(org(UUID.m005, { DENOM: 40, NUMER: 30 }), { programName: null })
+    expect(find(validateQrda(missing, cmsData, { completenessPercent: 100 }), 'warn', 'PROGRAM_NAME_MISSING')).toBeDefined()
+
+    const invalid = parseValid(org(UUID.m005, { DENOM: 40, NUMER: 30 }), { programName: 'NOT_A_PROGRAM' })
+    expect(find(validateQrda(invalid, cmsData, { completenessPercent: 100 }), 'fail', 'PROGRAM_NAME_INVALID')?.detail).toContain(
+      'NOT_A_PROGRAM',
+    )
   })
 
   it('warns when the Reporting Parameters section template is missing', () => {

@@ -22,32 +22,78 @@ function organizer(uuid: string | null, inner: string): string {
 
 function doc(
   body: string,
-  opts: { period?: boolean; reportParams?: boolean; cert?: string | null } = {},
+  opts: {
+    period?: boolean
+    serviceEventDates?: [string, string]
+    reportParams?: boolean
+    cert?: string | null
+    certTypeCode?: string
+    certClassCode?: string
+    certRoot?: string
+    programName?: string | null
+    docTemplates?: string
+    performer?: { npi?: string; tin?: string }
+  } = {},
 ): string {
-  const { period = true, reportParams = false, cert = '0015E00DEMO0001' } = opts
-  const periodXml = period
-    ? '<documentationOf><serviceEvent><effectiveTime><low value="20260101"/><high value="20261231"/></effectiveTime></serviceEvent></documentationOf>'
+  const {
+    period = true,
+    serviceEventDates = ['20260101', '20261231'],
+    reportParams = false,
+    cert = '0015E00DEMO0001',
+    certTypeCode = 'OTH',
+    certClassCode = 'PROG',
+    certRoot = '2.16.840.1.113883.3.2074.1',
+    programName = 'MIPS_INDIV',
+    docTemplates = '<templateId root="2.16.840.1.113883.10.20.27.1.2" extension="2025-05-01"/>',
+    performer,
+  } = opts
+  const performerXml = performer
+    ? `<performer typeCode="PRF"><assignedEntity>${performer.npi ? `<id root="2.16.840.1.113883.4.6" extension="${performer.npi}"/>` : ''}${performer.tin ? `<representedOrganization><id root="2.16.840.1.113883.4.2" extension="${performer.tin}"/></representedOrganization>` : ''}</assignedEntity></performer>`
     : ''
+  const periodXml = period
+    ? `<documentationOf><serviceEvent><effectiveTime><low value="${serviceEventDates[0]}"/><high value="${serviceEventDates[1]}"/></effectiveTime>${performerXml}</serviceEvent></documentationOf>`
+    : ''
+  const programXml =
+    programName === null
+      ? ''
+      : `<informationRecipient><intendedRecipient><id root="2.16.840.1.113883.3.249.7" extension="${programName}"/></intendedRecipient></informationRecipient>`
   const certXml =
     cert === null
       ? ''
-      : `<participant typeCode="DEV"><associatedEntity><id root="2.16.840.1.113883.3.72.1.1" extension="${cert}"/></associatedEntity></participant>`
-  return `<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3" ${XSI}><templateId root="2.16.840.1.113883.10.20.27.1.1"/>${periodXml}${certXml}<component><structuredBody>${reportParams ? reportParametersSection() : ''}${body}</structuredBody></component></ClinicalDocument>`
+      : `<participant typeCode="${certTypeCode}"><associatedEntity classCode="${certClassCode}"><id root="${certRoot}" extension="${cert}"/></associatedEntity></participant>`
+  return `<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3" ${XSI}>${docTemplates}${programXml}${periodXml}${certXml}<component><structuredBody>${reportParams ? reportParametersSection() : ''}${body}</structuredBody></component></ClinicalDocument>`
 }
 
 describe('parseQrda — synthetic CMS-style samples', () => {
-  it('parses the at-risk primary care sample with real CMS UUIDs and nested observations', () => {
+  it('parses the at-risk primary care sample with real CMS 2026 UUIDs, headers, and nested observations', () => {
     const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
 
     expect(parsed.ok).toBe(true)
     expect(parsed.error).toBeUndefined()
     expect(parsed.rootLocalName).toBe('ClinicalDocument')
     expect(parsed.namespaceUri).toBe('urn:hl7-org:v3')
+    expect(parsed.programName).toBe('MIPS_INDIV')
     expect(parsed.ehrCertificationId).toBe('0015E00DEMO0001')
+    expect(parsed.ehrCertIdOidSource).toBe('cms-2026')
+    expect(parsed.npi).toBe('1234567893')
+    expect(parsed.tin).toBe('123456789')
     expect(parsed.reportingPeriod).toEqual({ low: '20260101', high: '20261231' })
-    expect(parsed.qrdaTemplateIds).toContain('2.16.840.1.113883.10.20.27.1.1')
+    expect(parsed.reportingPeriodSource).toBe('reportingParametersAct')
+    expect(parsed.hasReportingParametersAct).toBe(true)
+    expect(parsed.qrdaTemplateIds).toContain('2.16.840.1.113883.10.20.27.1.2')
+    expect(parsed.documentTemplateIds).toEqual(
+      expect.arrayContaining([
+        { root: '2.16.840.1.113883.10.20.27.1.2', extension: '2025-05-01' },
+      ]),
+    )
     expect(parsed.sectionTemplateIds).toEqual(
       expect.arrayContaining(['2.16.840.1.113883.10.20.27.2.1', '2.16.840.1.113883.10.20.27.2.3']),
+    )
+    expect(parsed.sectionTemplates).toEqual(
+      expect.arrayContaining([
+        { root: '2.16.840.1.113883.10.20.27.2.1', extension: '2020-12-01' },
+        { root: '2.16.840.1.113883.10.20.27.2.3', extension: '2025-05-01' },
+      ]),
     )
     expect(parsed.warnings).toEqual([])
     expect(parsed.measures).toHaveLength(7)
@@ -59,25 +105,46 @@ describe('parseQrda — synthetic CMS-style samples', () => {
       UUID.m130,
       UUID.m134,
       UUID.m236,
+      UUID.m374,
       UUID.m377,
-      UUID.m438,
     ])
 
     const diabetes = parsed.measures[0]
     expect(diabetes.organizerCount).toBe(1)
     expect(diabetes.ambiguous).toBe(false)
-    expect(diabetes.populations).toEqual({ IPOP: 20, DENOM: 20, NUMER: 20, DENEX: 0, DENEXCEP: 0 })
-    expect(diabetes.rawValues).toEqual({ IPOP: '20', DENOM: '20', NUMER: '20', DENEX: '0', DENEXCEP: '0' })
+    expect(diabetes.populations).toEqual({ IPOP: 20, DENOM: 20, NUMER: 20, DENEX: 0 })
+    expect(diabetes.rawValues).toEqual({ IPOP: '20', DENOM: '20', NUMER: '20', DENEX: '0' })
+    expect(diabetes.hasPopulationUuid).toBe(true)
+    expect(diabetes.populationUuidCount).toBe(4)
+    expect(diabetes.populationUuids.IPOP).toBe('51D8CA9A-E511-4793-8AD4-EFAE90F3ABA4')
+    expect(diabetes.populationUuids.NUMER).toBe('10C65EBE-685C-48F8-8B24-351C6F3481E9')
+    expect(diabetes.organizerTemplateIds).toEqual(
+      expect.arrayContaining([
+        { root: '2.16.840.1.113883.10.20.27.3.17', extension: '2025-05-01' },
+      ]),
+    )
+    expect(diabetes.observationTemplateIds).toEqual(
+      expect.arrayContaining([
+        { root: '2.16.840.1.113883.10.20.27.3.16', extension: '2025-05-01' },
+        { root: '2.16.840.1.113883.10.20.27.3.5', extension: '2016-09-01' },
+      ]),
+    )
 
-    const bp = parsed.measures.find((m) => m.eMeasureUuid === UUID.m134)
-    expect(bp?.populations).toEqual({ IPOP: 50, DENOM: 50, NUMER: 35, DENEX: 0, DENEXCEP: 0 })
+    const depression = parsed.measures.find((m) => m.eMeasureUuid === UUID.m134)
+    expect(depression?.populations).toEqual({ IPOP: 50, DENOM: 50, NUMER: 35, DENEX: 0, DENEXCEP: 0 })
+
+    const referral = parsed.measures.find((m) => m.eMeasureUuid === UUID.m374)
+    expect(referral?.populations).toEqual({ IPOP: 50, DENOM: 50, NUMER: 39 })
+    expect(referral?.populationUuidCount).toBe(3)
   })
 
   it('parses the submission blockers sample including the unknown UUID', () => {
     const parsed = parseQrda(sampleXml('submission-blockers.xml'))
 
     expect(parsed.ok).toBe(true)
+    expect(parsed.programName).toBe('MIPS_INDIV')
     expect(parsed.ehrCertificationId).toBeNull()
+    expect(parsed.ehrCertIdOidSource).toBe('none')
     expect(parsed.warnings).toEqual([])
     expect(parsed.measures).toHaveLength(4)
 
@@ -91,19 +158,22 @@ describe('parseQrda — synthetic CMS-style samples', () => {
     expect(unknown?.rawUuid).toBe('AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE')
   })
 
-  it('parses the high performer sample with all eight measures', () => {
+  it('parses the high performer sample with all eight single-stratum measures', () => {
     const parsed = parseQrda(sampleXml('high-performer.xml'))
 
     expect(parsed.ok).toBe(true)
+    expect(parsed.programName).toBe('MIPS_INDIV')
     expect(parsed.ehrCertificationId).toBe('0015E00DEMO0001')
+    expect(parsed.ehrCertIdOidSource).toBe('cms-2026')
     expect(parsed.warnings).toEqual([])
     expect(parsed.measures).toHaveLength(8)
     expect(parsed.measures.map((m) => m.eMeasureUuid)).toEqual(
-      expect.arrayContaining([UUID.m001, UUID.m005, UUID.m009, UUID.m130, UUID.m143, UUID.m236, UUID.m318, UUID.m438]),
+      expect.arrayContaining([UUID.m001, UUID.m005, UUID.m008, UUID.m130, UUID.m236, UUID.m318, UUID.m374, UUID.m378]),
     )
     for (const measure of parsed.measures) {
       expect(measure.ambiguous).toBe(false)
       expect(measure.organizerCount).toBe(1)
+      expect(measure.hasPopulationUuid).toBe(true)
       expect(measure.populations.DENOM).toBeTypeOf('number')
       expect(measure.populations.NUMER).toBeTypeOf('number')
     }
@@ -231,9 +301,87 @@ describe('parseQrda — reporting period, certification ID, and errors', () => {
     )
   })
 
-  it('returns a null certification ID when the DEV participant is missing', () => {
+  it('returns a null certification ID when the participant is missing', () => {
     const xml = doc(organizer(UUID_A, directObs('DENOM', 30) + directObs('NUMER', 20)), { cert: null })
-    expect(parseQrda(xml).ehrCertificationId).toBeNull()
+    const parsed = parseQrda(xml)
+    expect(parsed.ehrCertificationId).toBeNull()
+    expect(parsed.ehrCertIdOidSource).toBe('none')
+  })
+
+  it('extracts CEHRT ID from CMS 2026 .2074.1 (OTH/PROG and DEV) and legacy .3.72.1.1 fallback', () => {
+    const cmsOth = parseQrda(doc(organizer(UUID_A, directObs('DENOM', 30) + directObs('NUMER', 20))))
+    expect(cmsOth.ehrCertificationId).toBe('0015E00DEMO0001')
+    expect(cmsOth.ehrCertIdOidSource).toBe('cms-2026')
+
+    const cmsDev = parseQrda(
+      doc(organizer(UUID_A, directObs('DENOM', 30) + directObs('NUMER', 20)), {
+        certTypeCode: 'DEV',
+        certClassCode: 'RGPR',
+      }),
+    )
+    expect(cmsDev.ehrCertificationId).toBe('0015E00DEMO0001')
+    expect(cmsDev.ehrCertIdOidSource).toBe('cms-2026')
+
+    const legacy = parseQrda(
+      doc(organizer(UUID_A, directObs('DENOM', 30) + directObs('NUMER', 20)), {
+        cert: '0015E0LEGACY001',
+        certTypeCode: 'DEV',
+        certClassCode: 'RGPR',
+        certRoot: '2.16.840.1.113883.3.72.1.1',
+      }),
+    )
+    expect(legacy.ehrCertificationId).toBe('0015E0LEGACY001')
+    expect(legacy.ehrCertIdOidSource).toBe('legacy')
+  })
+
+  it('extracts programName and optional NPI/TIN metadata', () => {
+    const parsed = parseQrda(
+      doc(organizer(UUID_A, directObs('DENOM', 30) + directObs('NUMER', 20)), {
+        programName: 'MIPS_GROUP',
+        performer: { npi: '1234567893', tin: '987654321' },
+      }),
+    )
+    expect(parsed.programName).toBe('MIPS_GROUP')
+    expect(parsed.npi).toBe('1234567893')
+    expect(parsed.tin).toBe('987654321')
+
+    const withoutProgram = parseQrda(
+      doc(organizer(UUID_A, directObs('DENOM', 30) + directObs('NUMER', 20)), {
+        programName: null,
+      }),
+    )
+    expect(withoutProgram.programName).toBeNull()
+  })
+
+  it('prefers the Reporting Parameters Act nested in the Measure Section over stale serviceEvent dates', () => {
+    const nestedAct = `<entry typeCode="DRIV"><act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.17.3.8"/><effectiveTime><low value="20260101"/><high value="20261231"/></effectiveTime></act></entry>`
+    const body = `<component><section><templateId root="2.16.840.1.113883.10.20.27.2.1" extension="2020-12-01"/><templateId root="2.16.840.1.113883.10.20.27.2.3" extension="2025-05-01"/><entry><organizer><templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2025-05-01"/><reference><externalDocument><id root="2.16.840.1.113883.4.738" extension="${UUID_A}"/></externalDocument></reference>${directObs('DENOM', 30)}${directObs('NUMER', 20)}</organizer></entry>${nestedAct}</section></component>`
+    const parsed = parseQrda(doc(body, { serviceEventDates: ['20170101', '20171231'] }))
+
+    expect(parsed.reportingPeriod).toEqual({ low: '20260101', high: '20261231' })
+    expect(parsed.reportingPeriodSource).toBe('reportingParametersAct')
+    expect(parsed.hasReportingParametersAct).toBe(true)
+    expect(parsed.warnings).toEqual([])
+  })
+
+  it('extracts population UUIDs from reference/externalObservation/id/@root', () => {
+    const denomUuid = 'FECE5EB1-842C-42B6-B2BC-7035C79222E4'
+    const numerUuid = '73661F57-1A94-4982-8136-EDCE51A9AEA8'
+    const nestedWithUuid = (code: string, val: number, popUuid: string) =>
+      `<component><observation><templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/><code code="ASSERTION"/><value xsi:type="CD" code="${code}"/><entryRelationship typeCode="SUBJ" inversionInd="true"><observation><code code="MSRAGG"/><value xsi:type="INT" value="${val}"/></observation></entryRelationship><reference typeCode="REFR"><externalObservation><id root="${popUuid}"/></externalObservation></reference></observation></component>`
+    const body = `<component><section><templateId root="2.16.840.1.113883.10.20.27.2.3" extension="2025-05-01"/><entry><organizer><templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2025-05-01"/><reference><externalDocument><id root="2.16.840.1.113883.4.738" extension="${UUID_A}"/></externalDocument></reference>${nestedWithUuid('DENOM', 50, denomUuid)}${nestedWithUuid('NUMER', 40, numerUuid)}</organizer></entry></section></component>`
+    const parsed = parseQrda(doc(body))
+
+    expect(parsed.measures).toHaveLength(1)
+    expect(parsed.measures[0].hasPopulationUuid).toBe(true)
+    expect(parsed.measures[0].populationUuidCount).toBe(2)
+    expect(parsed.measures[0].populationUuids).toEqual({
+      DENOM: denomUuid,
+      NUMER: numerUuid,
+    })
+    expect(parsed.measures[0].observationTemplateIds).toEqual([
+      { root: '2.16.840.1.113883.10.20.27.3.16', extension: '2025-05-01' },
+    ])
   })
 
   it('reports malformed XML as a structured XML_MALFORMED error instead of throwing', () => {

@@ -127,7 +127,24 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
 
   const organizerTotal = parsed.measures.reduce((sum, m) => sum + m.organizerCount, 0)
   const period = parsed.reportingPeriod
-  const allTemplates = [...parsed.qrdaTemplateIds, ...parsed.sectionTemplateIds]
+  const allTemplates = [
+    ...parsed.documentTemplateIds,
+    ...parsed.sectionTemplates,
+  ].map((t) => (t.extension ? `${t.root} (${t.extension})` : t.root))
+  const certOidSourceLabel =
+    parsed.ehrCertIdOidSource === 'cms-2026'
+      ? 'CMS 2026 (2.16.840.1.113883.3.2074.1)'
+      : parsed.ehrCertIdOidSource === 'legacy'
+        ? 'Legacy (2.16.840.1.113883.3.72.1.1)'
+        : 'Not found'
+  const periodSourceLabel =
+    parsed.reportingPeriodSource === 'reportingParametersAct'
+      ? 'Reporting Parameters Act'
+      : parsed.reportingPeriodSource === 'serviceEvent'
+        ? 'serviceEvent effectiveTime'
+        : parsed.reportingPeriodSource === 'reportingParametersSection'
+          ? 'Reporting Parameters section'
+          : '—'
 
   return (
     <div className="space-y-5">
@@ -300,6 +317,32 @@ export function PreCheckInspector({ findings, parsed, sourceName }: PreCheckInsp
                   {parsed.namespaceUri ?? 'not declared'}
                 </dd>
               </div>
+              <div>
+                <dt className="text-[10px] font-medium text-ink-500">Program name</dt>
+                <dd className="break-all font-mono text-ink-700">
+                  {parsed.programName ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-medium text-ink-500">Cert ID OID source</dt>
+                <dd className="break-all font-mono text-ink-700">{certOidSourceLabel}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-medium text-ink-500">Reporting period source</dt>
+                <dd className="font-mono text-ink-700">{periodSourceLabel}</dd>
+              </div>
+              {parsed.npi ? (
+                <div>
+                  <dt className="text-[10px] font-medium text-ink-500">NPI</dt>
+                  <dd className="font-mono text-ink-700 tabular-nums">{parsed.npi}</dd>
+                </div>
+              ) : null}
+              {parsed.tin ? (
+                <div>
+                  <dt className="text-[10px] font-medium text-ink-500">TIN</dt>
+                  <dd className="font-mono text-ink-700 tabular-nums">{parsed.tin}</dd>
+                </div>
+              ) : null}
             </dl>
 
             <div className="mt-3 border-t border-rule-soft pt-2.5">

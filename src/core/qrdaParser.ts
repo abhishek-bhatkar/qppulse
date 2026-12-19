@@ -1,11 +1,14 @@
 import {
   CMS_TEMPLATE_ROOTS,
   POPULATION_CODES,
+  type EhrCertIdOidSource,
   type ParseError,
   type ParsedMeasure,
   type ParsedQrda,
   type PopulationCode,
   type PopulationCounts,
+  type ReportingPeriodSource,
+  type TemplateIdRef,
 } from './types'
 
 /**
@@ -86,11 +89,47 @@ function parseIntStrict(raw: string | null): number | null {
   return Number.isSafeInteger(n) ? n : null
 }
 
+function extractTemplateIds(el: Element): TemplateIdRef[] {
+  const out: TemplateIdRef[] = []
+  for (const t of directChildren(el, 'templateId')) {
+    const root = attr(t, 'root')?.trim()
+    if (!root) continue
+    const extension = attr(t, 'extension')?.trim() || null
+    out.push({ root, extension })
+  }
+  return out
+}
+
+function mergeTemplateIds(target: TemplateIdRef[], additions: TemplateIdRef[]): void {
+  const seen = new Set(target.map((t) => `${t.root}|${t.extension ?? ''}`))
+  for (const t of additions) {
+    const key = `${t.root}|${t.extension ?? ''}`
+    if (!seen.has(key)) {
+      seen.add(key)
+      target.push(t)
+    }
+  }
+}
+
+function extractPopulationUuid(obs: Element): string | null {
+  for (const ref of directChildren(obs, 'reference')) {
+    for (const extObs of directChildren(ref, 'externalObservation')) {
+      for (const id of directChildren(extObs, 'id')) {
+        const root = attr(id, 'root')?.trim()
+        if (root) return root
+      }
+    }
+  }
+  return null
+}
+
 interface ExtractedObservation {
   code: PopulationCode
   raw: string | null
   value: number | null
   source: 'direct' | 'nested-assertion'
+  populationUuid: string | null
+  templateIds: TemplateIdRef[]
 }
 
 /**
@@ -130,6 +169,8 @@ function extractObservations(organizer: Element, warnings: string[]): ExtractedO
           raw: countRaw,
           value: parseIntStrict(countRaw),
           source: 'nested-assertion',
+          populationUuid: extractPopulationUuid(obs),
+          templateIds: extractTemplateIds(obs),
         })
         continue
       }
@@ -143,6 +184,8 @@ function extractObservations(organizer: Element, warnings: string[]): ExtractedO
         raw,
         value: parseIntStrict(raw),
         source: 'direct',
+        populationUuid: extractPopulationUuid(obs),
+        templateIds: extractTemplateIds(obs),
       })
     }
   }
@@ -159,56 +202,193 @@ function extractObservations(organizer: Element, warnings: string[]): ExtractedO
   return results
 }
 
-function extractReportingPeriod(doc: Element): { low?: string; high?: string; fromFallback: boolean } {
+function readEffectiveTime(container: Element): { low?: string; high?: string } | null {
+  const eff = firstDirectChild(container, 'effectiveTime')
+  if (!eff) return null
+  const low = attr(firstDirectChild(eff, 'low'), 'value')?.trim() || undefined
+  const high = attr(firstDirectChild(eff, 'high'), 'value')?.trim() || undefined
+  return low || high ? { low, high } : null
+}
+
+function actHasReportingParamsTemplate(act: Element): boolean {
+  return directChildren(act, 'templateId').some(
+    (t) => attr(t, 'root')?.trim() === CMS_TEMPLATE_ROOTS.reportingParametersAct,
+  )
+}
+
+function extractReportingPeriod(doc: Element): {
+  low?: string
+  high?: string
+  source?: ReportingPeriodSource
+  fromFallback: boolean
+  hasReportingParametersAct: boolean
+} {
+  let hasReportingParametersAct = false
+  let firstActPeriod: { low?: string; high?: string } | null = null
+  let measureSectionActPeriod: { low?: string; high?: string } | null = null
+
+  for (const section of elementsNamed(doc, 'section')) {
+    const isMeasureSection = directChildren(section, 'templateId').some(
+      (t) => attr(t, 'root')?.trim() === CMS_TEMPLATE_ROOTS.measureSection,
+    )
+    for (const act of elementsNamed(section, 'act')) {
+      if (!actHasReportingParamsTemplate(act)) continue
+      hasReportingParametersAct = true
+      const range = readEffectiveTime(act)
+      if (!range) continue
+      if (!firstActPeriod) firstActPeriod = range
+      if (isMeasureSection && !measureSectionActPeriod) measureSectionActPeriod = range
+    }
+  }
+
+  // CMS 2026 primary: Reporting Parameters Act (.17.3.8) nested inside the Measure Section (.2.3),
+  // then any Reporting Parameters Act elsewhere in the document.
+  const preferredAct = measureSectionActPeriod ?? firstActPeriod
+  if (preferredAct) {
+    return { ...preferredAct, source: 'reportingParametersAct', fromFallback: false, hasReportingParametersAct }
+  }
+
+  // Next: documentationOf/serviceEvent/effectiveTime.
   for (const docOf of elementsNamed(doc, 'documentationOf')) {
     for (const svc of elementsNamed(docOf, 'serviceEvent')) {
-      const eff = firstDirectChild(svc, 'effectiveTime')
-      if (!eff) continue
-      const low = attr(firstDirectChild(eff, 'low'), 'value')?.trim() || undefined
-      const high = attr(firstDirectChild(eff, 'high'), 'value')?.trim() || undefined
-      if (low || high) return { low, high, fromFallback: false }
+      const range = readEffectiveTime(svc)
+      if (range) return { ...range, source: 'serviceEvent', fromFallback: false, hasReportingParametersAct }
     }
   }
 
   // Fallback used by some real CMS QRDA-III exports: an effectiveTime inside the
-  // reporting-parameters section (template .2.1).
+  // reporting-parameters section (template .2.1) without an explicit .17.3.8 act template.
   for (const section of elementsNamed(doc, 'section')) {
     const hasReportingParamTemplate = directChildren(section, 'templateId').some(
-      (t) => attr(t, 'root') === CMS_TEMPLATE_ROOTS.reportingParametersSection,
+      (t) => attr(t, 'root')?.trim() === CMS_TEMPLATE_ROOTS.reportingParametersSection,
     )
     if (!hasReportingParamTemplate) continue
     for (const eff of elementsNamed(section, 'effectiveTime')) {
       const low = attr(firstDirectChild(eff, 'low'), 'value')?.trim() || undefined
       const high = attr(firstDirectChild(eff, 'high'), 'value')?.trim() || undefined
-      if (low || high) return { low, high, fromFallback: true }
+      if (low || high) {
+        return {
+          low,
+          high,
+          source: 'reportingParametersSection',
+          fromFallback: true,
+          hasReportingParametersAct,
+        }
+      }
     }
   }
 
-  return { fromFallback: false }
+  return { fromFallback: false, hasReportingParametersAct }
 }
 
-function extractEhrCertificationId(doc: Element): string | null {
-  for (const participant of elementsNamed(doc, 'participant')) {
-    if (attr(participant, 'typeCode') !== 'DEV') continue
-    for (const id of elementsNamed(participant, 'id')) {
-      if (attr(id, 'root') !== CMS_TEMPLATE_ROOTS.ehrCertificationIdRoot) continue
-      const ext = attr(id, 'extension')?.trim()
-      if (ext) return ext
+function findParticipantId(doc: Element, rootOid: string, preferredTypeCodes: string[]): string | null {
+  const participants = elementsNamed(doc, 'participant')
+  const readId = (participant: Element): string | null => {
+    for (const assoc of directChildren(participant, 'associatedEntity')) {
+      for (const id of directChildren(assoc, 'id')) {
+        if (attr(id, 'root')?.trim() !== rootOid) continue
+        const ext = attr(id, 'extension')?.trim()
+        if (ext) return ext
+      }
+    }
+    return null
+  }
+
+  for (const typeCode of preferredTypeCodes) {
+    for (const p of participants) {
+      if (attr(p, 'typeCode')?.trim() !== typeCode) continue
+      const found = readId(p)
+      if (found) return found
+    }
+  }
+
+  for (const p of participants) {
+    const found = readId(p)
+    if (found) return found
+  }
+
+  return null
+}
+
+function extractEhrCertificationId(doc: Element): { id: string | null; source: EhrCertIdOidSource } {
+  const cms2026 = findParticipantId(doc, CMS_TEMPLATE_ROOTS.ehrCertificationIdRoot, ['OTH', 'DEV'])
+  if (cms2026) return { id: cms2026, source: 'cms-2026' }
+
+  const legacy = findParticipantId(doc, CMS_TEMPLATE_ROOTS.ehrCertificationIdRootLegacy, ['DEV', 'OTH'])
+  if (legacy) return { id: legacy, source: 'legacy' }
+
+  return { id: null, source: 'none' }
+}
+
+function extractProgramName(doc: Element): string | null {
+  for (const infoRec of directChildren(doc, 'informationRecipient')) {
+    for (const intended of directChildren(infoRec, 'intendedRecipient')) {
+      for (const id of directChildren(intended, 'id')) {
+        if (attr(id, 'root')?.trim() !== CMS_TEMPLATE_ROOTS.programNameRoot) continue
+        const ext = attr(id, 'extension')?.trim()
+        if (ext) return ext
+      }
     }
   }
   return null
 }
 
-function extractSectionTemplateIds(doc: Element): string[] {
-  const ids = new Set<string>()
-  for (const section of elementsNamed(doc, 'section')) {
-    for (const t of directChildren(section, 'templateId')) {
-      const root = attr(t, 'root')?.trim()
-      if (!root) continue
-      if (root.startsWith('2.16.840.1.113883.10.20.27.2.')) ids.add(root)
+function extractProviderIds(doc: Element): { npi: string | null; tin: string | null } {
+  let npi: string | null = null
+  let tin: string | null = null
+
+  for (const docOf of directChildren(doc, 'documentationOf')) {
+    for (const svc of directChildren(docOf, 'serviceEvent')) {
+      for (const perf of directChildren(svc, 'performer')) {
+        for (const entity of directChildren(perf, 'assignedEntity')) {
+          if (!npi) {
+            for (const id of directChildren(entity, 'id')) {
+              if (attr(id, 'root')?.trim() !== CMS_TEMPLATE_ROOTS.npiRoot) continue
+              const ext = attr(id, 'extension')?.trim()
+              if (ext) {
+                npi = ext
+                break
+              }
+            }
+          }
+          if (!tin) {
+            for (const org of directChildren(entity, 'representedOrganization')) {
+              for (const id of directChildren(org, 'id')) {
+                if (attr(id, 'root')?.trim() !== CMS_TEMPLATE_ROOTS.tinRoot) continue
+                const ext = attr(id, 'extension')?.trim()
+                if (ext) {
+                  tin = ext
+                  break
+                }
+              }
+              if (tin) break
+            }
+          }
+          if (npi && tin) return { npi, tin }
+        }
+      }
     }
   }
-  return [...ids]
+
+  return { npi, tin }
+}
+
+function extractSectionTemplates(doc: Element): { ids: string[]; refs: TemplateIdRef[] } {
+  const ids = new Set<string>()
+  const refs: TemplateIdRef[] = []
+  const seenRefs = new Set<string>()
+  for (const section of elementsNamed(doc, 'section')) {
+    for (const t of extractTemplateIds(section)) {
+      if (!t.root.startsWith('2.16.840.1.113883.10.20.27.2.')) continue
+      ids.add(t.root)
+      const key = `${t.root}|${t.extension ?? ''}`
+      if (!seenRefs.has(key)) {
+        seenRefs.add(key)
+        refs.push(t)
+      }
+    }
+  }
+  return { ids: [...ids], refs }
 }
 
 function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
@@ -217,15 +397,18 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
   const organizers = elementsNamed(doc, 'organizer')
 
   for (const organizer of organizers) {
-    const hasMeasureTemplate = directChildren(organizer, 'templateId').some(
-      (t) => attr(t, 'root') === CMS_TEMPLATE_ROOTS.measureReferenceOrganizer,
+    const organizerTemplateIds = extractTemplateIds(organizer)
+    const hasMeasureTemplate = organizerTemplateIds.some(
+      (t) =>
+        t.root === CMS_TEMPLATE_ROOTS.measureReferenceResults ||
+        t.root === CMS_TEMPLATE_ROOTS.measureReferenceOrganizer,
     )
     if (!hasMeasureTemplate) continue
 
     let rawUuid: string | null = null
     for (const extDoc of elementsNamed(organizer, 'externalDocument')) {
       for (const id of elementsNamed(extDoc, 'id')) {
-        if (attr(id, 'root') === CMS_TEMPLATE_ROOTS.eMeasureIdRoot) {
+        if (attr(id, 'root')?.trim() === CMS_TEMPLATE_ROOTS.eMeasureIdRoot) {
           const ext = attr(id, 'extension')?.trim()
           if (ext) {
             rawUuid = ext
@@ -248,6 +431,8 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
 
     const populations: PopulationCounts = {}
     const rawValues: Partial<Record<PopulationCode, string>> = {}
+    const populationUuids: Partial<Record<PopulationCode, string>> = {}
+    const observationTemplateIds: TemplateIdRef[] = []
     const organizerNotes: string[] = []
 
     for (const obs of observations) {
@@ -257,10 +442,8 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
       if (obs.value === null && obs.raw !== null) {
         organizerNotes.push(`${obs.code} value "${obs.raw}" is not an integer.`)
       }
-      // IPOP (current) and IPP (legacy) both describe the initial population.
-      if (obs.code === 'IPOP' || obs.code === 'IPP') {
-        // keep both if both are present; scorer prefers IPOP
-      }
+      if (obs.populationUuid) populationUuids[obs.code] = obs.populationUuid
+      mergeTemplateIds(observationTemplateIds, obs.templateIds)
     }
 
     if (observations.length === 0) {
@@ -275,11 +458,19 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
       existing.notes.push(
         `Multiple measure organizers (${existing.organizerCount}) share this eMeasureUuid; likely multiple strata or populations. Counts are kept separate and not summed.`,
       )
-      // Surface raw values only if they do not conflict; validator checks ambiguity separately.
+      // Surface raw values and population UUIDs only if they do not conflict; validator checks ambiguity separately.
       for (const [k, v] of Object.entries(rawValues) as [PopulationCode, string][]) {
         if (!(k in existing.rawValues)) existing.rawValues[k] = v
       }
+      for (const [k, v] of Object.entries(populationUuids) as [PopulationCode, string][]) {
+        if (!(k in existing.populationUuids)) existing.populationUuids[k] = v
+      }
+      existing.populationUuidCount = Object.keys(existing.populationUuids).length
+      existing.hasPopulationUuid = existing.populationUuidCount > 0
+      mergeTemplateIds(existing.organizerTemplateIds, organizerTemplateIds)
+      mergeTemplateIds(existing.observationTemplateIds, observationTemplateIds)
     } else {
+      const populationUuidCount = Object.keys(populationUuids).length
       const measure: ParsedMeasure = {
         eMeasureUuid: uuid,
         rawUuid,
@@ -289,6 +480,11 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
         ambiguous: false,
         notes: organizerNotes,
         rawValues,
+        populationUuids,
+        populationUuidCount,
+        hasPopulationUuid: populationUuidCount > 0,
+        organizerTemplateIds,
+        observationTemplateIds,
       }
       byUuid.set(uuid, measure)
       measures.push(measure)
@@ -303,8 +499,15 @@ export function parseQrda(xml: string): ParsedQrda {
   const base: ParsedQrda = {
     ok: false,
     qrdaTemplateIds: [],
+    documentTemplateIds: [],
     sectionTemplateIds: [],
+    sectionTemplates: [],
+    hasReportingParametersAct: false,
+    programName: null,
     ehrCertificationId: null,
+    ehrCertIdOidSource: 'none',
+    npi: null,
+    tin: null,
     measures: [],
     warnings: [],
     sourceLength,
@@ -356,11 +559,10 @@ export function parseQrda(xml: string): ParsedQrda {
     }
 
     const warnings: string[] = []
-    const qrdaTemplateIds = directChildren(root, 'templateId')
-      .map((t) => attr(t, 'root')?.trim())
-      .filter((v): v is string => Boolean(v))
+    const documentTemplateIds = extractTemplateIds(root)
+    const qrdaTemplateIds = documentTemplateIds.map((t) => t.root)
 
-    const sectionTemplateIds = extractSectionTemplateIds(root)
+    const sectionTemplates = extractSectionTemplates(root)
     const period = extractReportingPeriod(root)
     if (period.fromFallback) {
       warnings.push(
@@ -368,11 +570,15 @@ export function parseQrda(xml: string): ParsedQrda {
       )
     }
 
-    const ehrCertificationId = extractEhrCertificationId(root)
+    const programName = extractProgramName(root)
+    const cert = extractEhrCertificationId(root)
+    const { npi, tin } = extractProviderIds(root)
     const measures = extractMeasures(root, warnings)
 
     if (measures.length === 0) {
-      warnings.push('No QRDA-III measure organizers (templateId 2.16.840.1.113883.10.20.27.3.1) were found.')
+      warnings.push(
+        'No QRDA-III measure organizers (templateId 2.16.840.1.113883.10.20.27.3.17 or 2.16.840.1.113883.10.20.27.3.1) were found.',
+      )
     }
 
     return {
@@ -380,9 +586,17 @@ export function parseQrda(xml: string): ParsedQrda {
       rootLocalName: root.localName,
       namespaceUri: root.namespaceURI,
       qrdaTemplateIds,
-      sectionTemplateIds,
+      documentTemplateIds,
+      sectionTemplateIds: sectionTemplates.ids,
+      sectionTemplates: sectionTemplates.refs,
       reportingPeriod: period.low || period.high ? { low: period.low, high: period.high } : undefined,
-      ehrCertificationId,
+      reportingPeriodSource: period.source,
+      hasReportingParametersAct: period.hasReportingParametersAct,
+      programName,
+      ehrCertificationId: cert.id,
+      ehrCertIdOidSource: cert.source,
+      npi,
+      tin,
       measures,
       warnings,
       sourceLength,

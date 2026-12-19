@@ -1,454 +1,636 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <!--
-  QPPulse synthetic QRDA-III sample. NOT a real patient document and NOT valid for CMS submission.
-  eMeasureUuids are real CMS 2026 eCQMs. The EHR Certification ID is a placeholder.
+  QPPulse synthetic QRDA-III sample (CMS 2026 IG structure).
+  NOT a real patient document, NO PHI, and NOT a real clinical submission.
+  eMeasureUuids and population UUIDs are real CMS 2026 eCQMs. CEHRT ID, NPI, and TIN are placeholders.
   File: Submission Blockers - Synthetic QRDA-III 2026
+  Deliberate blockers: missing CEHRT ID, 134 NUMER>eligible, 236 eligible<20, unknown eMeasureUuid.
 -->
 <ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <realmCode code="US" />
-  <typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040" />
-  <templateId root="2.16.840.1.113883.10.20.27.1.1" extension="2024-05-01" />
-  <id root="22222222-2222-4222-8222-222222222222" />
-  <code code="55184-6" codeSystem="2.16.840.1.113883.6.1" displayName="Quality Reporting Document Architecture Calculated Summary Report" codeSystemName="LOINC" />
+  <realmCode code="US"/>
+  <typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/>
+  <templateId root="2.16.840.1.113883.10.20.27.1.1" extension="2017-06-01"/>
+  <templateId root="2.16.840.1.113883.10.20.27.1.2" extension="2025-05-01"/>
+  <id root="22222222-2222-4222-8222-222222222222"/>
+  <code code="55184-6" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Quality Reporting Document Architecture Calculated Summary Report"/>
   <title>Submission Blockers - Synthetic QRDA-III 2026</title>
-  <effectiveTime value="20261231" />
-  <confidentialityCode code="N" codeSystem="2.16.840.1.113883.5.25" />
-  <languageCode code="en-US" />
-  <documentationOf>
+  <effectiveTime value="20261231120000"/>
+  <confidentialityCode codeSystem="2.16.840.1.113883.5.25" code="N"/>
+  <languageCode code="en"/>
+  <setId root="22222222-2222-4222-8222-222222222223"/>
+  <versionNumber value="1"/>
+  <recordTarget>
+    <patientRole>
+      <id nullFlavor="NA"/>
+    </patientRole>
+  </recordTarget>
+  <author>
+    <time value="20261231120000"/>
+    <assignedAuthor>
+      <id root="00000000-0000-4000-8000-000000000801"/>
+      <assignedAuthoringDevice>
+        <softwareName>QPPulse Synthetic Demo Exporter</softwareName>
+      </assignedAuthoringDevice>
+      <representedOrganization>
+        <id root="2.16.840.1.113883.19.5" extension="000001"/>
+        <name>Demo Primary Care Clinic</name>
+      </representedOrganization>
+    </assignedAuthor>
+  </author>
+  <custodian>
+    <assignedCustodian>
+      <representedCustodianOrganization>
+        <id root="2.16.840.1.113883.19.5" extension="000001"/>
+        <name>Demo Primary Care Clinic</name>
+      </representedCustodianOrganization>
+    </assignedCustodian>
+  </custodian>
+  <informationRecipient>
+    <intendedRecipient>
+      <id root="2.16.840.1.113883.3.249.7" extension="MIPS_INDIV"/>
+    </intendedRecipient>
+  </informationRecipient>
+  <legalAuthenticator>
+    <time value="20261231120000"/>
+    <signatureCode code="S"/>
+    <assignedEntity>
+      <id root="00000000-0000-4000-8000-000000000802"/>
+      <representedOrganization>
+        <id root="2.16.840.1.113883.19.5" extension="000001"/>
+        <name>Demo Primary Care Clinic</name>
+      </representedOrganization>
+    </assignedEntity>
+  </legalAuthenticator>
+  <!-- SYNTHETIC TEST FILE: CMS EHR Certification ID participant intentionally omitted. -->
+  <documentationOf typeCode="DOC">
     <serviceEvent classCode="PCPR">
       <effectiveTime>
-        <low value="20260101" />
-        <high value="20261231" />
+        <low value="20260101"/>
+        <high value="20261231"/>
       </effectiveTime>
+      <performer typeCode="PRF">
+        <time>
+          <low value="20260101"/>
+          <high value="20261231"/>
+        </time>
+        <assignedEntity>
+          <id root="2.16.840.1.113883.4.6" extension="1234567893"/>
+          <representedOrganization>
+            <id root="2.16.840.1.113883.4.2" extension="123456789"/>
+            <name>Demo Primary Care Clinic</name>
+          </representedOrganization>
+        </assignedEntity>
+      </performer>
     </serviceEvent>
   </documentationOf>
-  <!-- SYNTHETIC TEST FILE: CMS EHR Certification ID participant intentionally omitted. -->
+  <authorization>
+    <consent>
+      <id root="00000000-0000-4000-8000-000000000803"/>
+      <code code="425691002" displayName="consent given for electronic record sharing" codeSystem="2.16.840.1.113883.6.96" codeSystemName="SNOMED-CT"/>
+      <statusCode code="completed"/>
+    </consent>
+  </authorization>
   <component>
     <structuredBody>
       <component>
         <section>
-          <templateId root="2.16.840.1.113883.10.20.27.2.1" extension="2024-05-01" />
-          <code code="55185-3" codeSystem="2.16.840.1.113883.6.1" displayName="Measure Section" codeSystemName="LOINC" />
-          <title>Reporting Parameters</title>
-          <text>Reporting period: January 1, 2026 through December 31, 2026.</text>
+          <templateId root="2.16.840.1.113883.10.20.24.2.2"/>
+          <templateId root="2.16.840.1.113883.10.20.27.2.1" extension="2020-12-01"/>
+          <templateId root="2.16.840.1.113883.10.20.27.2.3" extension="2025-05-01"/>
+          <code code="55186-1" codeSystem="2.16.840.1.113883.6.1" displayName="measure section"/>
+          <title>Measure Section</title>
+          <text>Synthetic QRDA-III sample: Submission Blockers - Synthetic QRDA-III 2026. All counts are fabricated for demonstration.</text>
           <entry>
+            <organizer classCode="CLUSTER" moodCode="EVN">
+              <templateId root="2.16.840.1.113883.10.20.24.3.98"/>
+              <templateId root="2.16.840.1.113883.10.20.27.3.1" extension="2016-09-01"/>
+              <templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2025-05-01"/>
+              <id root="00000000-0000-4000-8000-000000000001"/>
+              <statusCode code="completed"/>
+              <reference typeCode="REFR">
+                <externalDocument classCode="DOC" moodCode="EVN">
+                  <id root="2.16.840.1.113883.4.738" extension="FBAECC84-B452-4188-95A6-21246E8CA619"/>
+                  <code code="57024-2" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Health Quality Measure Document"/>
+                  <text>Preventive Care and Screening: Screening for Depression and Follow-Up Plan</text>
+                </externalDocument>
+              </reference>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="IPOP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="30"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="30EC0533-2579-4CC6-A86D-5B0051C34604"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENOM" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="30"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="661C22C5-CAA6-4F30-AE68-6FA59C265128"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENEX" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="0"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="C22233F9-6C86-4C17-B212-3F1BD3312144"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENEXCEP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="0"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="21918DA5-4EA0-4B07-B676-6F26CBD3138A"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="35"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="BD02B228-9DE9-447F-A343-0B3BDE778D22"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+            </organizer>
+          </entry>
+          <entry>
+            <organizer classCode="CLUSTER" moodCode="EVN">
+              <templateId root="2.16.840.1.113883.10.20.24.3.98"/>
+              <templateId root="2.16.840.1.113883.10.20.27.3.1" extension="2016-09-01"/>
+              <templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2025-05-01"/>
+              <id root="00000000-0000-4000-8000-000000000002"/>
+              <statusCode code="completed"/>
+              <reference typeCode="REFR">
+                <externalDocument classCode="DOC" moodCode="EVN">
+                  <id root="2.16.840.1.113883.4.738" extension="CD9A5C8E-AC16-4E10-A1F4-4DFE48E02CAB"/>
+                  <code code="57024-2" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Health Quality Measure Document"/>
+                  <text>Controlling High Blood Pressure</text>
+                </externalDocument>
+              </reference>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.30" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.14" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.25" extension="2022-05-01"/>
+                  <code code="72510-1" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Performance Rate"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="REAL" value="0.833333"/>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="73661F57-1A94-4982-8136-EDCE51A9AEA8"/>
+                      <code code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Numerator"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="IPOP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="18"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="A35D89C5-C903-4D4C-BDBC-EA70D1254BEF"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENOM" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="18"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="FECE5EB1-842C-42B6-B2BC-7035C79222E4"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENEX" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="0"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="8D42520C-8C19-47AF-B3E7-A66EAECA0DBD"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="15"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="73661F57-1A94-4982-8136-EDCE51A9AEA8"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+            </organizer>
+          </entry>
+          <entry>
+            <organizer classCode="CLUSTER" moodCode="EVN">
+              <templateId root="2.16.840.1.113883.10.20.24.3.98"/>
+              <templateId root="2.16.840.1.113883.10.20.27.3.1" extension="2016-09-01"/>
+              <templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2025-05-01"/>
+              <id root="00000000-0000-4000-8000-000000000003"/>
+              <statusCode code="completed"/>
+              <reference typeCode="REFR">
+                <externalDocument classCode="DOC" moodCode="EVN">
+                  <id root="2.16.840.1.113883.4.738" extension="C41E2269-718D-40D9-BDA2-A6CC80B44763"/>
+                  <code code="57024-2" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Health Quality Measure Document"/>
+                  <text>Heart Failure (HF): Angiotensin-Converting Enzyme (ACE) Inhibitor or Angiotensin Receptor Blocker (ARB) or Angiotensin Receptor-Neprilysin Inhibitor (ARNI) Therapy for Left Ventricular Systolic Dysfunction (LVSD)</text>
+                </externalDocument>
+              </reference>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.30" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.14" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.25" extension="2022-05-01"/>
+                  <code code="72510-1" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Performance Rate"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="REAL" value="0.900000"/>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="19BD56A6-3838-4888-9780-1B284DFE6C45"/>
+                      <code code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Numerator"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="IPOP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="40"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="387A9670-3826-437F-99C6-436D51ECA38B"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENOM" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="40"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="7F599BDC-FDC8-4139-BE0C-9DE81B1FA01B"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENEX" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="0"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="F2B96014-C3D2-4F0B-BA16-8B93747A04E8"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENEXCEP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="0"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="D3887622-BD0C-4965-B2E4-3C58A3F2550F"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="36"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="19BD56A6-3838-4888-9780-1B284DFE6C45"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+            </organizer>
+          </entry>
+          <entry>
+            <organizer classCode="CLUSTER" moodCode="EVN">
+              <templateId root="2.16.840.1.113883.10.20.24.3.98"/>
+              <templateId root="2.16.840.1.113883.10.20.27.3.1" extension="2016-09-01"/>
+              <templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2025-05-01"/>
+              <id root="00000000-0000-4000-8000-000000000004"/>
+              <statusCode code="completed"/>
+              <reference typeCode="REFR">
+                <externalDocument classCode="DOC" moodCode="EVN">
+                  <id root="2.16.840.1.113883.4.738" extension="AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"/>
+                  <code code="57024-2" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Health Quality Measure Document"/>
+                  <text>Unknown Synthetic eCQM UUID (not a real CMS measure)</text>
+                </externalDocument>
+              </reference>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.30" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.14" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.25" extension="2022-05-01"/>
+                  <code code="72510-1" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Performance Rate"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="REAL" value="0.900000"/>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="00000000-0000-4000-8000-000000000103"/>
+                      <code code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Numerator"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="IPOP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="50"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="00000000-0000-4000-8000-000000000101"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="DENOM" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="50"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="00000000-0000-4000-8000-000000000102"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01"/>
+                  <templateId root="2.16.840.1.113883.10.20.27.3.16" extension="2025-05-01"/>
+                  <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="Assertion"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode"/>
+                  <entryRelationship typeCode="SUBJ" inversionInd="true">
+                    <observation classCode="OBS" moodCode="EVN">
+                      <templateId root="2.16.840.1.113883.10.20.27.3.3"/>
+                      <templateId root="2.16.840.1.113883.10.20.27.3.24"/>
+                      <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" displayName="rate aggregation"/>
+                      <statusCode code="completed"/>
+                      <value xsi:type="INT" value="45"/>
+                      <methodCode code="COUNT" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" displayName="Count"/>
+                    </observation>
+                  </entryRelationship>
+                  <reference typeCode="REFR">
+                    <externalObservation classCode="OBS" moodCode="EVN">
+                      <id root="00000000-0000-4000-8000-000000000103"/>
+                    </externalObservation>
+                  </reference>
+                </observation>
+              </component>
+            </organizer>
+          </entry>
+          <entry typeCode="DRIV">
             <act classCode="ACT" moodCode="EVN">
-              <templateId root="2.16.840.1.113883.10.20.17.3.8" />
-              <code code="252116004" codeSystem="2.16.840.1.113883.6.96" displayName="Observation Parameters" />
+              <templateId root="2.16.840.1.113883.10.20.17.3.8"/>
+              <id root="00000000-0000-4000-8000-000000000900"/>
+              <code code="252116004" codeSystem="2.16.840.1.113883.6.96" displayName="Observation Parameters"/>
               <effectiveTime>
-                <low value="20260101" />
-                <high value="20261231" />
+                <low value="20260101"/>
+                <high value="20261231"/>
               </effectiveTime>
             </act>
           </entry>
-        </section>
-      </component>
-      <component>
-        <section>
-          <templateId root="2.16.840.1.113883.10.20.27.2.3" extension="2024-05-01" />
-          <code code="55186-1" codeSystem="2.16.840.1.113883.6.1" displayName="Measure Section" codeSystemName="LOINC" />
-          <title>Measure Section</title>
-          <text>Synthetic QRDA-III sample: Submission Blockers - Synthetic QRDA-III 2026. All counts are fabricated for demonstration.</text>
-      <entry>
-        <organizer classCode="CLUSTER" moodCode="EVN">
-          <templateId root="2.16.840.1.113883.10.20.27.3.1" extension="2016-09-01" />
-          <templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2019-05-01" />
-          <id root="00000000-0000-4000-8000-000000000001" />
-          <statusCode code="completed" />
-          <reference typeCode="REFR">
-            <externalDocument classCode="DOC" moodCode="EVN">
-              <id root="2.16.840.1.113883.4.738" extension="FBAECC84-B452-4188-95A6-21246E8CA619" />
-              <code code="57024-2" codeSystem="2.16.840.1.113883.6.1" displayName="Health Quality Measure Document" codeSystemName="LOINC" />
-              <text>Preventive Care and Screening: Screening for Depression and Follow-Up Plan</text>
-            </externalDocument>
-          </reference>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="IPOP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="30" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENOM" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="30" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENEX" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="0" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENEXCEP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="0" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="35" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-        </organizer>
-      </entry>
-      <entry>
-        <organizer classCode="CLUSTER" moodCode="EVN">
-          <templateId root="2.16.840.1.113883.10.20.27.3.1" extension="2016-09-01" />
-          <templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2019-05-01" />
-          <id root="00000000-0000-4000-8000-000000000002" />
-          <statusCode code="completed" />
-          <reference typeCode="REFR">
-            <externalDocument classCode="DOC" moodCode="EVN">
-              <id root="2.16.840.1.113883.4.738" extension="CD9A5C8E-AC16-4E10-A1F4-4DFE48E02CAB" />
-              <code code="57024-2" codeSystem="2.16.840.1.113883.6.1" displayName="Health Quality Measure Document" codeSystemName="LOINC" />
-              <text>Controlling High Blood Pressure</text>
-            </externalDocument>
-          </reference>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="IPOP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="18" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENOM" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="18" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENEX" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="0" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENEXCEP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="0" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="15" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-        </organizer>
-      </entry>
-      <entry>
-        <organizer classCode="CLUSTER" moodCode="EVN">
-          <templateId root="2.16.840.1.113883.10.20.27.3.1" extension="2016-09-01" />
-          <templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2019-05-01" />
-          <id root="00000000-0000-4000-8000-000000000003" />
-          <statusCode code="completed" />
-          <reference typeCode="REFR">
-            <externalDocument classCode="DOC" moodCode="EVN">
-              <id root="2.16.840.1.113883.4.738" extension="C41E2269-718D-40D9-BDA2-A6CC80B44763" />
-              <code code="57024-2" codeSystem="2.16.840.1.113883.6.1" displayName="Health Quality Measure Document" codeSystemName="LOINC" />
-              <text>Heart Failure (HF): Angiotensin-Converting Enzyme (ACE) Inhibitor or Angiotensin Receptor Blocker (ARB) or Angiotensin Receptor-Neprilysin Inhibitor (ARNI) Therapy for Left Ventricular Systolic Dysfunction (LVSD)</text>
-            </externalDocument>
-          </reference>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="IPOP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="40" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENOM" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="40" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENEX" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="0" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENEXCEP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="0" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="36" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-        </organizer>
-      </entry>
-      <entry>
-        <organizer classCode="CLUSTER" moodCode="EVN">
-          <templateId root="2.16.840.1.113883.10.20.27.3.1" extension="2016-09-01" />
-          <templateId root="2.16.840.1.113883.10.20.27.3.17" extension="2019-05-01" />
-          <id root="00000000-0000-4000-8000-000000000004" />
-          <statusCode code="completed" />
-          <reference typeCode="REFR">
-            <externalDocument classCode="DOC" moodCode="EVN">
-              <id root="2.16.840.1.113883.4.738" extension="AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE" />
-              <code code="57024-2" codeSystem="2.16.840.1.113883.6.1" displayName="Health Quality Measure Document" codeSystemName="LOINC" />
-              <text>Unknown Synthetic eCQM UUID (not a real CMS measure)</text>
-            </externalDocument>
-          </reference>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="IPOP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="50" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENOM" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="50" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENEX" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="0" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="DENEXCEP" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="0" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-    <component>
-      <observation classCode="OBS" moodCode="EVN">
-        <templateId root="2.16.840.1.113883.10.20.27.3.5" extension="2016-09-01" />
-        <code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4" displayName="Assertion" codeSystemName="ActCode" />
-        <statusCode code="completed" />
-        <value xsi:type="CD" code="NUMER" codeSystem="2.16.840.1.113883.5.4" codeSystemName="ActCode" />
-        <entryRelationship typeCode="SUBJ" inversionInd="true">
-          <observation classCode="OBS" moodCode="EVN">
-            <templateId root="2.16.840.1.113883.10.20.27.3.3" />
-            <code code="MSRAGG" codeSystem="2.16.840.1.113883.5.4" displayName="rate aggregation" codeSystemName="ActCode" />
-            <statusCode code="completed" />
-            <value xsi:type="INT" value="45" />
-            <methodCode code="COUNT" displayName="Count" codeSystem="2.16.840.1.113883.5.84" codeSystemName="ObservationMethod" />
-          </observation>
-        </entryRelationship>
-      </observation>
-    </component>
-        </organizer>
-      </entry>
         </section>
       </component>
     </structuredBody>

@@ -1,4 +1,6 @@
 import {
+  CMS_2026_TEMPLATE_EXTENSION,
+  CMS_PROGRAM_NAMES,
   CMS_TEMPLATE_ROOTS,
   type EcqmData,
   type MeasureRecord,
@@ -10,6 +12,7 @@ import {
 
 const EHR_CERT_RE = /^[A-Za-z0-9]{15}$/
 const DATE_RE = /^\d{8}$/
+const PROGRAM_NAME_SET = new Set<string>(CMS_PROGRAM_NAMES)
 
 function measureLabel(measure: ParsedMeasure, record: MeasureRecord | undefined): string {
   if (record) return `${record.measureId} ${record.cmsId ?? ''}`.trim()
@@ -87,20 +90,40 @@ export function validateQrda(
     })
   }
 
-  if (parsed.qrdaTemplateIds.includes(CMS_TEMPLATE_ROOTS.qrda3)) {
+  const hasCms2026DocTemplate = parsed.documentTemplateIds.some(
+    (t) => t.root === CMS_TEMPLATE_ROOTS.qrda3 && t.extension === CMS_2026_TEMPLATE_EXTENSION,
+  )
+  const hasAnyCms2026Root = parsed.qrdaTemplateIds.includes(CMS_TEMPLATE_ROOTS.qrda3)
+  const hasLegacyDocTemplate = parsed.qrdaTemplateIds.includes(CMS_TEMPLATE_ROOTS.qrda3Legacy)
+
+  if (hasCms2026DocTemplate) {
     findings.push({
       severity: 'pass',
       code: 'QRDA3_TEMPLATE',
       title: 'QRDA-III document template is present',
-      detail: `templateId ${CMS_TEMPLATE_ROOTS.qrda3} found on ClinicalDocument.`,
+      detail: `templateId ${CMS_TEMPLATE_ROOTS.qrda3} (extension ${CMS_2026_TEMPLATE_EXTENSION}) found on ClinicalDocument.`,
       fixHint: 'No action needed.',
+    })
+  } else if (hasAnyCms2026Root || hasLegacyDocTemplate) {
+    const foundRef = parsed.documentTemplateIds.find(
+      (t) => t.root === CMS_TEMPLATE_ROOTS.qrda3 || t.root === CMS_TEMPLATE_ROOTS.qrda3Legacy,
+    )
+    const foundLabel = foundRef
+      ? `${foundRef.root}${foundRef.extension ? ` (extension ${foundRef.extension})` : ' (no extension)'}`
+      : CMS_TEMPLATE_ROOTS.qrda3Legacy
+    findings.push({
+      severity: 'warn',
+      code: 'QRDA3_TEMPLATE_LEGACY',
+      title: 'QRDA-III document template is not the CMS 2026 version',
+      detail: `Found ${foundLabel}. CMS 2026 requires templateId ${CMS_TEMPLATE_ROOTS.qrda3} with extension ${CMS_2026_TEMPLATE_EXTENSION} on ClinicalDocument.`,
+      fixHint: `Ask your EHR vendor to export using templateId ${CMS_TEMPLATE_ROOTS.qrda3} extension="${CMS_2026_TEMPLATE_EXTENSION}".`,
     })
   } else {
     findings.push({
       severity: 'fail',
       code: 'QRDA3_TEMPLATE_MISSING',
       title: 'QRDA-III document templateId is missing',
-      detail: `Expected templateId root ${CMS_TEMPLATE_ROOTS.qrda3} on ClinicalDocument.`,
+      detail: `Expected templateId root ${CMS_TEMPLATE_ROOTS.qrda3} (extension ${CMS_2026_TEMPLATE_EXTENSION}) on ClinicalDocument.`,
       fixHint: 'Use a CMS QRDA Category III exporter and include the QRDA-III templateId.',
     })
   }
@@ -124,26 +147,56 @@ export function validateQrda(
         },
   )
 
-  const hasReportingParams = parsed.sectionTemplateIds.includes(
-    CMS_TEMPLATE_ROOTS.reportingParametersSection,
-  )
+  const hasReportingParams =
+    parsed.sectionTemplateIds.includes(CMS_TEMPLATE_ROOTS.reportingParametersSection) ||
+    parsed.hasReportingParametersAct
   findings.push(
     hasReportingParams
       ? {
           severity: 'pass',
           code: 'REPORTING_PARAMETERS_PRESENT',
           title: 'Reporting Parameters section template is present',
-          detail: `Section templateId ${CMS_TEMPLATE_ROOTS.reportingParametersSection} found.`,
+          detail: parsed.hasReportingParametersAct
+            ? `Reporting Parameters Act (${CMS_TEMPLATE_ROOTS.reportingParametersAct}) found.`
+            : `Section templateId ${CMS_TEMPLATE_ROOTS.reportingParametersSection} found.`,
           fixHint: 'No action needed.',
         }
       : {
           severity: 'warn',
           code: 'REPORTING_PARAMETERS_MISSING',
           title: 'Reporting Parameters section template is missing',
-          detail: `Expected a <section> with templateId root ${CMS_TEMPLATE_ROOTS.reportingParametersSection}.`,
+          detail: `Expected a <section> with templateId root ${CMS_TEMPLATE_ROOTS.reportingParametersSection} or Reporting Parameters Act ${CMS_TEMPLATE_ROOTS.reportingParametersAct}.`,
           fixHint: 'Include the Reporting Parameters section so CMS can read the reporting period.',
         },
   )
+
+  // Program name (informationRecipient/intendedRecipient/id[@root="2.16.840.1.113883.3.249.7"])
+  const programName = parsed.programName
+  if (!programName) {
+    findings.push({
+      severity: 'warn',
+      code: 'PROGRAM_NAME_MISSING',
+      title: 'Reporting program name is missing',
+      detail: `No informationRecipient/intendedRecipient/id[@root="${CMS_TEMPLATE_ROOTS.programNameRoot}"]/@extension was found. CMS 2026 requires a valid program name such as MIPS_INDIV or MIPS_GROUP.`,
+      fixHint: 'Include the CMS reporting program in informationRecipient/intendedRecipient/id.',
+    })
+  } else if (!PROGRAM_NAME_SET.has(programName.toUpperCase())) {
+    findings.push({
+      severity: 'fail',
+      code: 'PROGRAM_NAME_INVALID',
+      title: 'Reporting program name is invalid',
+      detail: `Found "${programName}". Expected one of: ${CMS_PROGRAM_NAMES.join(', ')}.`,
+      fixHint: 'Set informationRecipient/intendedRecipient/id/@extension to a valid CMS 2026 program name.',
+    })
+  } else {
+    findings.push({
+      severity: 'pass',
+      code: 'PROGRAM_NAME_PRESENT',
+      title: 'Reporting program name is valid',
+      detail: `programName=${programName}.`,
+      fixHint: 'No action needed.',
+    })
+  }
 
   // CMS EHR Certification ID
   const certId = parsed.ehrCertificationId
@@ -152,8 +205,7 @@ export function validateQrda(
       severity: 'fail',
       code: 'EHR_CERT_ID_MISSING',
       title: 'CMS EHR Certification ID is missing',
-      detail:
-        'No participant[@typeCode="DEV"] with id[@root="2.16.840.1.113883.3.72.1.1"]/@extension was found. CMS rejects QRDA-III files without a Certification ID.',
+      detail: `No participant/associatedEntity/id with root ${CMS_TEMPLATE_ROOTS.ehrCertificationIdRoot} (or legacy ${CMS_TEMPLATE_ROOTS.ehrCertificationIdRootLegacy}) was found. CMS rejects QRDA-III files without a Certification ID.`,
       fixHint: 'Add the 15-character CMS EHR Certification ID issued to your certified EHR product.',
     })
   } else if (!EHR_CERT_RE.test(certId)) {
@@ -169,8 +221,18 @@ export function validateQrda(
       severity: 'pass',
       code: 'EHR_CERT_ID_PRESENT',
       title: 'CMS EHR Certification ID is present',
-      detail: `Certification ID ${certId} (15 characters).`,
+      detail: `Certification ID ${certId} (15 characters, OID ${parsed.ehrCertIdOidSource === 'legacy' ? CMS_TEMPLATE_ROOTS.ehrCertificationIdRootLegacy : CMS_TEMPLATE_ROOTS.ehrCertificationIdRoot}).`,
       fixHint: 'No action needed.',
+    })
+  }
+
+  if (parsed.ehrCertIdOidSource === 'legacy') {
+    findings.push({
+      severity: 'warn',
+      code: 'EHR_CERT_ID_LEGACY_OID',
+      title: 'CMS EHR Certification ID uses a legacy OID',
+      detail: `Found Certification ID under legacy OID ${CMS_TEMPLATE_ROOTS.ehrCertificationIdRootLegacy}. CMS 2026 expects participant[@typeCode="OTH"]/associatedEntity[@classCode="PROG"]/id[@root="${CMS_TEMPLATE_ROOTS.ehrCertificationIdRoot}"].`,
+      fixHint: `Ask your EHR vendor to emit the Certification ID with OID ${CMS_TEMPLATE_ROOTS.ehrCertificationIdRoot}.`,
     })
   }
 
@@ -184,8 +246,8 @@ export function validateQrda(
       severity: 'fail',
       code: 'REPORTING_PERIOD_MISSING',
       title: 'Reporting period is missing',
-      detail: `Expected documentationOf/serviceEvent/effectiveTime low=${expectedLow} and high=${expectedHigh}.`,
-      fixHint: 'Add the full-year measurement period to documentationOf/serviceEvent/effectiveTime.',
+      detail: `Expected Reporting Parameters Act (${CMS_TEMPLATE_ROOTS.reportingParametersAct}) or documentationOf/serviceEvent/effectiveTime low=${expectedLow} and high=${expectedHigh}.`,
+      fixHint: 'Add the full-year measurement period to the Reporting Parameters Act or documentationOf/serviceEvent/effectiveTime.',
     })
   } else if (!DATE_RE.test(period.low) || !DATE_RE.test(period.high)) {
     findings.push({

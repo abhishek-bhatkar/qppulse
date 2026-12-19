@@ -31,6 +31,7 @@ export function uuidFor(measureId: string): string {
 export const UUID = {
   m001: uuidFor('001'),
   m005: uuidFor('005'),
+  m008: uuidFor('008'),
   m009: uuidFor('009'),
   m102: uuidFor('102'),
   m130: uuidFor('130'),
@@ -38,7 +39,9 @@ export const UUID = {
   m143: uuidFor('143'),
   m236: uuidFor('236'),
   m318: uuidFor('318'),
+  m374: uuidFor('374'),
   m377: uuidFor('377'),
+  m378: uuidFor('378'),
   m438: uuidFor('438'),
 } as const
 

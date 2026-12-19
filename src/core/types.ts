@@ -6,13 +6,48 @@ export const POPULATION_CODES = ['IPOP', 'IPP', 'DENOM', 'NUMER', 'DENEX', 'DENE
 export type PopulationCode = (typeof POPULATION_CODES)[number]
 
 export const CMS_TEMPLATE_ROOTS = {
-  qrda3: '2.16.840.1.113883.10.20.27.1.1',
+  qrda3: '2.16.840.1.113883.10.20.27.1.2',
+  qrda3Legacy: '2.16.840.1.113883.10.20.27.1.1',
   reportingParametersSection: '2.16.840.1.113883.10.20.27.2.1',
+  reportingParametersAct: '2.16.840.1.113883.10.20.17.3.8',
   measureSection: '2.16.840.1.113883.10.20.27.2.3',
   measureReferenceOrganizer: '2.16.840.1.113883.10.20.27.3.1',
+  measureReferenceResults: '2.16.840.1.113883.10.20.27.3.17',
+  measureData: '2.16.840.1.113883.10.20.27.3.16',
+  measureDataLegacy: '2.16.840.1.113883.10.20.27.3.5',
   eMeasureIdRoot: '2.16.840.1.113883.4.738',
-  ehrCertificationIdRoot: '2.16.840.1.113883.3.72.1.1',
+  ehrCertificationIdRoot: '2.16.840.1.113883.3.2074.1',
+  ehrCertificationIdRootLegacy: '2.16.840.1.113883.3.72.1.1',
+  programNameRoot: '2.16.840.1.113883.3.249.7',
+  npiRoot: '2.16.840.1.113883.4.6',
+  tinRoot: '2.16.840.1.113883.4.2',
 } as const
+
+/** CMS 2026 QRDA-III IG extension (e.g. ClinicalDocument .27.1.2). */
+export const CMS_2026_TEMPLATE_EXTENSION = '2025-05-01' as const
+
+/** Allowed programName values from the CMS 2026 converter (Program.setOfAliases). */
+export const CMS_PROGRAM_NAMES = [
+  'MIPS',
+  'MIPS_INDIV',
+  'MIPS_GROUP',
+  'MIPS_VIRTUALGROUP',
+  'MIPS_APMENTITY',
+  'MIPS_SUBGROUP',
+  'MIPS_APP1_INDIV',
+  'MIPS_APP1_GROUP',
+  'MIPS_APP1_APMENTITY',
+  'APP_PLUS_INDIV',
+  'APP_PLUS_GROUP',
+  'APP_PLUS_APMENTITY',
+] as const
+
+export type EhrCertIdOidSource = 'cms-2026' | 'legacy' | 'none'
+
+export interface TemplateIdRef {
+  root: string
+  extension: string | null
+}
 
 /* -------------------------------------------------------------------------- */
 /* CMS data snapshot (public/data/ecqm-compact.json)                          */
@@ -168,6 +203,16 @@ export interface ParsedMeasure {
   notes: string[]
   /** Raw count strings keyed by population code for validator checks. */
   rawValues: Partial<Record<PopulationCode, string>>
+  /** Population UUIDs from reference/externalObservation/id/@root, keyed by population code. */
+  populationUuids: Partial<Record<PopulationCode, string>>
+  /** Number of populations that carried a population UUID. */
+  populationUuidCount: number
+  /** True when at least one population carried a population UUID. */
+  hasPopulationUuid: boolean
+  /** TemplateIds on the measure organizer(s). */
+  organizerTemplateIds: TemplateIdRef[]
+  /** TemplateIds on the measure data observations. */
+  observationTemplateIds: TemplateIdRef[]
 }
 
 export interface ParseError {
@@ -181,15 +226,25 @@ export interface ReportingPeriod {
   high?: string
 }
 
+export type ReportingPeriodSource = 'reportingParametersAct' | 'serviceEvent' | 'reportingParametersSection'
+
 export interface ParsedQrda {
   ok: boolean
   error?: ParseError
   rootLocalName?: string
   namespaceUri?: string | null
   qrdaTemplateIds: string[]
+  documentTemplateIds: TemplateIdRef[]
   sectionTemplateIds: string[]
+  sectionTemplates: TemplateIdRef[]
   reportingPeriod?: ReportingPeriod
+  reportingPeriodSource?: ReportingPeriodSource
+  hasReportingParametersAct: boolean
+  programName: string | null
   ehrCertificationId: string | null
+  ehrCertIdOidSource: EhrCertIdOidSource
+  npi: string | null
+  tin: string | null
   measures: ParsedMeasure[]
   warnings: string[]
   sourceLength: number

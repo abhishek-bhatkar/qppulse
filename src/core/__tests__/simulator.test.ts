@@ -139,7 +139,7 @@ describe('simulate — at-risk primary care sample', () => {
       .filter((m) => m.inTopSix)
       .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
       .map((m) => m.measureId)
-    expect(topSixByRank).toEqual(['236', '005', '438', '134', '130', '001'])
+    expect(topSixByRank).toEqual(['236', '005', '374', '134', '130', '001'])
 
     const byId = new Map(sim.measures.map((m) => [m.measureId, m]))
     expect(byId.get('377')).toMatchObject({ points: 1, inTopSix: false, rank: 7, appliedClosures: 0, maxClosures: 20 })
@@ -148,7 +148,7 @@ describe('simulate — at-risk primary care sample', () => {
     expect(byId.get('005')?.maxClosures).toBe(4)
     expect(byId.get('134')?.maxClosures).toBe(15)
     expect(byId.get('236')?.maxClosures).toBe(10)
-    expect(byId.get('438')?.maxClosures).toBe(7)
+    expect(byId.get('374')?.maxClosures).toBe(11)
     for (const m of sim.measures) expect(m.appliedClosures).toBe(0)
   })
 
@@ -244,7 +244,7 @@ describe('simulate — at-risk primary care sample', () => {
       .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
       .map((m) => m.measureId)
     // 001 is back in the top six; 134 and 377 tie at 8.2 points, so measureId order puts 134 at rank 5.
-    expect(topSix).toEqual(['001', '236', '005', '438', '134', '377'])
+    expect(topSix).toEqual(['001', '236', '005', '374', '134', '377'])
     expect(sim.enteredTopSix).toEqual(expect.arrayContaining([key377]))
     expect(sim.leftTopSix).toEqual(expect.arrayContaining([keyByMeasureId.get('130')!]))
     expect(sim.topSixChanged).toBe(true)
@@ -302,12 +302,11 @@ describe('simulate — high performer and submission blockers samples', () => {
       .filter((m) => m.inTopSix)
       .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
       .map((m) => m.measureId)
-    expect(topSix).toEqual(['001', '005', '009', '143', '236', '318'])
+    expect(topSix).toEqual(['001', '005', '008', '236', '318', '374'])
 
     const byId = new Map(sim.measures.map((m) => [m.measureId, m]))
     expect(byId.get('130')).toMatchObject({ points: 7, inTopSix: false, rank: 8, isCapped: true })
-    expect(byId.get('438')).toMatchObject({ points: 10, inTopSix: false, rank: 7 })
-    expect(byId.get('143')).toMatchObject({ points: 10, inTopSix: true, rank: 4, isToppedOut: true, isCapped: false })
+    expect(byId.get('378')).toMatchObject({ points: 10, inTopSix: false, rank: 7, isInverse: true })
     expect(keyByMeasureId.size).toBe(8)
   })
 
