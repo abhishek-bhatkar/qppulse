@@ -144,14 +144,15 @@ Static Vite single-page app hosted on **AWS Amplify Gen 3** (free Basic plan). B
 
 ### AWS Agent Toolkit proof and live URL
 
-- Live preview URL: https://preview-by23--qppulse.amplify.app (HTTP 200 verified for `/`, `/data/ecqm-compact.json`, and `/samples/at-risk-primary-care.xml`)
-- Production URL: pending explicit promotion (`aws amplifygen3 deploy -e production`)
+- Live production URL: https://qppulse.amplify.app (HTTP 200 verified for `/`, `/data/ecqm-compact.json`, and `/samples/at-risk-primary-care.xml`)
+- Live preview URL: https://preview-by23--qppulse.amplify.app
 - AWS Agent Toolkit proof:
   - [aws-cli-version.txt](docs/proof/aws-cli-version.txt) (`aws-cli/2.44.5`)
   - [aws-agent-toolkit-amplify-skill.txt](docs/proof/aws-agent-toolkit-amplify-skill.txt) (`aws-amplify (v3)` installed via `aws agent-toolkit add-skill --skill-name aws-amplify`)
   - [amplify-create.txt](docs/proof/amplify-create.txt) (`aws amplifygen3 create --name qppulse`)
   - [amplify-deploy-preview.txt](docs/proof/amplify-deploy-preview.txt) (`aws amplifygen3 deploy` → deployment `q5chrnu8x4`)
-- Amplify app / region / environment: `qppulse` / `ap-south-1` / `preview` (deployment `q5chrnu8x4`)
+  - [amplify-deploy-production.txt](docs/proof/amplify-deploy-production.txt) (`aws amplifygen3 deploy -e production` → deployment `jr09abfcds`)
+- Amplify app / region / deployments: `qppulse` (Gen 3 identifies apps by name and ARN, no separate Gen 2 app ID) / `ap-south-1` / `production` (`jr09abfcds`), `preview` (`q5chrnu8x4`)
 
 ## Architecture
 
