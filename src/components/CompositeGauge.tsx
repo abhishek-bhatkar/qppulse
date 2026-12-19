@@ -24,10 +24,9 @@ function polar(t: number, radius = R) {
 function arcPath(from: number, to: number, radius = R): string {
   const p1 = polar(from, radius)
   const p2 = polar(to, radius)
-  const span = Math.abs(to - from)
-  const largeArc = span > 0.5 ? 1 : 0
+  // The gauge spans 180°, so every sub-arc is ≤ 180° and always takes the minor arc.
   const sweep = to >= from ? 1 : 0
-  return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${radius} ${radius} 0 ${largeArc} ${sweep} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`
+  return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${radius} ${radius} 0 0 ${sweep} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`
 }
 
 export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold }: CompositeGaugeProps) {
