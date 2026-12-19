@@ -41,15 +41,17 @@ export function RoiCallout({
           <div className="min-w-0">
             <span className="pill-clinical">
               <Sparkles className="h-3 w-3" aria-hidden="true" />
-              Highest-ROI Opportunity
+              Best next step
             </span>
             <h2
               id="roi-heading"
               className="mt-2 font-display text-[20px] font-medium leading-snug tracking-[-0.015em] text-ink-900"
             >
-              No remaining gap moves the composite
+              No remaining gap changes the score
             </h2>
-            <p className="mt-1 text-[12px] leading-relaxed text-ink-600">{roi.bestReason}</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-ink-600">
+              Every remaining patient gap would leave the total score unchanged.
+            </p>
           </div>
         </div>
       </section>
@@ -87,11 +89,11 @@ export function RoiCallout({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={crossesCliff ? 'pill-care' : 'pill-clinical'}>
           <Sparkles className="h-3 w-3" aria-hidden="true" />
-          Highest-ROI Opportunity
+          Best next step
         </span>
         {best.compositePerClosure !== null ? (
           <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
-            +{fmtNumber(best.compositePerClosure, 2)} pts / gap
+            +{fmtNumber(best.compositePerClosure, 1)} pts / patient
           </span>
         ) : null}
       </div>
@@ -100,7 +102,7 @@ export function RoiCallout({
         id="roi-heading"
         className="mt-3 font-display text-[21px] font-medium leading-[1.15] tracking-[-0.015em] text-ink-900 tabular-nums sm:text-[23px]"
       >
-        Close {closures} gap{closures === 1 ? '' : 's'} on Measure{' '}
+        {closures} patient{closures === 1 ? '' : 's'} · Measure{' '}
         <span className="font-semibold">{best.measureId ?? '—'}</span>
       </h2>
 
@@ -115,11 +117,7 @@ export function RoiCallout({
           {fmtComposite(score.compositeScore)}
           <ArrowRight className="h-3 w-3" aria-hidden="true" />
           {fmtComposite(preview)}
-          {crossesCliff ? (
-            <span>· Crosses {fmtNumber(score.threshold, 1)} SAFE</span>
-          ) : (
-            <span>· projected</span>
-          )}
+          {crossesCliff ? <span>· Penalty avoided</span> : null}
         </span>
         <span className="font-mono text-[11px] font-semibold text-ink-700 tabular-nums">
           +{fmtNumber(delta, 1)} pts
@@ -129,7 +127,7 @@ export function RoiCallout({
       <p className="mt-2 text-[11.5px] leading-snug text-ink-600 text-pretty" title={best.title}>
         {best.title} ·{' '}
         <span className="whitespace-nowrap tabular-nums">
-          {fmtPoints(best.basePoints)} → {fmtPoints(best.maxPoints)} raw pts avail.
+          {fmtPoints(best.basePoints)} → {fmtPoints(best.maxPoints)} pts
         </span>
       </p>
 
@@ -145,7 +143,7 @@ export function RoiCallout({
           disabled={closures <= 0 || delta <= 0}
         >
           <span>
-            Apply Fix ({closures} gap{closures === 1 ? '' : 's'})
+            Simulate +{closures} patient{closures === 1 ? '' : 's'}
           </span>
           <ArrowRight
             className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
@@ -154,7 +152,7 @@ export function RoiCallout({
         </button>
         {currentApplied > 0 ? (
           <span className="text-[11px] font-medium text-ink-500 tabular-nums">
-            {currentApplied} already applied
+            {currentApplied} already simulated
           </span>
         ) : null}
       </div>
@@ -170,7 +168,9 @@ export function RoiCallout({
             {runnerUp.title}
           </span>
           <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-ink-700 tabular-nums">
-            {actionFor(runnerUp).closures ?? '—'}g · +{fmtNumber(actionFor(runnerUp).delta ?? 0, 2)}
+            {actionFor(runnerUp).closures ?? '—'} patient
+            {(actionFor(runnerUp).closures ?? 0) === 1 ? '' : 's'} · +
+            {fmtNumber(actionFor(runnerUp).delta ?? 0, 2)}
           </span>
         </p>
       ) : null}

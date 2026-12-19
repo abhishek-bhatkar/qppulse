@@ -87,7 +87,7 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
       <div className="flex items-center justify-between gap-2">
         <h2 id="scenario-heading" className="card-title">
           <SlidersHorizontal className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
-          Scenario Controls
+          Other scores
         </h2>
         <button type="button" className="btn-ghost px-2 py-1 text-[11px]" onClick={onReset}>
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -99,7 +99,7 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
       <div className="mt-3.5 flex items-center justify-between gap-3 border-y border-rule py-2.5">
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-ink-900">Quality</p>
-          <p className="mt-0.5 text-[10.5px] text-ink-600">Live from QRDA-III top 6</p>
+          <p className="mt-0.5 text-[10.5px] text-ink-600">From uploaded file (top 6)</p>
         </div>
         <span className="font-mono text-[19px] font-bold leading-none text-clinical-700 tabular-nums">
           {fmtNumber(score.qualityCategoryScore, 1)}
@@ -142,10 +142,10 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <label htmlFor="small-practice-toggle" className="text-[12px] font-semibold text-ink-800">
-              Small practice (1–15)
+              Small practice (1–15 clinicians)
             </label>
             <p className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
-              3-pt floor for unbenchmarked, &lt;20 cases, or incomplete measures.
+              Earns 3 points on measures with no benchmark, fewer than 20 patients, or incomplete data.
             </p>
           </div>
           <button
@@ -153,7 +153,7 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
             type="button"
             role="switch"
             aria-checked={options.smallPractice}
-            aria-label="Small practice 3-point floor"
+            aria-label="Small practice 3-point floor for measures with no benchmark, fewer than 20 patients, or incomplete data"
             onClick={() => onChange({ smallPractice: !options.smallPractice })}
             className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 ${
               options.smallPractice
@@ -186,8 +186,8 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
             }`}
           >
             {completenessLow
-              ? `Below CMS ${meta.dataCompletenessThreshold}% minimum (${options.smallPractice ? '3-pt floor' : '0 pts'}).`
-              : `CMS PY ${meta.measureYear} minimum is ${meta.dataCompletenessThreshold}%.`}
+              ? `Below the CMS ${meta.dataCompletenessThreshold}% minimum — measures earn ${options.smallPractice ? 'the 3-point floor' : '0 points'}.`
+              : `CMS ${meta.measureYear} minimum is ${meta.dataCompletenessThreshold}%.`}
           </p>
         </div>
       </div>
@@ -207,7 +207,7 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
               }`}
               aria-hidden="true"
             />
-            Category Weights (advanced)
+            Adjust category weights
           </span>
           <span
             className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
@@ -223,9 +223,9 @@ export function ScenarioControls({ options, meta, score, onChange, onReset }: Sc
         {weightsOpen ? (
           <div className="mt-2.5 space-y-3 border-l border-rule pl-3.5">
             <div className="flex items-center justify-between text-[10.5px] text-ink-600">
-              <span>Relative weights (auto-normalized)</span>
+              <span>Weights adjust to total 100%</span>
               <span className="font-mono font-semibold tabular-nums text-ink-700">
-                sum {weightSum}%
+                entered {weightSum}%
               </span>
             </div>
             <RangeRow

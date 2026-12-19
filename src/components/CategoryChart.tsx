@@ -52,7 +52,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
     <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="category-chart-heading">
       <div className="flex items-center justify-between gap-2">
         <h2 id="category-chart-heading" className="card-title">
-          Category Breakdown
+          Score by category
         </h2>
         <span className="rounded-full border border-rule bg-ink-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-ink-700 tabular-nums">
           {fmtNumber(score.compositeScore, 1)} / 100
@@ -97,7 +97,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
                 color: '#0D1418',
               }}
               labelStyle={{ color: '#0D1418', fontWeight: 600, marginBottom: 1 }}
-              formatter={(value) => [`${fmtNumber(Number(value), 1)} / 100`, 'Score']}
+              formatter={(value) => [`${fmtNumber(Number(value), 1)} / 100 pts`, 'Score']}
             />
             <Bar
               dataKey="score"
@@ -126,7 +126,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
               {row.name}
             </span>
             <span className="font-mono font-semibold text-ink-800">
-              {row.weight}% · +{fmtNumber(row.weighted, 1)}
+              {row.weight}% · {fmtNumber(row.weighted, 1)} pts
             </span>
           </div>
         ))}

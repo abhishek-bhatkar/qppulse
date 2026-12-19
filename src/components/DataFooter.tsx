@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import { ChevronRight, Database, ExternalLink } from 'lucide-react'
 import type { EcqmMeta } from '../core/types'
 import { DISCLAIMER } from '../lib/constants'
+import { humanizeDataNote } from '../lib/copy'
 import { fmtDateTime } from '../lib/format'
 
 interface DataFooterProps {
@@ -9,86 +9,72 @@ interface DataFooterProps {
 }
 
 export function DataFooter({ meta }: DataFooterProps) {
-  const [open, setOpen] = useState(false)
   const repoUrl = meta.sourceRepo
   const commitUrl = meta.commitSha ? `${meta.sourceRepo}/commit/${meta.commitSha}` : null
   const shortSha = meta.commitSha ? meta.commitSha.slice(0, 7) : 'unknown'
 
   const files: Array<{ label: string; path: string | null }> = [
-    { label: `PY ${meta.measureYear} measures`, path: meta.sourceFiles.measures },
+    { label: `${meta.measureYear} measures`, path: meta.sourceFiles.measures },
     { label: `${String(meta.benchmarkYear)} benchmarks`, path: meta.sourceFiles.benchmarks },
-    { label: `PY ${meta.comparisonYear} measures`, path: meta.sourceFiles.comparisonMeasures },
-    { label: `PY ${meta.comparisonYear} benchmarks`, path: meta.sourceFiles.comparisonBenchmarks },
-    { label: `PY ${meta.nextMeasureYear} measures`, path: meta.sourceFiles.nextMeasures },
-    { label: `PY ${meta.nextMeasureYear} benchmarks`, path: meta.sourceFiles.nextBenchmarks },
+    { label: `${meta.comparisonYear} measures`, path: meta.sourceFiles.comparisonMeasures },
+    { label: `${meta.comparisonYear} benchmarks`, path: meta.sourceFiles.comparisonBenchmarks },
+    { label: `${meta.nextMeasureYear} measures`, path: meta.sourceFiles.nextMeasures },
+    { label: `${meta.nextMeasureYear} benchmarks`, path: meta.sourceFiles.nextBenchmarks },
   ]
 
   return (
-    <footer className="mt-8 border-t border-rule pb-8 pt-4" aria-label="CMS data provenance">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11.5px] text-ink-600">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
-            <Database className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
-            CMS Data
+    <footer className="mt-8 border-t border-rule pb-8 pt-4" aria-label="Data details and disclaimer">
+      <details className="group">
+        <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-md text-[11.5px] text-ink-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
+              <Database className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
+              CMS {meta.measureYear} eCQM benchmarks
+            </span>
+            <span className="text-ink-300" aria-hidden="true">
+              ·
+            </span>
+            <span>Parsed in your browser</span>
           </span>
-          <a
-            href={repoUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex items-center gap-1 font-mono text-[11px] text-clinical-700 underline decoration-clinical-200 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
-          >
-            CMSgov/qpp-measures-data
-            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
-          </a>
-          <span className="text-ink-300" aria-hidden="true">·</span>
-          <span className="font-mono text-[11px]">
-            {meta.branch}@
-            {commitUrl ? (
+          <span className="inline-flex items-center gap-1 font-medium text-ink-600 transition-colors group-hover:text-ink-900">
+            <ChevronRight className="details-chevron h-3.5 w-3.5" aria-hidden="true" />
+            Data details
+          </span>
+        </summary>
+
+        <div className="mt-3 grid gap-6 rounded-xl border border-rule bg-white p-4 sm:p-5 lg:grid-cols-2">
+          <div className="min-w-0">
+            <p className="section-label">Where this data comes from</p>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-ink-600">
+              Public CMS data from{' '}
               <a
-                href={commitUrl}
+                href={repoUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="underline decoration-ink-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
+                className="inline-flex items-center gap-1 font-mono text-[10.5px] text-clinical-700 underline decoration-clinical-200 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
               >
-                {shortSha}
+                CMSgov/qpp-measures-data
+                <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
               </a>
-            ) : (
-              shortSha
-            )}
-          </span>
-          <span className="text-ink-300" aria-hidden="true">·</span>
-          <span className="tabular-nums">
-            PY {meta.measureYear} / {String(meta.benchmarkYear)} benchmarks · ≥{meta.dataCompletenessThreshold}% completeness · {meta.caseMinimum}-patient min
-          </span>
-          <span className="text-ink-300" aria-hidden="true">·</span>
-          <span className="tabular-nums">Fetched {fmtDateTime(meta.fetchedAt)}</span>
-        </div>
-
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="provenance-details"
-          onClick={() => setOpen((prev) => !prev)}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-medium text-ink-600 transition-colors hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-        >
-          <ChevronRight
-            className={`details-chevron h-3.5 w-3.5 ${open ? 'rotate-90' : ''}`}
-            aria-hidden="true"
-          />
-          Provenance details
-        </button>
-      </div>
-
-      {open ? (
-        <div
-          id="provenance-details"
-          className="mt-3 grid gap-6 rounded-xl border border-rule bg-white p-4 sm:p-5 lg:grid-cols-2"
-        >
-          <div>
-            <p className="section-label">Source files &amp; format</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-ink-600">
-              {meta.sourceRepo} · {meta.collectionType} · {meta.benchmarkFormat} · threshold{' '}
-              {meta.performanceThreshold.toFixed(1)} · commit {meta.commitSha ?? 'unknown'}
+              . Branch {meta.branch}, commit{' '}
+              {commitUrl ? (
+                <a
+                  href={commitUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="font-mono text-[10.5px] underline decoration-ink-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
+                >
+                  {shortSha}
+                </a>
+              ) : (
+                shortSha
+              )}
+              , fetched {fmtDateTime(meta.fetchedAt)}.
+            </p>
+            <p className="mt-1 text-[10.5px] leading-relaxed text-ink-500">
+              EHR benchmarks only · {meta.dataCompletenessThreshold}% completeness minimum ·{' '}
+              {meta.caseMinimum}-patient minimum · {meta.performanceThreshold.toFixed(1)} score
+              threshold
             </p>
             <ul className="mt-3 divide-y divide-rule-soft border-y border-rule">
               {files.map((file) => (
@@ -101,7 +87,7 @@ export function DataFooter({ meta }: DataFooterProps) {
                     <code className="font-mono text-[10.5px] text-ink-600">{file.path}</code>
                   ) : (
                     <span className="rounded bg-amber-100 px-1.5 py-px text-[10px] font-semibold text-amber-800">
-                      not in repository
+                      Not published yet
                     </span>
                   )}
                 </li>
@@ -109,7 +95,7 @@ export function DataFooter({ meta }: DataFooterProps) {
             </ul>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <p className="section-label">Snapshot notes</p>
             <ul className="mt-2 space-y-1.5">
               {meta.notes.map((note, index) => (
@@ -121,16 +107,16 @@ export function DataFooter({ meta }: DataFooterProps) {
                     className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-ink-400"
                     aria-hidden="true"
                   />
-                  <span>{note}</span>
+                  <span>{humanizeDataNote(note)}</span>
                 </li>
               ))}
             </ul>
             <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-[11px] leading-relaxed text-ink-600">
-              {DISCLAIMER} XML is parsed via browser DOMParser and never uploaded or stored.
+              {DISCLAIMER} XML is parsed in your browser and never uploaded or stored.
             </p>
           </div>
         </div>
-      ) : null}
+      </details>
     </footer>
   )
 }

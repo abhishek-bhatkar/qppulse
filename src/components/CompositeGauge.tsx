@@ -76,7 +76,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`Composite score ${fmtComposite(safeScore)} out of 100 against a ${threshold.toFixed(1)} Medicare threshold. Status: ${aboveThreshold ? 'SAFE' : 'AT RISK'}.`}
+        aria-label={`MIPS score ${fmtComposite(safeScore)} out of 100 against a ${threshold.toFixed(1)} Medicare threshold. Status: ${aboveThreshold ? 'SAFE' : 'AT RISK'}.`}
         className="h-auto w-full overflow-visible"
       >
         {/* Base track */}
@@ -284,11 +284,11 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
       <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10.5px] font-medium text-ink-600">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-3 rounded-full bg-alert-200 ring-1 ring-alert-300" aria-hidden="true" />
-          &lt; {threshold.toFixed(1)} penalty zone
+          Below {threshold.toFixed(1)}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-3 rounded-full bg-care-600" aria-hidden="true" />
-          &ge; {threshold.toFixed(1)} safe
+          {threshold.toFixed(1)}+ safe
         </span>
         {hasSimulation ? (
           <span className="inline-flex items-center gap-1.5">

@@ -76,42 +76,58 @@ function percentileNum(percentiles: PercentileMap, key: number): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 }
 
-export function decileBadgeLabel(
+export interface DecileBadge {
+  label: string
+  /** Plain percentile range for the tooltip. */
+  range: string
+}
+
+export function decileBadge(
   ratePercent: number | null,
   percentiles: PercentileMap | null,
   isInverse: boolean,
-): string | null {
+): DecileBadge | null {
   if (ratePercent === null || !percentiles) return null
   const p10 = percentileNum(percentiles, 10)
   const p90 = percentileNum(percentiles, 90)
   if (p10 === null || p90 === null) return null
 
+  const ordinal = (n: number) => {
+    const mod10 = n % 10
+    const mod100 = n % 100
+    if (mod10 === 1 && mod100 !== 11) return `${n}st`
+    if (mod10 === 2 && mod100 !== 12) return `${n}nd`
+    if (mod10 === 3 && mod100 !== 13) return `${n}rd`
+    return `${n}th`
+  }
+  const band = (lo: number, hi: number) => `${ordinal(lo)}–${ordinal(hi)} percentile`
+
   if (!isInverse) {
-    if (ratePercent >= p90) return '≥ p90 · D10'
+    if (ratePercent >= p90) return { label: 'Decile 10', range: '90th percentile and above' }
     const p1 = percentileNum(percentiles, 1) ?? 0
-    if (ratePercent < p1) return '< p1 · floor'
-    if (ratePercent < p10) return 'p1–p10 · D1'
+    if (ratePercent < p1) return { label: 'Decile 1', range: 'below 1st percentile' }
+    if (ratePercent < p10) return { label: 'Decile 1', range: band(1, 10) }
     for (let k = 20; k <= 90; k += 10) {
       const lo = percentileNum(percentiles, k - 10)
       const hi = percentileNum(percentiles, k)
       if (lo !== null && hi !== null && ratePercent >= lo && ratePercent < hi) {
-        return `p${k - 10}–p${k} · D${k / 10}`
+        return { label: `Decile ${k / 10}`, range: band(k - 10, k) }
       }
     }
     return null
   }
 
   const p99 = percentileNum(percentiles, 99) ?? 100
-  if (ratePercent <= p10) return '≤ p10 · D10'
-  if (ratePercent > p99) return '> p99 · floor'
-  if (ratePercent > p90) return 'p90–p99 · D1'
+  if (ratePercent <= p10) return { label: 'Decile 10', range: '10th percentile and below' }
+  if (ratePercent > p99) return { label: 'Decile 1', range: 'above 99th percentile' }
+  if (ratePercent > p90) return { label: 'Decile 1', range: band(90, 99) }
   for (let d = 2; d <= 9; d += 1) {
     const hiKey = 100 - (d - 1) * 10
     const loKey = 100 - d * 10
     const hi = percentileNum(percentiles, hiKey)
     const lo = percentileNum(percentiles, loKey)
     if (hi !== null && lo !== null && ratePercent <= hi && ratePercent > lo) {
-      return `p${loKey}–p${hiKey} · D${d}`
+      return { label: `Decile ${d}`, range: band(loKey, hiKey) }
     }
   }
   return null

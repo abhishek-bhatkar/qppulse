@@ -57,9 +57,9 @@ function defaultOptions(): ScoringOptions {
 }
 
 const TABS: Array<{ id: TabId; label: string; icon: typeof ChartBar }> = [
-  { id: 'overview', label: 'Overview & Simulator', icon: ChartBar },
-  { id: 'precheck', label: 'Pre-Check Inspector', icon: FileSearch },
-  { id: 'readiness', label: 'Year-over-Year Readiness', icon: GitCompareArrows },
+  { id: 'overview', label: 'Score & Simulator', icon: ChartBar },
+  { id: 'precheck', label: 'File Check', icon: FileSearch },
+  { id: 'readiness', label: '2027 Preview', icon: GitCompareArrows },
 ]
 
 function QppulseMark() {
@@ -158,11 +158,11 @@ export default function App() {
         ])
         if (!dataRes.ok) {
           throw new Error(
-            `CMS snapshot request failed (${dataRes.status}). Run "npm run sync:cms" and reload the page.`,
+            `Could not load quality measure data (error ${dataRes.status}). Check your connection and try again.`,
           )
         }
         if (!sampleRes.ok) {
-          throw new Error(`Default sample request failed (${sampleRes.status}).`)
+          throw new Error(`Could not load the sample file (error ${sampleRes.status}).`)
         }
         const json = (await dataRes.json()) as EcqmData
         const xml = await sampleRes.text()
@@ -176,7 +176,7 @@ export default function App() {
         setLoading(false)
       } catch (err) {
         if (cancelled || token !== requestRef.current) return
-        setDataError(err instanceof Error ? err.message : 'Could not load the CMS snapshot.')
+        setDataError(err instanceof Error ? err.message : 'Could not load quality measure data.')
         setLoading(false)
       }
     }
@@ -222,7 +222,7 @@ export default function App() {
       setUploadError(null)
       try {
         const res = await fetch(sampleUrl(sampleId), { cache: 'no-cache' })
-        if (!res.ok) throw new Error(`Sample request failed (${res.status}).`)
+        if (!res.ok) throw new Error(`Could not load the sample file (error ${res.status}).`)
         const xml = await res.text()
         if (token !== requestRef.current) return
         setSource({ name: sampleId, xml })
@@ -247,11 +247,11 @@ export default function App() {
         const looksLikeXml =
           /\.xml$/i.test(file.name) || file.type === 'application/xml' || file.type === 'text/xml'
         if (!looksLikeXml) {
-          throw new Error(`"${file.name}" is not an .xml file. Choose a QRDA-III XML export.`)
+          throw new Error(`"${file.name}" is not an XML file. Upload a QRDA-III XML export from your EHR.`)
         }
         if (file.size > MAX_UPLOAD_BYTES) {
           throw new Error(
-            `"${file.name}" is larger than 20 MB. Split the export or load a smaller QRDA-III file.`,
+            `"${file.name}" is larger than 20 MB. Split the export or upload a smaller QRDA-III file.`,
           )
         }
         const xml = await file.text()
@@ -262,7 +262,11 @@ export default function App() {
         resetForSource()
       } catch (err) {
         if (token !== requestRef.current) return
-        setUploadError(err instanceof Error ? err.message : 'Could not read that file.')
+        setUploadError(
+          err instanceof Error
+            ? err.message
+            : 'Could not read that file. Upload a valid QRDA-III XML export from your EHR.',
+        )
       } finally {
         if (token === requestRef.current) setReadingUpload(false)
       }
@@ -465,7 +469,7 @@ export default function App() {
               </h1>
               {meta ? (
                 <span className="hidden rounded-md border border-rule bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 sm:inline">
-                  PY {meta.measureYear}
+                  {meta.measureYear}
                 </span>
               ) : null}
             </div>
@@ -492,11 +496,11 @@ export default function App() {
               className="btn-primary whitespace-nowrap"
               onClick={handleExport}
               disabled={!canExport}
-              aria-label={exported ? 'Action plan saved' : 'Export Action Plan (.md)'}
+              aria-label={exported ? 'Action plan saved' : 'Export action plan (.md)'}
               title={
                 canExport
-                  ? 'Download a Markdown action plan for the current simulation'
-                  : 'Load a parsable QRDA-III file to export'
+                  ? 'Download an action plan (.md) for the current simulation'
+                  : 'Load a readable QRDA-III file to export'
               }
             >
               {exported ? (
@@ -504,9 +508,7 @@ export default function App() {
               ) : (
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span className="hidden sm:inline">{exported ? 'Saved' : 'Export Action Plan'}</span>
-              <span className="sm:hidden">{exported ? 'Saved' : 'Export'}</span>
-              <span className="rounded bg-white/15 px-1 py-0.5 font-mono text-[10px]">.md</span>
+              <span>{exported ? 'Saved' : 'Export plan'}</span>
             </button>
           </div>
         </div>
@@ -535,20 +537,20 @@ export default function App() {
             <LoaderCircle className="h-5 w-5 animate-spin text-clinical-700" aria-hidden="true" />
             <div>
               <p className="text-[13.5px] font-semibold text-ink-900">
-                Loading CMS eCQM benchmark snapshot…
+                Loading quality measures…
               </p>
               <p className="mt-0.5 text-[12px] text-ink-600">
-                Static local data — XML stays strictly in your browser.
+                Your file stays in your browser.
               </p>
             </div>
           </section>
         ) : dataError || !data || !meta ? (
           <section className="card border-alert-200 p-6" role="alert">
             <h2 className="font-display text-[22px] font-medium leading-snug tracking-[-0.015em] text-ink-900">
-              QPPulse could not load its CMS snapshot
+              Could not load quality measure data
             </h2>
             <p className="mt-1.5 max-w-[78ch] text-[12.5px] text-ink-600">
-              {dataError ?? 'The CMS snapshot is unavailable.'}
+              {dataError ?? 'The quality measure data is not available right now.'}
             </p>
             <button
               type="button"
@@ -567,7 +569,7 @@ export default function App() {
         ) : !source || !parsed ? (
           <section className="card flex items-center gap-3 p-6" aria-live="polite">
             <LoaderCircle className="h-5 w-5 animate-spin text-clinical-700" aria-hidden="true" />
-            <p className="text-[13px] font-semibold text-ink-900">Waiting for a QRDA-III file…</p>
+            <p className="text-[13px] font-semibold text-ink-900">Waiting for your quality file…</p>
           </section>
         ) : (
           <>
@@ -581,10 +583,7 @@ export default function App() {
                 {TABS.map((tab) => {
                   const active = activeTab === tab.id
                   const Icon = tab.icon
-                  const label =
-                    tab.id === 'readiness'
-                      ? `Year-over-Year / ${meta.nextMeasureYear} Readiness`
-                      : tab.label
+                  const label = tab.label
                   let badge: ReactNode = null
                   if (tab.id === 'precheck') {
                     badge =
@@ -651,12 +650,14 @@ export default function App() {
 
               <div className="flex items-center gap-2 text-[11px] text-ink-600">
                 <span className="h-1.5 w-1.5 rounded-full bg-care-600" aria-hidden="true" />
-                <span className="max-w-[240px] truncate font-mono font-medium text-ink-700" title={source.name}>
+                <span className="max-w-[160px] truncate font-mono text-[10.5px] text-ink-500 sm:max-w-[240px]" title={source.name}>
                   {source.name}
                 </span>
                 <span className="text-ink-400" aria-hidden="true">·</span>
                 <span className="tabular-nums">
-                  {parsed.ok ? `${parsed.measures.length} measures · local` : 'parse error'}
+                  {parsed.ok
+                    ? `${parsed.measures.length} measure${parsed.measures.length === 1 ? '' : 's'} · stays in browser`
+                    : 'could not read file'}
                 </span>
               </div>
             </div>
@@ -676,20 +677,26 @@ export default function App() {
                       </div>
                       <div className="min-w-0">
                         <h2 className="text-pretty font-display text-[22px] font-medium leading-snug tracking-[-0.015em] text-ink-900 sm:text-[25px]">
-                          {parsed.error?.message ?? 'The XML is not well-formed.'}
+                          Could not read this file
                         </h2>
-                        <p className="mt-1.5">
-                          <span className="badge border-alert-200 bg-alert-50 text-alert-700">
-                            XML parse failed · {parsed.error?.code ?? 'XML_MALFORMED'}
-                          </span>
+                        <p className="mt-1 text-[12.5px] text-ink-600">
+                          {parsed.error?.message ?? 'The file is not valid XML.'}
                         </p>
                         {parsed.error?.detail ? (
-                          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-alert-200 bg-white px-3 py-2 font-mono text-[11px] text-alert-800">
-                            {parsed.error.detail}
-                          </pre>
+                          <details className="mt-2 rounded-lg border border-alert-200 bg-white px-3 py-2">
+                            <summary className="cursor-pointer text-[11px] font-semibold text-alert-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-alert-500">
+                              Technical details (for EHR vendor)
+                            </summary>
+                            <p className="mt-2 font-mono text-[10.5px] font-semibold text-alert-700">
+                              {parsed.error.code}
+                            </p>
+                            <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-alert-800">
+                              {parsed.error.detail}
+                            </pre>
+                          </details>
                         ) : null}
                         <p className="mt-2 max-w-[78ch] text-[12.5px] text-ink-600">
-                          No measure organizers could be read from this file. Fix the export and drop it anywhere on the page, or switch to a synthetic sample above.
+                          No measures could be read from this file. Re-export it from your EHR and drop it anywhere on the page, or pick a sample above.
                         </p>
                         <div className="mt-3.5 flex flex-wrap gap-2">
                           <button
@@ -698,7 +705,7 @@ export default function App() {
                             onClick={() => setActiveTab('precheck')}
                           >
                             <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            Open Pre-Check Inspector
+                            Open File Check
                           </button>
                           <button
                             type="button"
@@ -706,7 +713,7 @@ export default function App() {
                             onClick={() => void handleSampleSelected(SAMPLE_FILES[0].id)}
                           >
                             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                            Load default sample
+                            Load sample file
                           </button>
                         </div>
                       </div>
@@ -715,10 +722,12 @@ export default function App() {
                 ) : simulation && roi ? (
                   <div className="space-y-5">
                     {parsed.measures.length === 0 ? (
-                      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-900">
-                        <strong className="font-semibold">No eCQM measure organizers found.</strong>{' '}
-                        The XML parsed, but contains no organizer with templateId{' '}
-                        <span className="font-mono">2.16.840.1.113883.10.20.27.3.1</span> and a readable eMeasureUuid.
+                      <div
+                        className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-900"
+                        title="Expected measure organizer templateId 2.16.840.1.113883.10.20.27.3.1 with a readable eMeasureUuid."
+                      >
+                        <strong className="font-semibold">No measures found in this file.</strong>{' '}
+                        The file opened, but it has no quality measure entries. Ask your EHR vendor for a complete QRDA-III export.
                       </div>
                     ) : null}
 
@@ -728,7 +737,6 @@ export default function App() {
                         score={simulation.score}
                         baseline={simulation.baseline}
                         simulation={simulation}
-                        measureCount={parsed.measures.length}
                         measureYear={meta.measureYear}
                       />
                       <div className="flex min-w-0 flex-col gap-4">
@@ -759,13 +767,13 @@ export default function App() {
                               className="h-4 w-4 shrink-0 text-clinical-700"
                               aria-hidden="true"
                             />
-                            Simulate patient care-gap closures
+                            Test closing patient gaps
                           </h2>
 
                           <div className="flex flex-wrap items-center gap-2">
                             {activeClosures > 0 ? (
                               <span className="pill-care tabular-nums">
-                                {activeClosures} gap{activeClosures === 1 ? '' : 's'} closed
+                                {activeClosures} patient{activeClosures === 1 ? '' : 's'} simulated
                               </span>
                             ) : null}
                             <button
@@ -775,7 +783,7 @@ export default function App() {
                               disabled={Object.keys(adjustments).length === 0}
                             >
                               <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                              Reset gaps
+                              Reset simulation
                             </button>
                           </div>
                         </div>
@@ -785,13 +793,13 @@ export default function App() {
                           <div className="flex items-center justify-between gap-2 border-b border-rule pb-2">
                             <h3 className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-800">
                               <span className="h-1.5 w-1.5 rounded-full bg-ink-900" aria-hidden="true" />
-                              Top 6 Scoring Measures
+                              Top 6 counted
                               <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
                                 {topSixMeasures.length}
                               </span>
                             </h3>
                             <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
-                              {fmtPoints(simulation.score.qualityRawPoints)} / {simulation.score.qualityMaxPoints} raw pts
+                              {fmtPoints(simulation.score.qualityRawPoints)} / {simulation.score.qualityMaxPoints} pts
                             </span>
                           </div>
                           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -812,19 +820,19 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* Excluded / Benchmarked Out */}
+                        {/* Outside top 6 */}
                         {excludedMeasures.length > 0 ? (
                           <div className="space-y-3 pt-1">
                             <div className="flex items-center justify-between gap-2 border-b border-dashed border-ink-300 pb-2">
                               <h3 className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-600">
                                 <span className="h-1.5 w-1.5 rounded-full bg-ink-300" aria-hidden="true" />
-                                Excluded / Benchmarked Out
+                                Outside top 6
                                 <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
                                   {excludedMeasures.length}
                                 </span>
                               </h3>
                               <span className="text-[11px] text-ink-500">
-                                Can swap into Top 6 when score improves
+                                Can move into the top 6 when its score improves
                               </span>
                             </div>
                             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -870,14 +878,14 @@ export default function App() {
                   sourceName={source.name}
                 />
               ) : readiness ? (
-                <Readiness2027 report={readiness} data={data} parsed={parsed} />
+                <Readiness2027 report={readiness} data={data} />
               ) : (
                 <section className="card p-5">
                   <h2 className="font-display text-[22px] font-medium tracking-[-0.015em] text-ink-900">
-                    No parsed measures to compare
+                    Nothing to compare for {meta.nextMeasureYear}
                   </h2>
                   <p className="mt-1 max-w-[78ch] text-[12.5px] leading-relaxed text-ink-600">
-                    The file did not parse into QRDA-III measures, so QPPulse cannot compare against CMS {meta.nextMeasureYear} metadata.
+                    The file did not include readable measures, so QPPulse cannot compare it with CMS {meta.nextMeasureYear} data.
                   </p>
                 </section>
               )}

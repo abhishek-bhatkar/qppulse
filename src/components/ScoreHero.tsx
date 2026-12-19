@@ -9,7 +9,6 @@ interface ScoreHeroProps {
   score: ScoreResult
   baseline: ScoreResult
   simulation: SimulationResult
-  measureCount: number
   measureYear: number
 }
 
@@ -22,7 +21,7 @@ const SEGMENTS = [
 
 const RULER_TICKS = [0, 25, 50, 75, 100] as const
 
-export function ScoreHero({ score, baseline, simulation, measureCount, measureYear }: ScoreHeroProps) {
+export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHeroProps) {
   const delta = score.compositeScore - baseline.compositeScore
   const threshold = score.threshold
   const gap = Math.abs(score.gapToThreshold)
@@ -61,13 +60,13 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
     </>
   ) : score.aboveThreshold ? (
     <>
-      <span className="font-semibold tabular-nums">{fmtNumber(gap, 1)} pts</span> above the penalty
-      cliff.
+      <span className="font-semibold tabular-nums">{fmtNumber(gap, 1)} pts</span> above the{' '}
+      {threshold.toFixed(1)} threshold.
     </>
   ) : (
     <>
-      <span className="font-semibold tabular-nums">{fmtNumber(gap, 1)} pts</span> below the penalty
-      cliff.
+      <span className="font-semibold tabular-nums">{fmtNumber(gap, 1)} pts</span> below the{' '}
+      {threshold.toFixed(1)} threshold.
     </>
   )
 
@@ -87,14 +86,14 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="composite-heading" className="card-title">
-            Composite Score
+            MIPS Score
           </h2>
           <span className="meta-pill tabular-nums">
-            PY {measureYear} · Cliff {threshold.toFixed(1)}
+            {measureYear} · Goal {threshold.toFixed(1)}
           </span>
           {simulation.topSixChanged ? (
             <span className="badge border-clinical-200 bg-clinical-50 text-clinical-700">
-              Top 6 swapped
+              Top 6 updated
             </span>
           ) : null}
         </div>
@@ -161,14 +160,14 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
           </h3>
           <p className="mt-2 max-w-[46ch] text-pretty text-[12.5px] leading-relaxed text-ink-600">
             {score.aboveThreshold
-              ? 'Payment adjustment turns positive above the Medicare threshold.'
-              : `Close high-ROI care gaps below to clear ${threshold.toFixed(1)}.`}
+              ? 'Above the Medicare penalty threshold.'
+              : 'Close the top gap below to avoid a penalty.'}
           </p>
 
           {/* Open hairline metric ledger */}
           <div className="mt-4 grid grid-cols-3 divide-x divide-rule border-y border-rule">
             <div className="min-w-0 py-3 pr-3">
-              <span className="block text-[10.5px] font-medium text-ink-600">Raw Quality</span>
+              <span className="block text-[10.5px] font-medium text-ink-600">Quality</span>
               <span className="mt-1 block font-mono text-[20px] font-bold leading-none tracking-[-0.03em] text-ink-900 tabular-nums">
                 {fmtPoints(rawAnimated)}
                 <span className="ml-0.5 text-[11px] font-medium tracking-normal text-ink-500">
@@ -176,12 +175,12 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
                 </span>
               </span>
               <span className="mt-1.5 block truncate text-[10.5px] text-ink-500">
-                Top 6 of {measureCount}
+                Top 6 counted
               </span>
             </div>
             <div className="min-w-0 px-3 py-3 sm:px-4">
               <span className="block text-[10.5px] font-medium text-ink-600">
-                Gap to {threshold.toFixed(1)}
+                To {threshold.toFixed(1)}
               </span>
               <span
                 className={`mt-1 block font-mono text-[20px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
@@ -192,11 +191,11 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
                 {fmtNumber(gapAnimated, 1)}
               </span>
               <span className="mt-1.5 block truncate text-[10.5px] text-ink-500">
-                {score.aboveThreshold ? 'above threshold' : 'pts needed'}
+                {score.aboveThreshold ? 'pts above' : 'pts needed'}
               </span>
             </div>
             <div className="min-w-0 py-3 pl-3 sm:pl-4">
-              <span className="block text-[10.5px] font-medium text-ink-600">Est. Adjust</span>
+              <span className="block text-[10.5px] font-medium text-ink-600">Payment adj.</span>
               <span
                 className={`mt-1 block font-mono text-[20px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
                   score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'
@@ -204,17 +203,19 @@ export function ScoreHero({ score, baseline, simulation, measureCount, measureYe
               >
                 {fmtSignedPercent(adjustAnimated, 2)}
               </span>
-              <span className="mt-1.5 block truncate text-[10.5px] text-ink-500">MIPS Part B</span>
+              <span className="mt-1.5 block truncate text-[10.5px] text-ink-500">Medicare Part B</span>
             </div>
           </div>
 
           {/* 4-category ruler bar */}
           <div className="mt-4">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
-              <span className="font-semibold text-ink-700">Category contribution (out of 100)</span>
-              <span className="font-mono text-[10.5px] text-ink-600 tabular-nums">
-                {score.weightsNormalized ? 'normalized · ' : ''}
-                {cats.quality.weight}/{cats.pi.weight}/{cats.ia.weight}/{cats.cost.weight}%
+              <span className="font-semibold text-ink-700">Score breakdown</span>
+              <span
+                className="font-mono text-[10.5px] text-ink-600 tabular-nums"
+                title={score.weightsNormalized ? 'Weights adjusted to total 100%' : undefined}
+              >
+                {cats.quality.weight} / {cats.pi.weight} / {cats.ia.weight} / {cats.cost.weight}%
               </span>
             </div>
             <div

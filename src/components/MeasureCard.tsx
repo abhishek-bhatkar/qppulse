@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react'
 import { ArrowDown, ArrowUp, CircleCheck, Minus, Plus, RotateCcw, Sparkles } from 'lucide-react'
 import type { MeasureScore, PercentileMap, RoiEntry, SimulatedMeasure } from '../core/types'
-import { decileBadgeLabel, fmtPoints, fmtRate, fmtSignedPoints } from '../lib/format'
+import { measureStatusLabel, measureTypeLabel } from '../lib/copy'
+import { decileBadge, fmtPoints, fmtRate, fmtSignedPoints } from '../lib/format'
 import { PercentileBar } from './PercentileBar'
 
 interface MeasureCardProps {
@@ -23,19 +24,19 @@ function statusExplanation(
 ): string {
   switch (measure.status) {
     case 'no-benchmark':
-      return `No CMS ${measureYear} EHR benchmark for this eCQM. Small-practice floor may still apply.`
+      return `CMS has no ${measureYear} EHR benchmark for this measure. The small-practice floor may still apply.`
     case 'below-case-minimum':
-      return 'Eligible denominator is below 20 patients; closing numerator gaps cannot raise denominator.'
+      return 'Fewer than 20 eligible patients. Closing gaps does not add eligible patients.'
     case 'incomplete-data':
-      return `Assumed completeness is below ${completenessThreshold}%. Raise completeness before gap points count.`
+      return `Assumed data completeness is below ${completenessThreshold}%. Raise completeness before these points count.`
     case 'ambiguous-multi-strata':
-      return 'Multiple organizers share this UUID; counts are kept separate and not scored.'
+      return 'Multiple entries share this measure. Counts are kept separate and not scored.'
     case 'unknown-measure':
-      return `UUID is not in the CMS ${measureYear} eCQM benchmark file.`
+      return `This measure is not in the CMS ${measureYear} quality measure list.`
     case 'zero-denominator':
-      return 'Eligible denominator (DENOM − DENEX − DENEXCEP) is 0 or less.'
+      return 'No eligible patients remain after exclusions and exceptions.'
     case 'invalid-counts':
-      return 'DENOM and NUMER must both be present as integers.'
+      return 'Patient counts must be whole numbers.'
     default:
       return ''
   }
@@ -73,17 +74,20 @@ export function MeasureCard({
   const leftTopSix = !measure.inTopSix && baseline.inTopSix
   const sliderId = `closures-${measure.scoreKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`
   const sliderPct = maxClosures > 0 ? (sliderValue / maxClosures) * 100 : 0
-  const decileLabel = scored ? decileBadgeLabel(currentRate, percentiles, isInverse) : null
+  const decileLabel = scored ? decileBadge(currentRate, percentiles, isInverse) : null
+  const typeLabel = measureTypeLabel(measure.measureType)
 
   const roiHint = (() => {
     if (!roiEntry) return null
     if (roiEntry.status === 'already-at-max') return 'At maximum achievable points.'
     if (roiEntry.status !== 'opportunity') return null
     if (roiEntry.closuresForOnePoint !== null) {
-      return `${roiEntry.closuresForOnePoint} gap${roiEntry.closuresForOnePoint === 1 ? '' : 's'} → +1.0 raw pt (${fmtSignedPoints(roiEntry.compositeDeltaAtOnePoint ?? 0, 2)} comp.)`
+      const n = roiEntry.closuresForOnePoint
+      return `+${n} patient${n === 1 ? '' : 's'} → +1.0 pts (${fmtSignedPoints(roiEntry.compositeDeltaAtOnePoint ?? 0, 2)} total)`
     }
     if (roiEntry.closuresForHalfPoint !== null) {
-      return `${roiEntry.closuresForHalfPoint} gap${roiEntry.closuresForHalfPoint === 1 ? '' : 's'} → +0.5 raw pt (${fmtSignedPoints(roiEntry.compositeDeltaAtHalfPoint ?? 0, 2)} comp.)`
+      const n = roiEntry.closuresForHalfPoint
+      return `+${n} patient${n === 1 ? '' : 's'} → +0.5 pts (${fmtSignedPoints(roiEntry.compositeDeltaAtHalfPoint ?? 0, 2)} total)`
     }
     return null
   })()
@@ -112,12 +116,12 @@ export function MeasureCard({
                   : 'border-rule bg-white text-ink-500'
               }`}
             >
-              {measure.inTopSix ? `Top 6 · #${measure.rank}` : 'Excluded'}
+              {measure.inTopSix ? `Top 6 · #${measure.rank}` : 'Outside top 6'}
             </span>
             {isBestRoi ? (
               <span className="badge border-care-200 bg-care-50 text-care-700">
                 <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                Highest ROI
+                Best next step
               </span>
             ) : null}
             {enteredTopSix ? (
@@ -129,20 +133,25 @@ export function MeasureCard({
             {leftTopSix ? (
               <span className="badge border-amber-200 bg-amber-50 text-amber-900">
                 <ArrowDown className="h-2.5 w-2.5" aria-hidden="true" />
-                Displaced
+                Moved out
               </span>
             ) : null}
             {isInverse ? (
-              <span className="badge border-amber-200 bg-amber-50 text-amber-800">Inverse</span>
+              <span
+                className="badge border-amber-200 bg-amber-50 text-amber-800"
+                title="Lower rates earn higher scores."
+              >
+                Lower is better
+              </span>
             ) : null}
             {measure.isCapped ? (
-              <span className="badge border-alert-200 bg-alert-50 text-alert-800">7.0 Cap</span>
+              <span className="badge border-alert-200 bg-alert-50 text-alert-800">Capped at 7.0</span>
             ) : measure.isToppedOut ? (
               <span className="badge border-rule bg-ink-50 text-ink-600">Cap removed</span>
             ) : null}
             {!scored ? (
               <span className="badge border-alert-200 bg-alert-50 text-alert-800">
-                {measure.status.replaceAll('-', ' ')}
+                {measureStatusLabel(measure.status)}
               </span>
             ) : null}
           </div>
@@ -163,10 +172,10 @@ export function MeasureCard({
                 <span className="font-mono">{measure.cmsId}</span>
               </>
             ) : null}
-            {measure.measureType ? (
+            {typeLabel ? (
               <>
                 <span className="text-ink-400" aria-hidden="true">·</span>
-                <span className="capitalize">{measure.measureType}</span>
+                <span>{typeLabel}</span>
               </>
             ) : null}
             {measure.isHighPriority ? (
@@ -201,7 +210,7 @@ export function MeasureCard({
             </p>
           ) : (
             <p className="mt-1.5 text-[10px] font-medium text-ink-600">
-              {measure.cappedByToppedOut ? 'capped' : measure.isCapped ? '7-pt max' : 'raw pts'}
+              {measure.cappedByToppedOut ? 'capped' : measure.isCapped ? '7.0 max' : 'pts'}
             </p>
           )}
         </div>
@@ -220,22 +229,24 @@ export function MeasureCard({
                 </span>
               ) : null}
             </div>
-            <div>
-              <span className="text-ink-500">N/D </span>
+            <div title="Patients treated / Eligible patients">
               <span className="font-mono font-semibold text-ink-900">
-                {currentNumer ?? '—'}/{measure.eligible ?? '—'}
+                {currentNumer ?? '—'} of {measure.eligible ?? '—'} patients
               </span>
               {baseNumer !== null && currentNumer !== null && baseNumer !== currentNumer ? (
                 <span className="ml-1 font-mono text-[10.5px] text-care-700">
-                  ({baseNumer}→{currentNumer})
+                  (was {baseNumer})
                 </span>
               ) : null}
             </div>
           </div>
 
           {decileLabel ? (
-            <span className="rounded border border-rule bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-700">
-              {decileLabel}
+            <span
+              className="rounded border border-rule bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-700"
+              title={`Percentile range: ${decileLabel.range}`}
+            >
+              {decileLabel.label}
             </span>
           ) : null}
         </div>
@@ -258,7 +269,7 @@ export function MeasureCard({
           <div>
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={sliderId} className="text-[11px] font-semibold text-ink-700">
-                {isInverse ? 'Close gaps (−NUMER)' : 'Close gaps (+NUMER)'}
+                {isInverse ? 'Patients to reduce' : 'Patients to close'}
               </label>
               <div className="flex items-center gap-1.5">
                 {sliderValue > 0 ? (
@@ -266,7 +277,7 @@ export function MeasureCard({
                     type="button"
                     onClick={() => onClosuresChange(measure.scoreKey, 0)}
                     className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-ink-600 hover:text-ink-900 focus:outline-none focus-visible:underline"
-                    aria-label={`Reset closures for Measure ${measure.measureId ?? measure.uuid}`}
+                    aria-label={`Reset simulated patients for Measure ${measure.measureId ?? measure.uuid}`}
                   >
                     <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
                     Reset
@@ -284,7 +295,7 @@ export function MeasureCard({
                 className="btn-stepper"
                 disabled={sliderValue <= 0}
                 onClick={() => onClosuresChange(measure.scoreKey, Math.max(0, sliderValue - 1))}
-                aria-label={`Decrease closures for Measure ${measure.measureId ?? measure.uuid}`}
+                aria-label={`Reduce simulated patients for Measure ${measure.measureId ?? measure.uuid}`}
               >
                 <Minus className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -298,8 +309,8 @@ export function MeasureCard({
                 onChange={(event) => onClosuresChange(measure.scoreKey, Number(event.target.value))}
                 style={{ '--range-pct': `${sliderPct}%` } as CSSProperties}
                 className={`range-input w-full ${isBestRoi ? 'accent-care' : 'accent-clinical'}`}
-                aria-label={`${isInverse ? 'Close gaps (−NUMER)' : 'Close gaps (+NUMER)'} for Measure ${measure.measureId ?? measure.uuid}`}
-                aria-valuetext={`${sliderValue} of ${maxClosures} care gaps closed; ${fmtPoints(measure.points)} points`}
+                aria-label={`${isInverse ? 'Patients to reduce' : 'Patients to close'} for Measure ${measure.measureId ?? measure.uuid}`}
+                aria-valuetext={`${sliderValue} of ${maxClosures} patient gaps simulated; ${fmtPoints(measure.points)} points`}
               />
               <button
                 type="button"
@@ -308,7 +319,7 @@ export function MeasureCard({
                 onClick={() =>
                   onClosuresChange(measure.scoreKey, Math.min(maxClosures, sliderValue + 1))
                 }
-                aria-label={`Increase closures for Measure ${measure.measureId ?? measure.uuid}`}
+                aria-label={`Add simulated patients for Measure ${measure.measureId ?? measure.uuid}`}
               >
                 <Plus className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -326,8 +337,8 @@ export function MeasureCard({
               <span className="inline-flex items-start gap-1.5">
                 <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-care-600" aria-hidden="true" />
                 {numeratorAtMax(measure)
-                  ? 'No remaining gaps — numerator at ceiling.'
-                  : 'No remaining gaps for this denominator.'}
+                  ? 'No remaining gaps — every eligible patient is counted.'
+                  : 'No remaining gaps for this measure.'}
               </span>
             ) : (
               statusExplanation(measure, measureYear, completenessThreshold)

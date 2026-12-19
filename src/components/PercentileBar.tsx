@@ -88,7 +88,7 @@ export function PercentileBar({
       <div
         className="relative -mx-2 h-5 overflow-hidden px-2"
         role="img"
-        aria-label={`Benchmark range ${fmtShortPct(minDom)} to ${fmtShortPct(maxDom)}. p10 ${fmtShortPct(p10)}, p50 ${p50 !== null ? fmtShortPct(p50) : 'n/a'}, p90 ${fmtShortPct(p90)}. Current rate ${safeCurrentRate !== null ? `${safeCurrentRate.toFixed(2)}%` : 'unavailable'}.`}
+        aria-label={`Benchmark range ${fmtShortPct(minDom)} to ${fmtShortPct(maxDom)}. 10th percentile ${fmtShortPct(p10)}, median ${p50 !== null ? fmtShortPct(p50) : 'not available'}, 90th percentile ${fmtShortPct(p90)}. Current rate ${safeCurrentRate !== null ? `${safeCurrentRate.toFixed(2)}%` : 'unavailable'}.`}
       >
         <div className="relative h-full w-full">
           {/* Track base */}
@@ -177,19 +177,19 @@ export function PercentileBar({
       <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] text-ink-500 tabular-nums">
         <div className="flex flex-wrap items-center gap-x-2">
           <span>
-            <span className="font-semibold text-ink-600">p10</span> {fmtShortPct(p10)}
+            <span className="font-semibold text-ink-600">10th</span> {fmtShortPct(p10)}
           </span>
           {p50 !== null ? (
             <span>
-              <span className="font-semibold text-ink-600">p50</span> {fmtShortPct(p50)}
+              <span className="font-semibold text-ink-600">Median</span> {fmtShortPct(p50)}
             </span>
           ) : null}
           <span>
-            <span className="font-semibold text-ink-600">p90</span> {fmtShortPct(p90)}
+            <span className="font-semibold text-ink-600">90th</span> {fmtShortPct(p90)}
           </span>
           {isZoomed ? (
             <span className="rounded bg-ink-100 px-1 py-px font-mono text-[9.5px] text-ink-600">
-              {minDom}–{maxDom}% scale
+              {minDom}–{maxDom}% view
             </span>
           ) : null}
         </div>

@@ -4,20 +4,20 @@ export const DISCLAIMER =
 export const SAMPLE_FILES = [
   {
     id: 'at-risk-primary-care.xml',
-    label: 'At-risk primary care',
-    blurb: '7 eCQMs · 71.7 baseline → 75.3 after 1 closure',
+    label: 'At-risk clinic',
+    blurb: '7 measures · 71.7 baseline → 75.3 after 1 patient',
     tone: 'amber',
   },
   {
     id: 'submission-blockers.xml',
-    label: 'Submission blockers',
-    blurb: '4 blockers: cert ID, case minimum, NUMER, unknown UUID',
+    label: 'File with errors',
+    blurb: '4 issues to fix: cert ID, case minimum, count above eligible, unknown measure',
     tone: 'alert',
   },
   {
     id: 'high-performer.xml',
     label: 'High performer',
-    blurb: '8 eCQMs · 80.0 composite · 2027 removal shown',
+    blurb: '8 measures · 80.0 score · 1 measure not listed in 2027',
     tone: 'care',
   },
 ] as const

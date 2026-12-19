@@ -10,9 +10,9 @@ interface RevenueEstimatorProps {
 }
 
 const PRESETS = [
-  { value: 100_000, label: '$100K' },
-  { value: 500_000, label: '$500K' },
-  { value: 1_000_000, label: '$1M' },
+  { value: 100_000, label: '100K' },
+  { value: 500_000, label: '500K' },
+  { value: 1_000_000, label: '1M' },
 ]
 
 export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: RevenueEstimatorProps) {
@@ -34,7 +34,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
       <div className="flex items-center justify-between gap-2">
         <h2 id="revenue-heading" className="card-title">
           <CircleDollarSign className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
-          Medicare Part B Impact
+          Medicare payment impact
         </h2>
         <span
           className={`status-transition font-mono text-[12px] font-bold tabular-nums ${
@@ -55,7 +55,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
             {fmtSignedUsd(animatedImpact)}
           </p>
           <p className="mt-1.5 text-[11px] text-ink-500">
-            est. annual impact on {fmtUsd(partBRevenue)}
+            Annual impact on {fmtUsd(partBRevenue)}
           </p>
         </div>
 
@@ -81,11 +81,14 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
-        <label htmlFor="part-b-revenue" className="sr-only">
-          Annual Medicare Part B payments subject to MIPS
+      <div className="mt-3">
+        <label
+          htmlFor="part-b-revenue"
+          className="block text-[10.5px] font-medium text-ink-500"
+        >
+          Annual Part B revenue
         </label>
-        <div className="relative min-w-0 flex-1">
+        <div className="relative mt-1 min-w-0">
           <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px] font-semibold text-ink-500">
             $
           </span>
@@ -100,7 +103,6 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
             className="input-field pl-6 font-mono text-[12px] font-semibold tabular-nums"
           />
         </div>
-        <span className="shrink-0 text-[10.5px] font-medium text-ink-500">Part B / yr</span>
       </div>
 
       <div className="mt-3.5">
@@ -132,7 +134,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
       </div>
 
       <p className="mt-2 text-pretty text-[10.5px] leading-snug text-ink-500">
-        Illustrative estimate only — actual CMS adjustments depend on budget neutrality and eligibility rules.
+        Estimate only. Actual CMS payment depends on final rules.
       </p>
     </section>
   )

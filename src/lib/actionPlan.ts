@@ -1,8 +1,17 @@
 import { DISCLAIMER } from './constants'
+import {
+  friendlyReadinessSummary,
+  formatReportingPeriod,
+  humanizeDataNote,
+  humanizeFinding,
+  humanizeReadinessFlag,
+  measureStatusLabel,
+} from './copy'
 import { fmtComposite, fmtNumber, fmtPoints, fmtRate, fmtSignedPercent, fmtSignedUsd } from './format'
 import type {
   EcqmData,
   ParsedQrda,
+  ReadinessFlag,
   ReadinessReport,
   RoiSummary,
   ScoreResult,
@@ -26,8 +35,26 @@ export interface ActionPlanInput {
   generatedAt?: Date
 }
 
-function statusLabel(status: string): string {
-  return status.replaceAll('-', ' ')
+function humanizeReason(reason: string): string {
+  return reason
+    .replace(/eMeasureUuids?/g, (match) => (match.endsWith('s') ? 'measure UUIDs' : 'measure UUID'))
+    .replaceAll('closure(s)', 'patient gap(s)')
+    .replaceAll('composite point(s)', 'score point(s)')
+    .replaceAll('composite points', 'score points')
+    .replaceAll('composite score', 'score')
+}
+
+function flagSeverityLabel(severity: ReadinessFlag['severity']): string {
+  switch (severity) {
+    case 'fail':
+      return 'Fix first'
+    case 'warn':
+      return 'Review'
+    case 'pass':
+      return 'Passed'
+    default:
+      return 'Info'
+  }
 }
 
 /**
@@ -59,30 +86,44 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
 
   const lines: string[] = []
 
-  lines.push('# QPPulse Action Plan')
+  lines.push('# QPPulse action plan')
   lines.push('')
   lines.push(`> ${DISCLAIMER}`)
   lines.push('')
   lines.push(`- Generated: ${generatedAt.toISOString()}`)
   lines.push(`- Source file: ${sourceName}`)
-  lines.push(`- Reporting period: ${parsed.reportingPeriod?.low ?? 'missing'} to ${parsed.reportingPeriod?.high ?? 'missing'}`)
-  lines.push(`- CMS EHR Certification ID: ${parsed.ehrCertificationId ?? 'missing'}`)
-  lines.push(`- Data snapshot: CMS ${meta.measureYear} eCQMs / ${meta.benchmarkYear} benchmarks (${meta.sourceRepo}@${meta.branch}${meta.commitSha ? `, ${meta.commitSha.slice(0, 12)}` : ''})`)
+  lines.push(
+    `- Reporting period: ${formatReportingPeriod(parsed.reportingPeriod?.low, parsed.reportingPeriod?.high)}`,
+  )
+  lines.push(`- EHR Certification ID: ${parsed.ehrCertificationId ?? 'missing'}`)
+  lines.push(`- Data snapshot: CMS ${meta.measureYear} eCQM benchmarks`)
   lines.push('')
 
-  lines.push('## Composite score')
+  lines.push('## MIPS score')
   lines.push('')
-  lines.push(`- Current composite: **${fmtComposite(score.compositeScore)} / 100** (baseline ${fmtComposite(baseline.compositeScore)}, change ${delta >= 0 ? '+' : ''}${fmtNumber(delta, 1)})`)
-  lines.push(`- Performance threshold: ${fmtNumber(threshold, 1)} — ${score.aboveThreshold ? 'ABOVE threshold' : `BELOW threshold by ${fmtNumber(score.gapToThreshold, 1)} points`}`)
-  lines.push(`- Estimated MIPS payment adjustment: **${fmtSignedPercent(score.paymentAdjustmentPercent, 3)}**`)
-  lines.push(`- Illustrative Part B impact on ${partBRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}: **${fmtSignedUsd(revenueImpact)} / year**`)
-  lines.push(`- Quality category: ${fmtNumber(score.qualityRawPoints, 1)} / ${score.qualityMaxPoints} raw points across the top six measures (category score ${fmtNumber(score.qualityCategoryScore, 1)})`)
-  lines.push(`- Weights used (normalized): Quality ${score.categories.quality.weight}% · PI ${score.categories.pi.weight}% · IA ${score.categories.ia.weight}% · Cost ${score.categories.cost.weight}%${score.weightsNormalized ? ' (normalized from entered values)' : ''}`)
-  lines.push(`- Small practice floor: ${options.smallPractice ? 'ON (3 points for eligible measures without a usable benchmark / below case minimum / incomplete data)' : 'OFF'}`)
-  lines.push(`- Assumed data completeness: ${options.completenessPercent}% (CMS threshold ${meta.dataCompletenessThreshold}%)`)
+  lines.push(
+    `- Current score: **${fmtComposite(score.compositeScore)} / 100** (baseline ${fmtComposite(baseline.compositeScore)}, change ${delta >= 0 ? '+' : ''}${fmtNumber(delta, 1)})`,
+  )
+  lines.push(
+    `- Threshold ${fmtNumber(threshold, 1)}: ${score.aboveThreshold ? `${fmtNumber(Math.abs(score.gapToThreshold), 1)} points above` : `${fmtNumber(Math.abs(score.gapToThreshold), 1)} points below`}`,
+  )
+  lines.push(`- Estimated Medicare payment adjustment: **${fmtSignedPercent(score.paymentAdjustmentPercent, 3)}**`)
+  lines.push(
+    `- Illustrative Part B impact on ${partBRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}: **${fmtSignedUsd(revenueImpact)} / year**`,
+  )
+  lines.push(
+    `- Quality: ${fmtNumber(score.qualityRawPoints, 1)} / ${score.qualityMaxPoints} points across the top 6 measures (category score ${fmtNumber(score.qualityCategoryScore, 1)})`,
+  )
+  lines.push(
+    `- Category weights used: Quality ${score.categories.quality.weight}% · PI ${score.categories.pi.weight}% · IA ${score.categories.ia.weight}% · Cost ${score.categories.cost.weight}%${score.weightsNormalized ? ' (adjusted to total 100%)' : ''}`,
+  )
+  lines.push(`- Small-practice 3-point floor: ${options.smallPractice ? 'On' : 'Off'}`)
+  lines.push(
+    `- Assumed data completeness: ${options.completenessPercent}% (CMS minimum ${meta.dataCompletenessThreshold}%)`,
+  )
   lines.push('')
 
-  lines.push('## Category contributions')
+  lines.push('## Score by category')
   lines.push('')
   lines.push('| Category | Score | Weight | Weighted points |')
   lines.push('| --- | ---: | ---: | ---: |')
@@ -92,29 +133,30 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push(`| Cost | ${fmtNumber(score.categories.cost.score, 1)} | ${score.categories.cost.weight}% | ${fmtNumber(score.categories.cost.weightedPoints, 1)} |`)
   lines.push('')
 
-  lines.push('## Measure snapshot (current simulation)')
+  lines.push('## Measure scores')
   lines.push('')
-  lines.push('| In top 6 | Measure | CMS ID | Rate | Eligible | Adjusted NUMER | Points | Status | Notes |')
-  lines.push('| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |')
+  lines.push('| In top 6 | Measure | Measure ID | CMS ID | Rate | Eligible patients | Patients treated | Points | Status | Notes |')
+  lines.push('| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |')
   for (const m of simulation.measures) {
     const flags: string[] = []
-    if (m.isInverse) flags.push('inverse')
-    if (m.isCapped) flags.push('topped-out 7-pt cap')
-    else if (m.isToppedOut) flags.push('topped-out, cap removed')
+    if (m.isInverse) flags.push('lower is better')
+    if (m.isCapped) flags.push('capped at 7.0')
+    else if (m.isToppedOut) flags.push('topped out; cap removed')
     if (m.cappedByToppedOut) flags.push('cap applied')
-    if (m.appliedClosures > 0) flags.push(`+${m.appliedClosures} closure(s) simulated`)
+    if (m.appliedClosures > 0) flags.push(`+${m.appliedClosures} patient gap(s) simulated`)
+    const status = m.status === 'scored' ? 'Scored' : measureStatusLabel(m.status)
     lines.push(
-      `| ${m.inTopSix ? `Yes (#${m.rank})` : 'No'} | ${m.title.replaceAll('|', '/')} | ${m.measureId ?? '—'} ${m.cmsId ?? ''} | ${fmtRate(m.ratePercent)} | ${m.eligible ?? '—'} | ${m.populations.NUMER ?? '—'} | ${fmtPoints(m.points)} | ${statusLabel(m.status)} | ${flags.join('; ') || '—'} |`,
+      `| ${m.inTopSix ? `Yes (#${m.rank})` : 'No'} | ${m.title.replaceAll('|', '/')} | ${m.measureId ?? '—'} | ${m.cmsId ?? '—'} | ${fmtRate(m.ratePercent)} | ${m.eligible ?? '—'} | ${m.populations.NUMER ?? '—'} | ${fmtPoints(m.points)} | ${status} | ${flags.join('; ') || '—'} |`,
     )
   }
   lines.push('')
 
-  lines.push('## Simulated gap closures')
+  lines.push('## Simulated patient gaps')
   lines.push('')
   if (changedMeasures.length === 0) {
-    lines.push('No care-gap closures are applied in the current simulation.')
+    lines.push('No patient gaps are simulated in this scenario.')
   } else {
-    lines.push('| Measure | Applied closures | Baseline points | Current points | Baseline rate | Current rate |')
+    lines.push('| Measure | Patients simulated | Baseline points | Current points | Baseline rate | Current rate |')
     lines.push('| --- | ---: | ---: | ---: | ---: | ---: |')
     for (const m of changedMeasures) {
       const index = simulation.measures.indexOf(m)
@@ -126,7 +168,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   }
   lines.push('')
 
-  lines.push('## Highest-ROI opportunity')
+  lines.push('## Best next step')
   lines.push('')
   if (roi.best) {
     const best = roi.best
@@ -135,12 +177,14 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
       best.closuresForOnePoint !== null
         ? best.compositeDeltaAtOnePoint
         : best.compositeDeltaAtHalfPoint
-    lines.push(`- **${best.measureId ?? 'Unknown'} — ${best.title}**`)
-    lines.push(`- ${best.reason}`)
-    lines.push(`- Suggested next move: close ${closures} remaining care gap(s) for about +${(deltaText ?? 0).toFixed(2)} composite points.`)
-    lines.push(`- Remaining closable gaps on this measure: ${best.maxClosuresRemaining}.`)
+    lines.push(`- **Measure ${best.measureId ?? 'Unknown'} — ${best.title}**`)
+    lines.push(`- ${humanizeReason(best.reason)}`)
+    lines.push(
+      `- Suggested move: simulate ${closures} patient gap${closures === 1 ? '' : 's'} for about +${(deltaText ?? 0).toFixed(2)} score points.`,
+    )
+    lines.push(`- Remaining patient gaps on this measure: ${best.maxClosuresRemaining}.`)
   } else {
-    lines.push(roi.bestReason)
+    lines.push(humanizeReason(roi.bestReason))
   }
   const alternatives = roi.entries
     .filter((e) => e.status === 'opportunity' && e !== roi.best && e.compositePerClosure !== null && e.compositePerClosure > 0)
@@ -148,51 +192,62 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     .slice(0, 5)
   if (alternatives.length > 0) {
     lines.push('')
-    lines.push('Other options (ranked by composite points per patient closure):')
+    lines.push('Other measures to consider (ranked by score points per patient gap):')
     lines.push('')
     for (const alt of alternatives) {
       const clos = alt.closuresForOnePoint ?? alt.closuresForHalfPoint ?? 1
-      lines.push(`- ${alt.measureId ?? '—'} ${alt.title}: ${clos} closure(s) → ${alt.reason}`)
+      lines.push(`- ${alt.measureId ?? '—'} ${alt.title}: ${clos} patient gap(s) → ${humanizeReason(alt.reason)}`)
     }
   }
   lines.push('')
 
-  lines.push('## Pre-check findings')
+  lines.push('## File check')
   lines.push('')
-  lines.push(`Blockers: ${blockers.length} · Warnings: ${warnings.length} · Passed checks: ${findings.length - blockers.length - warnings.length}`)
+  lines.push(
+    `Issues to fix first: ${blockers.length} · Review: ${warnings.length} · Passed: ${findings.length - blockers.length - warnings.length}`,
+  )
   lines.push('')
   if (blockers.length > 0) {
-    lines.push('### Blockers to fix before submission')
+    lines.push('### Fix before uploading to CMS')
     lines.push('')
     for (const f of blockers) {
-      lines.push(`- **${f.title}** (${f.code}${f.measureId ? ` · ${f.measureId}` : ''}) — ${f.detail} Fix: ${f.fixHint}`)
+      const display = humanizeFinding(f)
+      lines.push(
+        `- **${display.title}**${display.measureId ? ` (Measure ${display.measureId})` : ''} — ${display.detail} Fix: ${display.fixHint}`,
+      )
     }
     lines.push('')
   }
   if (warnings.length > 0) {
-    lines.push('### Warnings to review')
+    lines.push('### Review these warnings')
     lines.push('')
     for (const f of warnings) {
-      lines.push(`- **${f.title}** (${f.code}${f.measureId ? ` · ${f.measureId}` : ''}) — ${f.detail} Next: ${f.fixHint}`)
+      const display = humanizeFinding(f)
+      lines.push(
+        `- **${display.title}**${display.measureId ? ` (Measure ${display.measureId})` : ''} — ${display.detail} Next step: ${display.fixHint}`,
+      )
     }
     lines.push('')
   }
   if (blockers.length === 0 && warnings.length === 0) {
-    lines.push('No blockers or warnings in the current pre-check.')
+    lines.push('No issues to fix or warnings to review in this file check.')
     lines.push('')
   }
 
-  lines.push(`## Year-over-year / ${meta.nextMeasureYear} readiness`)
+  lines.push(`## What changes in ${meta.nextMeasureYear}`)
   lines.push('')
   if (readiness) {
-    lines.push(readiness.summary)
+    lines.push(friendlyReadinessSummary(readiness))
     lines.push('')
     for (const flag of readiness.flags) {
-      const source = flag.source === 'cms-data' ? 'CMS data' : 'Policy reminder'
-      lines.push(`- [${source} · ${flag.severity}] **${flag.title}** — ${flag.detail}`)
+      const display = humanizeReadinessFlag(flag, readiness)
+      const source = flag.source === 'cms-data' ? 'CMS data' : 'Policy note'
+      lines.push(
+        `- [${source} · ${flagSeverityLabel(display.severity)}] **${display.title}** — ${display.detail}`,
+      )
     }
   } else {
-    lines.push('No readiness report was generated.')
+    lines.push(`No ${meta.nextMeasureYear} comparison was generated.`)
   }
   lines.push('')
 
@@ -201,9 +256,9 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push(`- Source repository: ${meta.sourceRepo} (branch ${meta.branch}, commit ${meta.commitSha ?? 'unknown'})`)
   lines.push(`- Fetched at: ${meta.fetchedAt}`)
   lines.push(`- Files: ${meta.sourceFiles.measures}, ${meta.sourceFiles.benchmarks}, ${meta.sourceFiles.comparisonMeasures}, ${meta.sourceFiles.nextMeasures}`)
-  lines.push(`- CMS ${meta.nextMeasureYear} benchmarks available in snapshot: ${meta.sourceFiles.nextBenchmarks ? 'yes' : 'no'}`)
+  lines.push(`- ${meta.nextMeasureYear} benchmarks available in snapshot: ${meta.sourceFiles.nextBenchmarks ? 'yes' : 'not published yet'}`)
   for (const note of meta.notes) {
-    lines.push(`- ${note}`)
+    lines.push(`- ${humanizeDataNote(note)}`)
   }
   lines.push('')
   lines.push(`_${DISCLAIMER}_`)

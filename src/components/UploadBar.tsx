@@ -24,7 +24,7 @@ export function SampleSwitcher({
   return (
     <div
       role="group"
-      aria-label="Synthetic QRDA-III sample files"
+      aria-label="Sample quality files"
       className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-rule bg-ink-50 p-0.5 sm:flex-nowrap"
     >
       {SAMPLE_FILES.map((sample) => {
@@ -87,7 +87,7 @@ export function UploadTrigger({ disabled = false, loading = false, onFileSelecte
         type="button"
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
-        title="Load a local QRDA-III .xml file (or drag & drop anywhere on the page)"
+        title="Upload a QRDA-III XML export from your EHR (or drag and drop anywhere on the page)"
         className="btn-ghost whitespace-nowrap"
       >
         {loading ? (
@@ -95,7 +95,7 @@ export function UploadTrigger({ disabled = false, loading = false, onFileSelecte
         ) : (
           <Upload className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
         )}
-        <span>Upload XML</span>
+        <span>Upload file</span>
       </button>
     </>
   )
@@ -113,10 +113,10 @@ export function WorkspaceDropOverlay({ visible }: { visible: boolean }) {
           <Upload className="h-6 w-6" />
         </div>
         <p className="mt-3 text-[16px] font-semibold tracking-[-0.015em] text-ink-900">
-          Drop QRDA-III .xml to analyze locally
+          Drop your quality file here
         </p>
         <p className="mt-1 text-[12.5px] text-ink-600">
-          Parsed in your browser using DOMParser. Nothing leaves this tab.
+          QRDA-III XML · parsed in your browser. Nothing leaves this tab.
         </p>
       </div>
     </div>
