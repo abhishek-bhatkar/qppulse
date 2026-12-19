@@ -541,11 +541,27 @@ export function validateQrda(
   /* ------------------- Quality Outcome / High-Priority rule ----------------- */
 
   if (parsed.measures.length > 0) {
-    const knownRecords = parsed.measures
+    const isMeasureSlotEligible = (measure: ParsedMeasure): boolean => {
+      if (measure.ambiguous) return false
+      const denom = measure.populations.DENOM
+      const numer = measure.populations.NUMER
+      if (
+        typeof denom !== 'number' ||
+        !Number.isFinite(denom) ||
+        typeof numer !== 'number' ||
+        !Number.isFinite(numer)
+      ) {
+        return false
+      }
+      const eligible = denom - (measure.populations.DENEX ?? 0) - (measure.populations.DENEXCEP ?? 0)
+      return eligible > 0
+    }
+    const eligibleKnownRecords = parsed.measures
+      .filter(isMeasureSlotEligible)
       .map((m) => data.measures[m.eMeasureUuid])
       .filter((r): r is MeasureRecord => Boolean(r))
-    const outcomeRecord = knownRecords.find((r) => isOutcomeMeasureType(r.measureType))
-    const hpRecord = knownRecords.find((r) => r.isHighPriority)
+    const outcomeRecord = eligibleKnownRecords.find((r) => isOutcomeMeasureType(r.measureType))
+    const hpRecord = eligibleKnownRecords.find((r) => r.isHighPriority)
 
     if (outcomeRecord) {
       findings.push({
@@ -623,6 +639,19 @@ export function validateQrda(
       })
     }
 
+    for (const m of parsed.piMeasures) {
+      if (m.kind === 'boolean' && m.rawValue !== undefined && m.rawValue !== 'Y' && m.rawValue !== 'N') {
+        findings.push({
+          severity: 'warn',
+          code: 'PI_NON_CANONICAL_VALUE',
+          measureId: m.measureId,
+          title: 'PI attestation value is not strictly Y or N',
+          detail: `${m.measureId} reported "${m.rawValue}". CMS QRDA-III expects uppercase "Y" or "N" for Measure Performed attestations.`,
+          fixHint: 'Export Measure Performed values strictly as uppercase "Y" or "N".',
+        })
+      }
+    }
+
     if (options.piIaData) {
       const piResult = scorePi(parsed.piMeasures, options.piIaData, {
         sectionPresent: parsed.piSectionPresent,
@@ -642,7 +671,7 @@ export function validateQrda(
 
       if (piResult.hasHieConflict) {
         findings.push({
-          severity: 'warn',
+          severity: 'fail',
           code: 'PI_HIE_CONFLICT',
           title: 'Multiple mutually exclusive HIE pathways reported',
           detail: `More than one HIE option was submitted; only ${piResult.hiePathway} is scored to avoid double-counting.`,
@@ -711,6 +740,19 @@ export function validateQrda(
       })
     }
 
+    for (const m of parsed.iaMeasures) {
+      if (m.rawValue !== undefined && m.rawValue !== 'Y' && m.rawValue !== 'N') {
+        findings.push({
+          severity: 'warn',
+          code: 'IA_NON_CANONICAL_VALUE',
+          measureId: m.measureId,
+          title: 'IA attestation value is not strictly Y or N',
+          detail: `${m.measureId} reported "${m.rawValue}". CMS QRDA-III expects uppercase "Y" or "N" for Measure Performed attestations.`,
+          fixHint: 'Export Measure Performed values strictly as uppercase "Y" or "N".',
+        })
+      }
+    }
+
     const requiredIaCount = options.smallPractice ? 1 : 2
     if (options.piIaData) {
       const iaResult = scoreIa(parsed.iaMeasures, options.piIaData, {
@@ -748,8 +790,9 @@ export function validateQrda(
             },
       )
     } else {
+      const iaById = new Map(parsed.iaMeasures.map((m) => [m.measureId, m]))
       const attestedIds = new Set(
-        parsed.iaMeasures.filter((m) => m.valueBool === true).map((m) => m.measureId),
+        [...iaById.values()].filter((m) => m.valueBool === true).map((m) => m.measureId),
       )
       findings.push(
         attestedIds.size >= requiredIaCount

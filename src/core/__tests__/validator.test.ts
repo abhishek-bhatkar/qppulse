@@ -328,4 +328,13 @@ describe('validateQrda — measure-level checks', () => {
     expect(summary.fail).toBe(2)
     expect(summary.blockers.map((b) => b.code)).toEqual(['C', 'D'])
   })
+
+  it('excludes unscoreable Outcome/HP measures from QUALITY_OUTCOME_OR_HP_PRESENT', () => {
+    const parsed = parseValid(
+      org(UUID.m005, { DENOM: 40, NUMER: 30 }) + org(UUID.m001, { DENOM: 0, NUMER: 0 }),
+    )
+    const findings = validateQrda(parsed, cmsData, { completenessPercent: 100 })
+    const outcomeCheck = findings.find((f) => f.code === 'QUALITY_OUTCOME_OR_HP_PRESENT')
+    expect(outcomeCheck?.severity).toBe('warn')
+  })
 })

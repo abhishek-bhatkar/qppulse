@@ -70,10 +70,7 @@ function formatPiResultValue(parsed: ParsedPiMeasure | undefined, item: PiMeasur
   if (!parsed) return '—'
   if (parsed.kind === 'proportion') {
     if (parsed.numerator !== undefined && parsed.denominator !== undefined) {
-      const pct =
-        item.ratePercent !== null
-          ? ` (${fmtNumber(item.ratePercent, item.ratePercent % 1 === 0 ? 0 : 1)}%)`
-          : ''
+      const pct = item.ratePercent !== null ? ` (${fmtNumber(item.ratePercent, 1)}%)` : ''
       return `${parsed.numerator} of ${parsed.denominator}${pct}`
     }
     return 'Missing count'
@@ -85,11 +82,7 @@ function formatPiResultValue(parsed: ParsedPiMeasure | undefined, item: PiMeasur
 
 function formatPiPoints(item: PiMeasureScoreItem): string {
   if (item.maxPoints <= 0) return '—'
-  const earned = Number.isInteger(item.earnedPoints)
-    ? String(item.earnedPoints)
-    : fmtNumber(item.earnedPoints, 1)
-  const max = Number.isInteger(item.maxPoints) ? String(item.maxPoints) : fmtNumber(item.maxPoints, 1)
-  return `${earned} / ${max}`
+  return `${fmtNumber(item.earnedPoints, 1)} / ${fmtNumber(item.maxPoints, 1)}`
 }
 
 export function PiIaSection({
@@ -115,16 +108,19 @@ export function PiIaSection({
     )
   }
 
-  // Last reported value per measure ID matches scorePi's Map behavior.
+  // Last reported value per measure ID matches scorePi and scoreIa deduplication.
   const parsedPiById = new Map<string, ParsedPiMeasure>()
   for (const m of piMeasures) {
     parsedPiById.set(m.measureId, m)
   }
-  // First reported value per ID matches scoreIa's dedupe behavior.
   const parsedIaById = new Map<string, ParsedIaMeasure>()
   for (const m of iaMeasures) {
-    if (!parsedIaById.has(m.measureId)) parsedIaById.set(m.measureId, m)
+    parsedIaById.set(m.measureId, m)
   }
+
+  const missingRefSections: string[] = []
+  if (piSectionPresent && !piResult) missingRefSections.push('Promoting Interoperability')
+  if (iaSectionPresent && !iaResult) missingRefSections.push('Improvement Activities')
 
   const hieLabel = piResult ? hiePathwayLabel(piResult.hiePathway) : null
   const piMinDays = piIaData?._meta.piReportingPeriodMinDays ?? 180
@@ -135,6 +131,11 @@ export function PiIaSection({
 
   return (
     <div className="space-y-4 pt-1">
+      {missingRefSections.length > 0 ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-900">
+          {missingRefSections.join(' / ')} section detected, but CMS 2026 reference data could not be loaded.
+        </div>
+      ) : null}
       {piSectionPresent && piResult ? (
         <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="pi-section-heading">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -150,7 +151,7 @@ export function PiIaSection({
                 <span>
                   {fmtNumber(piResult.rawEarnedPoints, 1)} base
                   {piResult.bonusPoints > 0
-                    ? ` + ${fmtNumber(piResult.bonusPoints, 1)} bonus`
+                    ? ` + ${fmtNumber(piResult.bonusPoints, 1)} pts bonus`
                     : ''}
                 </span>
                 <span className="text-ink-300" aria-hidden="true">·</span>
@@ -215,12 +216,20 @@ export function PiIaSection({
             </div>
           ) : null}
 
+          {piResult.notes.length > 0 ? (
+            <ul className="mt-3 space-y-1 rounded-lg bg-ink-50/80 px-3 py-2 text-[11px] leading-snug text-ink-600">
+              {piResult.notes.map((note, idx) => (
+                <li key={idx}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
+
           <div className="mt-4 border-t border-rule">
-            <div className="hidden grid-cols-[minmax(0,1fr)_140px_108px_68px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">
+            <div className="hidden grid-cols-[minmax(0,1fr)_140px_108px_96px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">
               <span>Measure</span>
               <span>Result</span>
               <span>Status</span>
-              <span className="text-right">Points</span>
+              <span className="whitespace-nowrap text-right">Points</span>
             </div>
             <ul className="divide-y divide-rule-soft">
               {piResult.items.map((item) => {
@@ -229,7 +238,7 @@ export function PiIaSection({
                 return (
                   <li
                     key={item.measureId}
-                    className="py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_140px_108px_68px] sm:items-start sm:gap-3"
+                    className="py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_140px_108px_96px] sm:items-start sm:gap-3"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -265,7 +274,7 @@ export function PiIaSection({
                           {piMeasureStatusLabel(item.status)}
                         </span>
                       </span>
-                      <span className="font-mono text-[11.5px] font-semibold text-ink-900 sm:self-start sm:text-right">
+                      <span className="min-w-[80px] whitespace-nowrap font-mono text-[11.5px] font-semibold text-ink-900 sm:self-start sm:text-right">
                         {formatPiPoints(item)}
                       </span>
                     </div>
@@ -315,17 +324,25 @@ export function PiIaSection({
             <div className="shrink-0 text-right tabular-nums">
               <div className="flex items-baseline justify-end gap-0.5">
                 <span className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] text-ink-900">
-                  {fmtNumber(iaResult.score, 0)}
+                  {fmtNumber(iaResult.score, 1)}
                 </span>
                 <span className="text-[11px] font-medium text-ink-500">/ 100</span>
               </div>
               {iaManualOverride !== null ? (
                 <p className="mt-1 text-[10.5px] font-medium text-amber-800">
-                  Edited to {fmtNumber(iaManualOverride, 0)} in simulator
+                  Edited to {fmtNumber(iaManualOverride, 1)} in simulator
                 </p>
               ) : null}
             </div>
           </div>
+
+          {iaResult.notes.length > 0 ? (
+            <ul className="mt-3 space-y-1 rounded-lg bg-ink-50/80 px-3 py-2 text-[11px] leading-snug text-ink-600">
+              {iaResult.notes.map((note, idx) => (
+                <li key={idx}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
 
           <div className="mt-4 border-t border-rule">
             <div className="hidden grid-cols-[minmax(0,1fr)_96px_112px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">

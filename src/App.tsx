@@ -161,7 +161,7 @@ export default function App() {
       try {
         const [dataRes, piIaRes, sampleRes] = await Promise.all([
           fetch(DATA_URL, { cache: 'no-cache' }),
-          fetch(PI_IA_DATA_URL, { cache: 'no-cache' }),
+          fetch(PI_IA_DATA_URL, { cache: 'no-cache' }).catch(() => null),
           fetch(sampleUrl(SAMPLE_FILES[0].id), { cache: 'no-cache' }),
         ])
         if (!dataRes.ok) {
@@ -169,17 +169,14 @@ export default function App() {
             `Could not load quality measure data (error ${dataRes.status}). Check your connection and try again.`,
           )
         }
-        if (!piIaRes.ok) {
-          throw new Error(
-            `Could not load PI/IA measure data (error ${piIaRes.status}). Check your connection and try again.`,
-          )
-        }
         if (!sampleRes.ok) {
           throw new Error(`Could not load the sample file (error ${sampleRes.status}).`)
         }
         const [json, piIaJson, xml] = await Promise.all([
           dataRes.json() as Promise<EcqmData>,
-          piIaRes.json() as Promise<PiIaData>,
+          piIaRes && piIaRes.ok
+            ? (piIaRes.json() as Promise<PiIaData>).catch(() => null)
+            : Promise.resolve(null),
           sampleRes.text(),
         ])
         if (cancelled || token !== requestRef.current) return
@@ -411,7 +408,9 @@ export default function App() {
       .filter((m) => !m.inTopSix)
       .sort((a, b) => {
         if (b.points !== a.points) return b.points - a.points
-        return (a.measureId ?? a.uuid).localeCompare(b.measureId ?? b.uuid)
+        const aid = a.measureId ?? a.uuid
+        const bid = b.measureId ?? b.uuid
+        return aid.localeCompare(bid, undefined, { numeric: true })
       })
     return { topSixMeasures: topSix, excludedMeasures: excluded }
   }, [simulation])

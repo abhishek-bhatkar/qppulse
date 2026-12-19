@@ -114,10 +114,10 @@ export default function CategoryChart({ score }: CategoryChartProps) {
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-rule-soft pt-3 text-[11px] tabular-nums">
+      <div className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-1.5 border-t border-rule-soft pt-3 text-[10.5px] tabular-nums">
         {rows.map((row) => (
-          <div key={row.name} className="flex items-center justify-between gap-1.5">
-            <span className="inline-flex items-center gap-1.5 font-medium text-ink-600">
+          <div key={row.name} className="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5">
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-ink-600">
               <span
                 className="h-2 w-2 shrink-0 rounded-[2px]"
                 style={{ backgroundColor: row.color }}
@@ -125,7 +125,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
               />
               {row.name}
             </span>
-            <span className="font-mono font-semibold text-ink-800">
+            <span className="whitespace-nowrap font-mono font-semibold text-ink-800">
               {row.weight}% · {fmtNumber(row.weighted, 1)} pts
             </span>
           </div>

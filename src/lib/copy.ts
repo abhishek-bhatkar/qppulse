@@ -45,22 +45,32 @@ export function measureStatusLabel(status: string): string {
 }
 
 function formatDateToken(token: string): string | null {
-  if (!/^\d{8}$/.test(token)) return null
-  const year = token.slice(0, 4)
-  const month = Number(token.slice(4, 6))
-  const day = Number(token.slice(6, 8))
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null
+  const match = /^(\d{4})(\d{2})(\d{2})/.exec(token.trim())
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const ms = Date.UTC(year, month - 1, day)
+  if (!Number.isFinite(ms)) return null
+  const check = new Date(ms)
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null
+  }
   return `${MONTHS[month - 1]} ${day}, ${year}`
 }
 
-/** Format YYYYMMDD dates as "Jan 1 – Dec 31, 2026". */
+/** Format YYYYMMDD (or YYYYMMDDHHMMSS) dates as "Jan 1 – Dec 31, 2026". */
 export function formatReportingPeriod(low: string | undefined, high: string | undefined): string {
   if (!low || !high) return 'Not reported'
   const start = formatDateToken(low)
   const end = formatDateToken(high)
   if (!start || !end) return `${low} – ${high}`
-  const startYear = low.slice(0, 4)
-  const endYear = high.slice(0, 4)
+  const startYear = low.trim().slice(0, 4)
+  const endYear = high.trim().slice(0, 4)
   if (startYear === endYear) {
     return `${start.replace(`, ${startYear}`, '')} – ${end}`
   }
@@ -628,7 +638,8 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
     }
     case 'PI_REQUIRED_MEASURE_MISSING': {
       const list = finding.detail.match(/PI section: ([^.]+)\./)?.[1] ?? ''
-      const earned = finding.detail.match(/raw points \(([^)]+)\)/)?.[1] ?? ''
+      const rawEarned = finding.detail.match(/raw points \(([^)]+)\)/)?.[1] ?? ''
+      const earned = rawEarned.replace(/\bbonus$/, 'pts bonus')
       return clear(
         'Required PI item missing',
         `Missing from the PI section: ${list || 'one or more required items'}.${earned ? ` ${earned} earned before this check would score 0 if submitted incomplete.` : ''}`,

@@ -85,6 +85,7 @@ function RangeRow({
                   <button
                     type="button"
                     onClick={onResetOverride}
+                    aria-label={`Reset ${label} to file value`}
                     className="underline decoration-amber-400 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-clinical-500"
                   >
                     Reset
@@ -181,7 +182,7 @@ export function ScenarioControls({
             value={options.piScore}
             min={0}
             max={100}
-            step={0.5}
+            step={0.1}
             accentClass="accent-clinical"
             statusLabel={piStatus}
             onResetOverride={piResult && piManualOverride !== null ? onResetPiOverride : undefined}
@@ -225,7 +226,7 @@ export function ScenarioControls({
               Small practice (1–15 clinicians)
             </label>
             <p className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
-              Earns 3 points on measures with no benchmark, fewer than 20 patients, or incomplete data.
+              Earns 3 points on measures with no benchmark, fewer than 20 patients, or incomplete data, and 1 IA activity instead of 2.
             </p>
           </div>
           <button
@@ -233,7 +234,7 @@ export function ScenarioControls({
             type="button"
             role="switch"
             aria-checked={options.smallPractice}
-            aria-label="Small practice 3-point floor for measures with no benchmark, fewer than 20 patients, or incomplete data"
+            aria-label="Small practice 3-point floor for measures with no benchmark, fewer than 20 patients, or incomplete data, and 1 IA activity instead of 2"
             onClick={() => onChange({ smallPractice: !options.smallPractice })}
             className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 ${
               options.smallPractice

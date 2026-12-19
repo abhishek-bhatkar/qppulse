@@ -127,11 +127,14 @@ describe('parseQrda — PI & IA sections', () => {
 })
 
 describe('reportingDaysBetween', () => {
-  it('counts inclusive calendar days', () => {
+  it('counts inclusive calendar days, accepts timestamps, and rejects calendar rollovers', () => {
     expect(reportingDaysBetween({ low: '20260101', high: '20260630' })).toBe(181)
+    expect(reportingDaysBetween({ low: '20260101000000', high: '20260630235959' })).toBe(181)
     expect(reportingDaysBetween({ low: '20260101', high: '20260430' })).toBe(120)
     expect(reportingDaysBetween({ low: '20260101', high: '20260101' })).toBe(1)
     expect(reportingDaysBetween({ low: '20260630', high: '20260101' })).toBeNull()
+    expect(reportingDaysBetween({ low: '20260230', high: '20260630' })).toBeNull()
+    expect(reportingDaysBetween({ low: '20260101', high: '20260431' })).toBeNull()
     expect(reportingDaysBetween(undefined)).toBeNull()
   })
 })
@@ -174,7 +177,7 @@ describe('scorePi', () => {
     expect(falseRes.failedRequiredIds).toEqual(['PI_PPHI_1'])
   })
 
-  it('handles proportion denominator=0 and numerator>denominator safely', () => {
+  it('handles proportion denominator=0, numerator=0, negative numerator, and numerator>denominator safely', () => {
     const zeroDenom = completePiSet().map((m) => (m.measureId === 'PI_EP_1' ? piProp('PI_EP_1', 0, 0) : m))
     const z = scorePi(zeroDenom, piIaData)
     expect(z.items.find((i) => i.measureId === 'PI_EP_1')).toMatchObject({
@@ -182,6 +185,27 @@ describe('scorePi', () => {
       earnedPoints: 0,
       ratePercent: null,
     })
+    expect(z.zeroScoreRisk).toBe(true)
+    expect(z.effectiveScore).toBe(0)
+    expect(z.failedRequiredIds).toEqual(['PI_EP_1'])
+
+    const zeroNumer = completePiSet().map((m) => (m.measureId === 'PI_EP_1' ? piProp('PI_EP_1', 0, 200) : m))
+    const zn = scorePi(zeroNumer, piIaData)
+    expect(zn.zeroScoreRisk).toBe(true)
+    expect(zn.effectiveScore).toBe(0)
+    expect(zn.failedRequiredIds).toEqual(['PI_EP_1'])
+
+    const negNumer = completePiSet().map((m) => (m.measureId === 'PI_EP_1' ? piProp('PI_EP_1', -5, 200) : m))
+    const nn = scorePi(negNumer, piIaData)
+    expect(nn.zeroScoreRisk).toBe(true)
+    expect(nn.effectiveScore).toBe(0)
+    expect(nn.items.find((i) => i.measureId === 'PI_EP_1')?.note).toContain('negative')
+
+    const peaZero = completePiSet().map((m) => (m.measureId === 'PI_PEA_1' ? piProp('PI_PEA_1', 0, 100) : m))
+    const pz = scorePi(peaZero, piIaData)
+    expect(pz.zeroScoreRisk).toBe(true)
+    expect(pz.effectiveScore).toBe(0)
+    expect(pz.failedRequiredIds).toEqual(['PI_PEA_1'])
 
     const over = completePiSet().map((m) => (m.measureId === 'PI_EP_1' ? piProp('PI_EP_1', 250, 200) : m))
     const o = scorePi(over, piIaData)
@@ -192,7 +216,34 @@ describe('scorePi', () => {
     })
   })
 
-  it('does not double-count mutually exclusive HIE pathways', () => {
+  it('attributes Public Health objective points to _PROD rows (preferring bare, then _PROD, then _PRE)', () => {
+    const prodSet = [
+      ...completePiSet().filter((m) => m.measureId !== 'PI_PHCDRR_1' && m.measureId !== 'PI_PHCDRR_3'),
+      piBool('PI_PHCDRR_1_PRE', true),
+      piBool('PI_PHCDRR_1_PROD', true),
+      piBool('PI_PHCDRR_3_PROD', true),
+    ]
+    const result = scorePi(prodSet, piIaData)
+    expect(result.zeroScoreRisk).toBe(false)
+    expect(result.rawEarnedPoints).toBe(92.5)
+    expect(result.effectiveScore).toBe(97.5)
+    expect(result.items.find((i) => i.measureId === 'PI_PHCDRR_1_PROD')).toMatchObject({
+      maxPoints: 12.5,
+      earnedPoints: 12.5,
+    })
+    expect(result.items.find((i) => i.measureId === 'PI_PHCDRR_1_PRE')).toMatchObject({
+      maxPoints: 0,
+      earnedPoints: 0,
+    })
+    expect(result.items.find((i) => i.measureId === 'PI_PHCDRR_3_PROD')).toMatchObject({
+      maxPoints: 12.5,
+      earnedPoints: 12.5,
+    })
+    const sumDisplayed = result.items.reduce((sum, i) => sum + i.earnedPoints, 0)
+    expect(sumDisplayed).toBe(result.rawEarnedPoints + result.bonusPoints)
+  })
+
+  it('does not double-count mutually exclusive HIE pathways and humanizes notes', () => {
     const conflicted = [
       ...completePiSet(),
       piProp('PI_HIE_1', 100, 100),
@@ -207,6 +258,8 @@ describe('scorePi', () => {
     expect(result.items.find((i) => i.measureId === 'PI_HIE_1')?.status).toBe('not-selected-pathway')
     expect(result.items.find((i) => i.measureId === 'PI_HIE_5')?.status).toBe('not-selected-pathway')
     expect(result.items.find((i) => i.measureId === 'PI_HIE_6')?.earnedPoints).toBe(30)
+    expect(result.items.find((i) => i.measureId === 'PI_HIE_1')?.note).toContain('TEFCA')
+    expect(result.notes.join(' ')).not.toMatch(/option-[abc]/i)
   })
 
   it('caps PI bonus points at 5 across multiple bonus measures', () => {
@@ -240,9 +293,12 @@ describe('scorePi', () => {
     expect(result.excludedIds).toEqual(['PI_EP_1', 'PI_EP_2', 'PI_PHCDRR_1', 'PI_PHCDRR_3'])
   })
 
-  it('tracks unknown PI measure IDs without crashing', () => {
+  it('tracks unknown PI measure IDs without crashing and uses plain phrasing', () => {
     const result = scorePi([...completePiSet(), piBool('PI_FAKE_99', true)], piIaData)
     expect(result.unknownIds).toEqual(['PI_FAKE_99'])
+    expect(result.items.find((i) => i.measureId === 'PI_FAKE_99')?.note).toBe(
+      'Measure ID is not in the CMS 2026 list.',
+    )
   })
 })
 
@@ -256,7 +312,7 @@ describe('scoreIa', () => {
     expect(small).toMatchObject({ attestedCount: 1, requiredCount: 1, score: 100, meetsRequirement: true })
   })
 
-  it('deduplicates repeated IDs and ignores unknown or N activities', () => {
+  it('deduplicates repeated IDs (last wins) and ignores unknown or N activities', () => {
     const result = scoreIa(
       [iaAct('IA_EPA_3', true), iaAct('IA_EPA_3', true), iaAct('IA_CC_10', false), iaAct('IA_FAKE_1', true)],
       piIaData,
@@ -264,6 +320,11 @@ describe('scoreIa', () => {
     expect(result.attestedCount).toBe(1)
     expect(result.score).toBe(50)
     expect(result.unknownIds).toEqual(['IA_FAKE_1'])
+    expect(result.notes.some((n) => n.includes('last reported entry'))).toBe(true)
+
+    const overridden = scoreIa([iaAct('IA_EPA_3', true), iaAct('IA_EPA_3', false)], piIaData)
+    expect(overridden.attestedCount).toBe(0)
+    expect(overridden.score).toBe(0)
   })
 })
 
@@ -310,5 +371,34 @@ describe('validateQrda — PI, IA, and Outcome/HP checks', () => {
     expect(findings.some((f) => f.code === 'IA_REPORTING_PERIOD' && f.severity === 'warn')).toBe(true)
     expect(findings.some((f) => f.code === 'IA_UNKNOWN_MEASURE' && f.severity === 'warn')).toBe(true)
     expect(findings.some((f) => f.code === 'IA_ACTIVITY_COUNT' && f.severity === 'warn')).toBe(true)
+  })
+
+  it('fails on PI_HIE_CONFLICT and warns on non-canonical PI/IA Y/N values', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    const mutated = {
+      ...parsed,
+      piMeasures: [
+        ...parsed.piMeasures.map((m) =>
+          m.measureId === 'PI_EP_2' ? { ...m, rawValue: 'y' } : m,
+        ),
+        piBool('PI_HIE_6', true),
+      ],
+      iaMeasures: parsed.iaMeasures.map((m) =>
+        m.measureId === 'IA_EPA_3' ? { ...m, rawValue: 'TRUE' } : m,
+      ),
+    }
+
+    const findings = validateQrda(mutated, cmsData, { completenessPercent: 100, piIaData })
+    expect(findings.some((f) => f.code === 'PI_HIE_CONFLICT' && f.severity === 'fail')).toBe(true)
+    expect(
+      findings.some(
+        (f) => f.code === 'PI_NON_CANONICAL_VALUE' && f.severity === 'warn' && f.measureId === 'PI_EP_2',
+      ),
+    ).toBe(true)
+    expect(
+      findings.some(
+        (f) => f.code === 'IA_NON_CANONICAL_VALUE' && f.severity === 'warn' && f.measureId === 'IA_EPA_3',
+      ),
+    ).toBe(true)
   })
 })

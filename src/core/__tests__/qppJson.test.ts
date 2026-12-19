@@ -316,6 +316,52 @@ describe('buildQppJson', () => {
     expect(result.warnings.some((w) => w.includes('skipped'))).toBe(true)
   })
 
+  it('warns on PI/IA period fallback and duplicate PI/IA measure IDs (last wins)', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    const mutated = {
+      ...parsed,
+      piReportingPeriod: undefined,
+      iaReportingPeriod: undefined,
+      piMeasures: [
+        ...parsed.piMeasures,
+        {
+          measureId: 'PI_EP_2',
+          title: null,
+          kind: 'boolean' as const,
+          valueBool: false,
+          organizerTemplateRoot: '2.16.840.1.113883.10.20.27.3.29',
+          organizerTemplateExtension: '2016-09-01',
+        },
+      ],
+      iaMeasures: [
+        ...parsed.iaMeasures,
+        {
+          measureId: 'IA_EPA_3',
+          title: null,
+          valueBool: false,
+          organizerTemplateRoot: '2.16.840.1.113883.10.20.27.3.33',
+          organizerTemplateExtension: '2016-09-01',
+        },
+      ],
+    }
+
+    const result = buildQppJson(mutated, data)
+    expect(result.isSubmissionReady).toBe(false)
+    expect(result.warnings.some((w) => w.includes('PI section is missing its own reporting period'))).toBe(true)
+    expect(result.warnings.some((w) => w.includes('IA section is missing its own reporting period'))).toBe(true)
+    expect(result.warnings.some((w) => w.includes('Duplicate PI measure PI_EP_2'))).toBe(true)
+    expect(result.warnings.some((w) => w.includes('Duplicate IA activity IA_EPA_3'))).toBe(true)
+
+    const piSet = result.payload.measurementSets.find((s) => s.category === 'pi')
+    const iaSet = result.payload.measurementSets.find((s) => s.category === 'ia')
+    expect(piSet?.category === 'pi' && piSet.measurements.filter((m) => m.measureId === 'PI_EP_2')).toEqual([
+      { measureId: 'PI_EP_2', value: false },
+    ])
+    expect(iaSet?.category === 'ia' && iaSet.measurements.filter((m) => m.measureId === 'IA_EPA_3')).toEqual([
+      { measureId: 'IA_EPA_3', value: false },
+    ])
+  })
+
   it('maps CMS programName values to official QPP program and entityType pairs', () => {
     expect(mapProgramNameAndEntity('MIPS_INDIV')).toEqual({
       programName: 'mips',

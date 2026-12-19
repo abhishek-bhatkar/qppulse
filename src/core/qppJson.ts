@@ -270,8 +270,16 @@ export function buildQppJson(
   const measurementSets: QppMeasurementSet[] = [measurementSet]
 
   if (parsed.piSectionPresent && parsed.piMeasures.length > 0) {
-    const piMeasurements: QppPiMeasurement[] = []
+    const piById = new Map<string, ParsedQrda['piMeasures'][number]>()
     for (const m of parsed.piMeasures) {
+      if (piById.has(m.measureId)) {
+        warnings.push(`Duplicate PI measure ${m.measureId}; using the last reported entry.`)
+      }
+      piById.set(m.measureId, m)
+    }
+
+    const piMeasurements: QppPiMeasurement[] = []
+    for (const m of piById.values()) {
       if (m.kind === 'proportion') {
         if (m.numerator === undefined || m.denominator === undefined) {
           warnings.push(`PI measure ${m.measureId} is missing numerator or denominator; omitted from QPP JSON export.`)
@@ -297,8 +305,13 @@ export function buildQppJson(
     }
 
     if (piMeasurements.length > 0) {
-      const piStart = toIsoDate(parsed.piReportingPeriod?.low) ?? performanceStart
-      const piEnd = toIsoDate(parsed.piReportingPeriod?.high) ?? performanceEnd
+      const piRawStart = toIsoDate(parsed.piReportingPeriod?.low)
+      const piRawEnd = toIsoDate(parsed.piReportingPeriod?.high)
+      if (!piRawStart || !piRawEnd) {
+        warnings.push('PI section is missing its own reporting period; falling back to document-level dates.')
+      }
+      const piStart = piRawStart ?? performanceStart
+      const piEnd = piRawEnd ?? performanceEnd
       measurementSets.push({
         category: 'pi',
         submissionMethod: 'electronicHealthRecord',
@@ -313,8 +326,16 @@ export function buildQppJson(
   }
 
   if (parsed.iaSectionPresent && parsed.iaMeasures.length > 0) {
-    const iaMeasurements: QppIaMeasurement[] = []
+    const iaById = new Map<string, ParsedQrda['iaMeasures'][number]>()
     for (const m of parsed.iaMeasures) {
+      if (iaById.has(m.measureId)) {
+        warnings.push(`Duplicate IA activity ${m.measureId}; using the last reported entry.`)
+      }
+      iaById.set(m.measureId, m)
+    }
+
+    const iaMeasurements: QppIaMeasurement[] = []
+    for (const m of iaById.values()) {
       if (m.valueBool === null || m.valueBool === undefined) {
         warnings.push(`IA activity ${m.measureId} has no readable Y/N attestation; omitted from QPP JSON export.`)
         continue
@@ -326,8 +347,13 @@ export function buildQppJson(
     }
 
     if (iaMeasurements.length > 0) {
-      const iaStart = toIsoDate(parsed.iaReportingPeriod?.low) ?? performanceStart
-      const iaEnd = toIsoDate(parsed.iaReportingPeriod?.high) ?? performanceEnd
+      const iaRawStart = toIsoDate(parsed.iaReportingPeriod?.low)
+      const iaRawEnd = toIsoDate(parsed.iaReportingPeriod?.high)
+      if (!iaRawStart || !iaRawEnd) {
+        warnings.push('IA section is missing its own reporting period; falling back to document-level dates.')
+      }
+      const iaStart = iaRawStart ?? performanceStart
+      const iaEnd = iaRawEnd ?? performanceEnd
       // Mirror CMS IaSectionEncoder/PiSectionEncoder: IA omits cehrtId.
       measurementSets.push({
         category: 'ia',

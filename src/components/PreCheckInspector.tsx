@@ -466,7 +466,7 @@ export function PreCheckInspector({
               <button
                 type="button"
                 onClick={handleDownloadQppJson}
-                disabled={qppExport.payload.measurementSets[0].measurements.length === 0}
+                disabled={!qppExport.payload.measurementSets.some((s) => s.measurements.length > 0)}
                 className="btn-ghost w-full justify-center py-1.5 text-[11.5px] disabled:opacity-50"
                 title="Download CMS 2026 QPP JSON preview generated locally in your browser"
               >

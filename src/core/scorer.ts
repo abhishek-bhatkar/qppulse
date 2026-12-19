@@ -251,7 +251,8 @@ function compareMeasureEntries(
   if (b.score.points !== a.score.points) return b.score.points - a.score.points
   const aid = a.score.measureId ?? a.score.uuid
   const bid = b.score.measureId ?? b.score.uuid
-  if (aid !== bid) return aid < bid ? -1 : 1
+  const cmp = aid.localeCompare(bid, undefined, { numeric: true })
+  if (cmp !== 0) return cmp
   return a.index - b.index
 }
 
@@ -454,8 +455,15 @@ export function scoreMeasures(
   const pureOrder = [...indexed].sort(compareMeasureEntries)
   const pureTopSixKeys = new Set(pureOrder.slice(0, TOP_MEASURE_COUNT).map((entry) => entry.score.scoreKey))
 
-  const outcomeEntries = pureOrder.filter((entry) => entry.score.isOutcome)
-  const highPriorityEntries = pureOrder.filter((entry) => entry.score.isHighPriority)
+  const isSlotEligible = (score: MeasureScore): boolean =>
+    score.status !== 'invalid-counts' &&
+    score.status !== 'zero-denominator' &&
+    score.status !== 'ambiguous-multi-strata'
+
+  const outcomeEntries = pureOrder.filter((entry) => entry.score.isOutcome && isSlotEligible(entry.score))
+  const highPriorityEntries = pureOrder.filter(
+    (entry) => entry.score.isHighPriority && isSlotEligible(entry.score),
+  )
   const hasOutcomeMeasure = outcomeEntries.length > 0
   const hasHighPriorityMeasure = highPriorityEntries.length > 0
 

@@ -49,19 +49,48 @@ const HIE_OPTION_A_EXCLUSIONS: Record<string, string> = {
 }
 const HIE_OPTION_A_ALL = new Set(['PI_HIE_1', 'PI_HIE_4', 'PI_LVOTC_1', 'PI_LVITC_2'])
 
-const DATE_RE = /^(\d{4})(\d{2})(\d{2})$/
+const DATE_RE = /^(\d{4})(\d{2})(\d{2})/
+
+function parseStrictUtcDate(raw: string | undefined): number | null {
+  if (!raw) return null
+  const match = DATE_RE.exec(raw.trim())
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const ms = Date.UTC(year, month - 1, day)
+  if (!Number.isFinite(ms)) return null
+  const check = new Date(ms)
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null
+  }
+  return ms
+}
 
 export function reportingDaysBetween(period?: ReportingPeriod): number | null {
   if (!period?.low || !period?.high) return null
-  const lowMatch = DATE_RE.exec(period.low.trim())
-  const highMatch = DATE_RE.exec(period.high.trim())
-  if (!lowMatch || !highMatch) return null
-
-  const lowMs = Date.UTC(Number(lowMatch[1]), Number(lowMatch[2]) - 1, Number(lowMatch[3]))
-  const highMs = Date.UTC(Number(highMatch[1]), Number(highMatch[2]) - 1, Number(highMatch[3]))
-  if (!Number.isFinite(lowMs) || !Number.isFinite(highMs) || highMs < lowMs) return null
+  const lowMs = parseStrictUtcDate(period.low)
+  const highMs = parseStrictUtcDate(period.high)
+  if (lowMs === null || highMs === null || highMs < lowMs) return null
 
   return Math.floor((highMs - lowMs) / 86_400_000) + 1
+}
+
+function hiePathwayDisplayName(pathway: PiHiePathway): string {
+  switch (pathway) {
+    case 'option-a':
+      return 'Referral Loops HIE'
+    case 'option-b':
+      return 'Bi-Directional HIE'
+    case 'option-c':
+      return 'TEFCA'
+    default:
+      return 'no HIE option'
+  }
 }
 
 function bonusGroupFor(measureId: string): string | null {
@@ -104,9 +133,11 @@ function scoreProportionMeasure(
   const earnedPoints = roundTo(ratio * maxPoints, 4)
   const ratePercent = roundTo(ratio * 100, 2)
   const note =
-    numer > denom
-      ? `Numerator (${numer}) exceeds denominator (${denom}); capped at ${maxPoints} pts.`
-      : null
+    numer < 0
+      ? `Numerator (${numer}) is negative; clamped to 0 pts.`
+      : numer > denom
+        ? `Numerator (${numer}) exceeds denominator (${denom}); capped at ${maxPoints} pts.`
+        : null
   return { earnedPoints, ratePercent, status: 'scored', note }
 }
 
@@ -156,20 +187,21 @@ export function scoreIa(
     }
   }
 
-  const seen = new Set<string>()
+  const byId = new Map<string, ParsedIaMeasure>()
   for (const measure of iaMeasures) {
-    if (seen.has(measure.measureId)) {
-      notes.push(`Duplicate IA activity ${measure.measureId} ignored after first occurrence.`)
-      continue
+    if (byId.has(measure.measureId)) {
+      notes.push(`Duplicate IA activity ${measure.measureId}; using the last reported entry.`)
     }
-    seen.add(measure.measureId)
+    byId.set(measure.measureId, measure)
+  }
 
-    const record = metadata.iaMeasures[measure.measureId]
+  for (const [measureId, measure] of byId.entries()) {
+    const record = metadata.iaMeasures[measureId]
     if (!record) {
-      unknownIds.push(measure.measureId)
+      unknownIds.push(measureId)
       items.push({
-        measureId: measure.measureId,
-        title: measure.title ?? `Unknown IA activity ${measure.measureId}`,
+        measureId,
+        title: measure.title ?? `Unknown IA activity ${measureId}`,
         subcategoryId: null,
         attested: measure.valueBool,
         isUnknown: true,
@@ -179,9 +211,9 @@ export function scoreIa(
     }
 
     if (measure.valueBool === true) {
-      attestedSet.add(measure.measureId)
+      attestedSet.add(measureId)
       items.push({
-        measureId: measure.measureId,
+        measureId,
         title: record.title,
         subcategoryId: record.subcategoryId,
         attested: true,
@@ -190,7 +222,7 @@ export function scoreIa(
       })
     } else if (measure.valueBool === false) {
       items.push({
-        measureId: measure.measureId,
+        measureId,
         title: record.title,
         subcategoryId: record.subcategoryId,
         attested: false,
@@ -199,7 +231,7 @@ export function scoreIa(
       })
     } else {
       items.push({
-        measureId: measure.measureId,
+        measureId,
         title: record.title,
         subcategoryId: record.subcategoryId,
         attested: null,
@@ -364,7 +396,7 @@ export function scorePi(
     candidates.sort((a, b) => (b.earned !== a.earned ? b.earned - a.earned : b.priority - a.priority))
     hiePathway = candidates[0].pathway
     notes.push(
-      `Multiple HIE pathways reported; scored only ${hiePathway} to avoid double-counting mutually exclusive options.`,
+      `Multiple HIE pathways reported; scored only ${hiePathwayDisplayName(hiePathway)} to avoid double-counting mutually exclusive options.`,
     )
   }
 
@@ -415,7 +447,7 @@ export function scorePi(
         isUnknown: true,
         status: 'unknown-measure',
         ratePercent: null,
-        note: 'Measure ID is not in CMS 2026 PI metadata.',
+        note: 'Measure ID is not in the CMS 2026 list.',
       })
       continue
     }
@@ -560,7 +592,7 @@ export function scorePi(
           isExcluded: false,
           status: 'not-selected-pathway',
           ratePercent: null,
-          note: `Not counted because ${hiePathway} was selected for HIE.`,
+          note: `Not counted because ${hiePathwayDisplayName(hiePathway)} was selected for HIE.`,
         })
       } else if ((measureId === 'PI_HIE_1' && hie1Excluded) || (measureId === 'PI_HIE_4' && hie4Excluded)) {
         items.push({
@@ -591,7 +623,7 @@ export function scorePi(
           isExcluded: false,
           status: 'not-selected-pathway',
           ratePercent: null,
-          note: `Not counted because ${hiePathway} was selected for HIE.`,
+          note: `Not counted because ${hiePathwayDisplayName(hiePathway)} was selected for HIE.`,
         })
       } else {
         const earned = measure.valueBool === true ? hiePool : 0
@@ -636,7 +668,7 @@ export function scorePi(
       } else {
         items.push({
           ...baseItem,
-          maxPoints: measureId === phcdrrBase ? phcdrrPool / (phcdrr1Excluded || phcdrr3Excluded ? 1 : 2) : 0,
+          maxPoints: 0,
           earnedPoints: 0,
           isExcluded: false,
           status: measure.valueBool === true ? 'attested-yes' : measure.valueBool === false ? 'attested-no' : 'missing-value',
@@ -663,24 +695,58 @@ export function scorePi(
 
   rawEarnedPoints = roundTo(rawEarnedPoints + phcdrrObjectiveEarned, 4)
 
-  // Attribute objective-level points on the displayed required Public Health rows so UI sums stay intuitive.
-  if (phcdrrObjectiveEarned > 0) {
-    const activePhRows = items.filter(
-      (item) =>
-        (item.measureId === 'PI_PHCDRR_1' || item.measureId === 'PI_PHCDRR_3') &&
-        !item.isExcluded &&
-        item.status === 'attested-yes',
-    )
-    if (activePhRows.length > 0) {
-      const share = roundTo(phcdrrObjectiveEarned / activePhRows.length, 4)
-      for (const row of activePhRows) {
-        row.maxPoints = share
-        row.earnedPoints = share
+  // Attribute objective-level points on at most one row per required Public Health base
+  // (preferring bare, then _PROD, then _PRE) so the displayed Points column sums to the total.
+  const pickPhcdrrDisplayRow = (
+    base: 'PI_PHCDRR_1' | 'PI_PHCDRR_3',
+    requireSatisfied: boolean,
+  ): PiMeasureScoreItem | undefined => {
+    const candidates = [base, `${base}_PROD`, `${base}_PRE`]
+    for (const id of candidates) {
+      const row = items.find(
+        (item) =>
+          item.measureId === id &&
+          !item.isExcluded &&
+          (!requireSatisfied || item.status === 'attested-yes'),
+      )
+      if (row) return row
+    }
+    return undefined
+  }
+
+  if (phcdrrPool > 0) {
+    if (phcdrrObjectiveEarned > 0) {
+      const activePhRows = PI_PHCDRR_REQUIRED_IDS.map((base) => pickPhcdrrDisplayRow(base, true)).filter(
+        (row): row is PiMeasureScoreItem => row !== undefined,
+      )
+      if (activePhRows.length > 0) {
+        const share = roundTo(phcdrrObjectiveEarned / activePhRows.length, 4)
+        for (const row of activePhRows) {
+          row.maxPoints = share
+          row.earnedPoints = share
+        }
+      }
+    } else {
+      const nonExcludedBases = PI_PHCDRR_REQUIRED_IDS.filter((base) =>
+        base === 'PI_PHCDRR_1' ? !phcdrr1Excluded : !phcdrr3Excluded,
+      )
+      const share = roundTo(phcdrrPool / Math.max(1, nonExcludedBases.length), 4)
+      for (const base of nonExcludedBases) {
+        const row = pickPhcdrrDisplayRow(base, true) ?? pickPhcdrrDisplayRow(base, false)
+        if (row) row.maxPoints = share
       }
     }
   }
 
   // Check all mandatory gate attestations and required objectives for zero-score risk.
+  const isRequiredProportionFailed = (m: ParsedPiMeasure): boolean =>
+    m.numerator === undefined ||
+    m.denominator === undefined ||
+    !Number.isFinite(m.numerator) ||
+    !Number.isFinite(m.denominator) ||
+    m.denominator <= 0 ||
+    m.numerator <= 0
+
   for (const reqId of PI_MANDATORY_ATTESTATION_IDS) {
     const m = byId.get(reqId)
     if (!m) missingRequiredIds.push(reqId)
@@ -690,7 +756,7 @@ export function scorePi(
   if (!ep1Excluded) {
     const m = byId.get('PI_EP_1')
     if (!m) missingRequiredIds.push('PI_EP_1')
-    else if (m.numerator === undefined || m.denominator === undefined) failedRequiredIds.push('PI_EP_1')
+    else if (isRequiredProportionFailed(m)) failedRequiredIds.push('PI_EP_1')
   }
   if (!ep2Excluded) {
     const m = byId.get('PI_EP_2')
@@ -705,7 +771,7 @@ export function scorePi(
       if (excluded) continue
       const m = byId.get(id)
       if (!m) missingRequiredIds.push(id)
-      else if (m.numerator === undefined || m.denominator === undefined) failedRequiredIds.push(id)
+      else if (isRequiredProportionFailed(m)) failedRequiredIds.push(id)
     }
   } else if (hiePathway === 'option-b') {
     if (!hasTrue('PI_HIE_5')) failedRequiredIds.push('PI_HIE_5')
@@ -715,7 +781,7 @@ export function scorePi(
 
   const pea = byId.get('PI_PEA_1')
   if (!pea) missingRequiredIds.push('PI_PEA_1')
-  else if (pea.numerator === undefined || pea.denominator === undefined) failedRequiredIds.push('PI_PEA_1')
+  else if (isRequiredProportionFailed(pea)) failedRequiredIds.push('PI_PEA_1')
 
   if (!phcdrr1Excluded) {
     const hasEntry =
@@ -743,7 +809,7 @@ export function scorePi(
     if (failedRequiredIds.length > 0) reasons.push(`not met: ${failedRequiredIds.join(', ')}`)
     if (missingRequiredIds.length > 0) reasons.push(`missing: ${missingRequiredIds.join(', ')}`)
     notes.push(
-      `PI zero-score risk (${reasons.join('; ')}). Raw earned points (${rawEarnedPoints} + ${bonusPoints} bonus) are shown alongside effective score 0.`,
+      `PI zero-score risk (${reasons.join('; ')}). Raw earned points (${rawEarnedPoints} + ${bonusPoints} pts bonus) are shown alongside effective score 0.`,
     )
   }
 

@@ -768,4 +768,66 @@ describe('CMS 2026 Top-6 Quality selection rules', () => {
     expect(result.qualityRawPoints).toBe(40)
     expect(result.qualityMaxPoints).toBe(60)
   })
+
+  it('excludes zero-denominator, invalid-counts, and ambiguous Outcome measures from the required slot', () => {
+    const data = makeData([
+      { measureId: '401', eMeasureUuid: '40000000-0000-4000-8000-000000000401', measureType: 'process', isHighPriority: false },
+      { measureId: '402', eMeasureUuid: '40000000-0000-4000-8000-000000000402', measureType: 'process', isHighPriority: false },
+      { measureId: '403', eMeasureUuid: '40000000-0000-4000-8000-000000000403', measureType: 'process', isHighPriority: false },
+      { measureId: '404', eMeasureUuid: '40000000-0000-4000-8000-000000000404', measureType: 'process', isHighPriority: false },
+      { measureId: '405', eMeasureUuid: '40000000-0000-4000-8000-000000000405', measureType: 'process', isHighPriority: false },
+      { measureId: '406', eMeasureUuid: '40000000-0000-4000-8000-000000000406', measureType: 'process', isHighPriority: false },
+      { measureId: '407', eMeasureUuid: '40000000-0000-4000-8000-000000000407', measureType: 'outcome', isHighPriority: false },
+      { measureId: '408', eMeasureUuid: '40000000-0000-4000-8000-000000000408', measureType: 'outcome', isHighPriority: false },
+      { measureId: '409', eMeasureUuid: '40000000-0000-4000-8000-000000000409', measureType: 'process', isHighPriority: true },
+    ])
+
+    // Unscoreable Outcomes (zero-denominator and invalid-counts) fall back to valid HP measure 409.
+    const withHpFallback = scoreMeasures(
+      [
+        input('40000000-0000-4000-8000-000000000401', { DENOM: 100, NUMER: 95 }), // 10
+        input('40000000-0000-4000-8000-000000000402', { DENOM: 100, NUMER: 90 }), // 10
+        input('40000000-0000-4000-8000-000000000403', { DENOM: 100, NUMER: 80 }), // 9
+        input('40000000-0000-4000-8000-000000000404', { DENOM: 100, NUMER: 70 }), // 8
+        input('40000000-0000-4000-8000-000000000405', { DENOM: 100, NUMER: 60 }), // 7
+        input('40000000-0000-4000-8000-000000000406', { DENOM: 100, NUMER: 50 }), // 6
+        input('40000000-0000-4000-8000-000000000407', { DENOM: 0, NUMER: 0 }), // zero-denominator
+        input('40000000-0000-4000-8000-000000000408', { DENOM: 100 }), // invalid-counts
+        input('40000000-0000-4000-8000-000000000409', { DENOM: 100, NUMER: 20 }), // 3 (valid HP)
+      ],
+      data,
+    )
+    const fallbackById = new Map(withHpFallback.measureScores.map((m) => [m.measureId, m]))
+    expect(withHpFallback.qualitySelection).toMatchObject({
+      hasOutcomeMeasure: false,
+      hasHighPriorityMeasure: true,
+      usedHighPriorityFallback: true,
+      missingOutcomeOrHighPriority: false,
+      requiredMeasureKey: '40000000-0000-4000-8000-000000000409#8',
+    })
+    expect(fallbackById.get('407')?.inTopSix).toBe(false)
+    expect(fallbackById.get('408')?.inTopSix).toBe(false)
+    expect(fallbackById.get('409')?.selectionReason).toBe('high-priority-fallback')
+
+    // With only zero-denominator / ambiguous Outcomes and no HP, mark missingOutcomeOrHighPriority.
+    const missingOnly = scoreMeasures(
+      [
+        input('40000000-0000-4000-8000-000000000401', { DENOM: 100, NUMER: 95 }),
+        input('40000000-0000-4000-8000-000000000402', { DENOM: 100, NUMER: 90 }),
+        input('40000000-0000-4000-8000-000000000403', { DENOM: 100, NUMER: 80 }),
+        input('40000000-0000-4000-8000-000000000404', { DENOM: 100, NUMER: 70 }),
+        input('40000000-0000-4000-8000-000000000405', { DENOM: 100, NUMER: 60 }),
+        input('40000000-0000-4000-8000-000000000406', { DENOM: 100, NUMER: 50 }),
+        input('40000000-0000-4000-8000-000000000407', { DENOM: 0, NUMER: 0 }),
+        input('40000000-0000-4000-8000-000000000408', { DENOM: 100, NUMER: 80 }, true),
+      ],
+      data,
+    )
+    expect(missingOnly.qualitySelection).toMatchObject({
+      hasOutcomeMeasure: false,
+      hasHighPriorityMeasure: false,
+      missingOutcomeOrHighPriority: true,
+      countedCount: 5,
+    })
+  })
 })

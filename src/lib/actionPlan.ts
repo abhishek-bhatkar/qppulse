@@ -220,7 +220,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     lines.push('## Promoting Interoperability (PI)')
     lines.push('')
     lines.push(
-      `- Score from file: **${fmtNumber(piResult.effectiveScore, 1)} / 100** (${fmtNumber(piResult.rawEarnedPoints, 1)} base${piResult.bonusPoints > 0 ? ` + ${fmtNumber(piResult.bonusPoints, 1)} bonus` : ''})`,
+      `- Score from file: **${fmtNumber(piResult.effectiveScore, 1)} / 100** (${fmtNumber(piResult.rawEarnedPoints, 1)} base${piResult.bonusPoints > 0 ? ` + ${fmtNumber(piResult.bonusPoints, 1)} pts bonus` : ''})`,
     )
     if (piManualOverride !== null) {
       lines.push(`- Simulator override used: **${fmtNumber(piManualOverride, 1)} / 100**`)
@@ -239,6 +239,12 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
         `- **Zero-score risk**: CMS scores 0 because required check(s) are ${reasons.join('; ')} (${fmtNumber(Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints), 1)} pts earned before check).`,
       )
     }
+    if (piResult.notes.length > 0) {
+      lines.push('- Notes:')
+      for (const note of piResult.notes) {
+        lines.push(`  - ${note}`)
+      }
+    }
     lines.push('')
     lines.push('| Measure | ID | Result | Status | Points |')
     lines.push('| --- | --- | --- | --- | ---: |')
@@ -246,7 +252,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
       const raw = parsedPiById.get(item.measureId)
       const resultText =
         raw?.kind === 'proportion' && raw.numerator !== undefined && raw.denominator !== undefined
-          ? `${raw.numerator} of ${raw.denominator}${item.ratePercent !== null ? ` (${fmtNumber(item.ratePercent, item.ratePercent % 1 === 0 ? 0 : 1)}%)` : ''}`
+          ? `${raw.numerator} of ${raw.denominator}${item.ratePercent !== null ? ` (${fmtNumber(item.ratePercent, 1)}%)` : ''}`
           : raw?.valueBool === true
             ? 'Yes'
             : raw?.valueBool === false
@@ -254,7 +260,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
               : 'Missing'
       const ptsText =
         item.maxPoints > 0
-          ? `${fmtNumber(item.earnedPoints, Number.isInteger(item.earnedPoints) ? 0 : 1)} / ${fmtNumber(item.maxPoints, Number.isInteger(item.maxPoints) ? 0 : 1)}`
+          ? `${fmtNumber(item.earnedPoints, 1)} / ${fmtNumber(item.maxPoints, 1)}`
           : '—'
       lines.push(
         `| ${item.title.replaceAll('|', '/')} | ${item.measureId} | ${resultText} | ${piMeasureStatusLabel(item.status)} | ${ptsText} |`,
@@ -264,21 +270,24 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   }
 
   if (parsed.iaSectionPresent && iaResult) {
-    const parsedIaById = new Map<string, (typeof parsed.iaMeasures)[number]>()
-    for (const m of parsed.iaMeasures) {
-      if (!parsedIaById.has(m.measureId)) parsedIaById.set(m.measureId, m)
-    }
+    const parsedIaById = new Map(parsed.iaMeasures.map((m) => [m.measureId, m]))
     lines.push('## Improvement Activities (IA)')
     lines.push('')
     lines.push(
-      `- Score from file: **${fmtNumber(iaResult.score, 0)} / 100** (${iaResult.attestedCount} of ${iaResult.requiredCount} required${options.smallPractice ? ', small practice' : ''})`,
+      `- Score from file: **${fmtNumber(iaResult.score, 1)} / 100** (${iaResult.attestedCount} of ${iaResult.requiredCount} required${options.smallPractice ? ', small practice' : ''})`,
     )
     if (iaManualOverride !== null) {
-      lines.push(`- Simulator override used: **${fmtNumber(iaManualOverride, 0)} / 100**`)
+      lines.push(`- Simulator override used: **${fmtNumber(iaManualOverride, 1)} / 100**`)
     }
     lines.push(
       `- Reporting period: ${formatReportingPeriod(parsed.iaReportingPeriod?.low, parsed.iaReportingPeriod?.high)}${iaResult.reportingDays !== null ? ` (${iaResult.reportingDays} days)` : ''}`,
     )
+    if (iaResult.notes.length > 0) {
+      lines.push('- Notes:')
+      for (const note of iaResult.notes) {
+        lines.push(`  - ${note}`)
+      }
+    }
     lines.push('')
     lines.push('| Activity | ID | Attested | Status |')
     lines.push('| --- | --- | --- | --- |')
