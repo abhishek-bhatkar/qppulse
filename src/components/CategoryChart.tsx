@@ -63,7 +63,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
         </span>
       </div>
 
-      <div className="mt-1.5 h-[112px] w-full" aria-hidden="true">
+      <div className="mt-1.5 h-[120px] w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={rows}
@@ -84,6 +84,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
               type="category"
               dataKey="name"
               width={48}
+              interval={0}
               tick={{ fontSize: 11, fill: '#263238', fontWeight: 600 }}
               axisLine={false}
               tickLine={false}
@@ -122,7 +123,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
         {rows.map((row) => (
           <div
             key={row.key}
-            className={`flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 ${
+            className={`flex items-center gap-1.5 whitespace-nowrap ${
               row.weight === 0 ? 'opacity-60' : ''
             }`}
           >
@@ -134,7 +135,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
               />
               {row.name}
             </span>
-            <span className="whitespace-nowrap font-mono font-semibold text-ink-800">
+            <span className="min-w-0 truncate whitespace-nowrap font-mono font-semibold text-ink-800">
               {row.key === 'pi' && score.piReweighted
                 ? '0% · reweighted'
                 : `${row.weight}% · ${fmtNumber(row.weighted, 1)} pts`}
