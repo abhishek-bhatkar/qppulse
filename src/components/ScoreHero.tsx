@@ -228,9 +228,6 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               </span>
               <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">Medicare Part B</span>
             </div>
-            <div className="mt-3 border-t border-rule-soft pt-2">
-              <CategoryChart score={score} />
-            </div>
           </div>
 
           {/* 4-category ruler bar */}
@@ -340,6 +337,9 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
             </div>
           </div>
         </div>
+      </div>
+      <div className="mt-3 border-t border-rule-soft pt-3">
+        <CategoryChart score={score} />
       </div>
     </section>
   )

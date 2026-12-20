@@ -53,7 +53,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
   ]
 
   return (
-    <section className="card min-w-0 p-3" aria-labelledby="category-chart-heading">
+    <section className="min-w-0" aria-labelledby="category-chart-heading">
       <div className="flex items-center justify-between gap-2">
         <h2 id="category-chart-heading" className="card-title text-[12.5px]">
           Score by category
