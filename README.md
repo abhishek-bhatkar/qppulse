@@ -1,6 +1,6 @@
 # QPPulse — MIPS QRDA-III Score Predictor & Care-Gap Simulator
 
-Browser-first AWS Amplify Gen 3 app that parses CMS MIPS QRDA-III XML exports locally, flags submission blockers, predicts 2026 composite scores (Quality, PI, IA, Cost), simulates care-gap closures, and exports CMS `qpp.json` before the deadline. Live at **https://qppulse.amplify.app**.
+Browser-first AWS Amplify Gen 3 app that parses CMS MIPS QRDA-III XML exports locally, flags potential submission blockers, estimates 2026 composite scores (Quality, PI, IA, Cost), and simulates care-gap closures. Live at **https://qppulse.amplify.app**.
 
 > Synthetic / public CMS data demo — XML parsed locally in your browser; not official CMS scoring advice or HIPAA-covered.
 
@@ -12,16 +12,16 @@ Built on real public CMS 2026 data to answer four late-year questions in one scr
 - **2026 Quality scoring & simulation:** real EHR percentile scoring, Top-6 selection (Outcome/High-Priority rules, all submitted measures kept visible), topped-out caps, care-gap closure sliders with Highest-ROI ranking, and a Part B revenue estimator.
 - **PI & IA scoring:** Promoting Interoperability and Improvement Activities scoring, Active Engagement badges, CMS 2026 exclusions and HIE rules, plus read-only what-if toggles (excluded from exported CMS JSON).
 - **Small-practice mode:** `3`-pt measure floor, `+6` Quality bonus (capped at `60`), `1` IA activity, and automatic `40/0/30/30` PI reweighting when PI is omitted.
-- **Inspection & exports:** `Score & Simulator`, `File Check`, and `2027 Preview` tabs with a `Quality | PI | IA` jump strip, client-side CMS `qpp.json` export, and Markdown action plan download.
+- **Inspection & exports:** `Score & Simulator`, `File Check`, and `2027 Preview` views; a category score chart inside the MIPS Score card; CSV and Markdown action plans; and print/PDF output. File Check also offers a client-side CMS `qpp.json` export in its technical details.
 
 ## Quickstart
 
-Requires Node.js 20 or newer. Committed snapshots in `public/data/` let the app run offline after `npm install`.
+Requires Node.js 20.19 or newer in the 20.x release line, or Node.js 22.12 or newer. Committed snapshots in `public/data/` let the app run without fetching CMS data after dependencies are installed.
 
 ```bash
 npm install
 npm run dev        # local dev server (Vite)
-npm test           # Vitest unit tests (6 files, 158 tests)
+npm test           # Vitest unit tests
 npm run typecheck  # tsc --noEmit
 npm run build      # typecheck + production bundle in dist/
 npm run preview    # serve the production build
@@ -45,7 +45,7 @@ See [`public/samples/README.md`](public/samples/README.md) for per-measure count
 
 Static Vite SPA on **AWS Amplify Gen 3** (free Basic plan, region `ap-south-1`), configured by [`amplify.jsonc`](amplify.jsonc) (`npm ci`, `npm run build`, output `dist`).
 
-- **Production:** https://qppulse.amplify.app (latest deployment `9kvulwlwz0` serving `66d8fcb`; initial proof log documents `jr09abfcds`).
+- **Production:** https://qppulse.amplify.app (the initial proof log documents deployment `jr09abfcds`).
 - **Preview:** https://preview-by23--qppulse.amplify.app (`q5chrnu8x4`).
 - **Native Git deploys** (connected to `https://github.com/abhishek-bhatkar/qppulse`): `production` tracks `main` (`PUSH` trigger — deploys on push or PR merge to `main`); `preview` tracks no branches (nothing builds on PRs or other branches).
 - **AWS Agent Toolkit proof:**
@@ -64,4 +64,4 @@ Static Vite SPA on **AWS Amplify Gen 3** (free Basic plan, region `ap-south-1`),
 ## Privacy & tests
 
 - XML is parsed in-memory with browser `DOMParser`; no analytics, telemetry, or upload endpoint exists, and the browser fetches only same-origin static files.
-- `npm test` runs `158` passing tests across `6` files; `npx oxlint src` passes with `0` warnings and `0` errors.
+- Run `npm test` for the test suite and `npx oxlint src` for linting.
