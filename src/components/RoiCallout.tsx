@@ -148,7 +148,8 @@ export function RoiCallout({
           disabled={closures <= 0 || delta <= 0}
         >
           <span>
-            Simulate +{closures} patient{closures === 1 ? '' : 's'}
+            Simulate Measure {best.measureId ?? '—'} · +{closures} patient
+            {closures === 1 ? '' : 's'}
           </span>
           <ArrowRight
             className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5"
@@ -164,11 +165,8 @@ export function RoiCallout({
 
       {runnerUp ? (
         <p className="mt-1.5 flex items-center justify-between gap-2 border-t border-rule-soft pt-1 text-[11px] text-ink-600">
-          <span
-            className="min-w-0 truncate"
-            title={`Next: ${runnerUp.measureId ?? '—'} ${runnerUp.title}`}
-          >
-            <span className="font-medium text-ink-500">Next:</span>{' '}
+          <span className="min-w-0 truncate" title={`After this: ${runnerUp.measureId ?? '—'} ${runnerUp.title}`}>
+            <span className="font-medium text-ink-500">After this:</span>{' '}
             <span className="font-mono font-semibold text-ink-800">{runnerUp.measureId ?? '—'}</span>{' '}
             {runnerUp.title}
           </span>

@@ -1099,15 +1099,7 @@ export default function App() {
 
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-600">
                 {activeSampleId !== null ? (
-                  <UploadTrigger
-                    disabled={busy}
-                    loading={readingUpload}
-                    onRequestUpload={() => setUploadDialogOpen(true)}
-                    label="Sample · Upload your EHR XML"
-                    title="Sample file loaded — upload your own QRDA-III XML export from your EHR"
-                    className="inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-clinical-50 px-2.5 text-[11px] font-semibold text-clinical-700 transition-colors hover:bg-clinical-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
-                    iconClassName="h-3 w-3 shrink-0"
-                  />
+                  <span className="sr-only">Sample file loaded</span>
                 ) : (
                   <>
                     <span

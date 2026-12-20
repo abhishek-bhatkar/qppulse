@@ -362,17 +362,19 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
               {/* Mobile stacked cards */}
               <ul className="divide-y divide-rule-soft md:hidden">
                 {filteredImpact.map((item) => (
-                  <li key={item.scoreKey} className="px-4 py-3">
-                    <p
-                      className="line-clamp-2 text-[12.5px] font-semibold leading-snug text-ink-900"
-                      title={item.title}
-                    >
-                      {item.title}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-ink-600">
-                      {item.measureId ? `Measure ${item.measureId}` : item.scoreKey.split('#')[0]}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[11.5px]">
+                  <li key={item.scoreKey} className="px-4 py-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p
+                        className="line-clamp-2 min-w-0 text-[12.5px] font-semibold leading-snug text-ink-900"
+                        title={item.title}
+                      >
+                        {item.title}
+                      </p>
+                      <span className="shrink-0 font-mono text-[11px] text-ink-600">
+                        {item.measureId ? `#${item.measureId}` : item.scoreKey.split('#')[0]}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[11.5px]">
                       <span className="sr-only">{report.measureYear} ID</span>
                       <span className="text-ink-600">{item.cmsId ?? '—'}</span>
                       <span className="text-ink-400" aria-hidden="true">
@@ -387,7 +389,7 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
                         </>
                       ) : null}
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {coreBadge(item.nextIsCoreMeasure)}
                       {sampleStatusBadge(item, report.nextYear)}
                     </div>
