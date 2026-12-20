@@ -4,7 +4,7 @@ Browser-first AWS Amplify Gen 3 app that parses CMS MIPS QRDA-III XML exports lo
 
 > Synthetic / public CMS data demo — XML parsed locally in your browser; not official CMS scoring advice or HIPAA-covered.
 
-Built on real public CMS 2026 data to answer four late-year questions in one screen: whether your composite clears the `75.0` threshold, which defects block submission, which care-gap closures deliver the highest ROI, and what changes in 2027.
+Built on public CMS 2026 data to help answer four late-year questions across its views: whether your composite clears the `75.0` threshold, which defects block submission, which care-gap closures deliver the highest ROI, and what changes in 2027.
 
 ## What it does
 
@@ -12,7 +12,7 @@ Built on real public CMS 2026 data to answer four late-year questions in one scr
 - **2026 Quality scoring & simulation:** real EHR percentile scoring, Top-6 selection (Outcome/High-Priority rules, all submitted measures kept visible), topped-out caps, care-gap closure sliders with Highest-ROI ranking, and a Part B revenue estimator.
 - **PI & IA scoring:** Promoting Interoperability and Improvement Activities scoring, Active Engagement badges, CMS 2026 exclusions and HIE rules, plus read-only what-if toggles (excluded from exported CMS JSON).
 - **Small-practice mode:** `3`-pt measure floor, `+6` Quality bonus (capped at `60`), `1` IA activity, and automatic `40/0/30/30` PI reweighting when PI is omitted.
-- **Inspection & exports:** `Score & Simulator`, `File Check`, and `2027 Preview` views; a category score chart inside the MIPS Score card; CSV and Markdown action plans; and print/PDF output. File Check also offers a client-side CMS `qpp.json` export in its technical details.
+- **Inspection & exports:** `Score & Simulator`, `File Check`, and `2027 Preview` views; a category score chart under **View category scores** in the MIPS Score card; CSV and Markdown action plans; and print/PDF output. File Check also offers a client-side CMS `qpp.json` export in its technical details.
 
 ## Quickstart
 
