@@ -29,7 +29,7 @@ export function RoiCallout({
   if (!best) {
     return (
       <section
-        className="card stage-in relative min-w-0 overflow-hidden p-3"
+        className="card stage-in relative min-w-0 overflow-hidden p-2.5 sm:px-3 sm:py-2.5"
         style={{ animationDelay: '60ms' }}
         aria-labelledby="roi-heading"
       >
@@ -77,7 +77,7 @@ export function RoiCallout({
 
   return (
     <section
-      className="card stage-in relative min-w-0 overflow-hidden p-3"
+      className="card stage-in relative min-w-0 overflow-hidden p-2.5 sm:px-3 sm:py-2.5"
       style={{ animationDelay: '60ms' }}
       aria-labelledby="roi-heading"
     >
@@ -100,31 +100,31 @@ export function RoiCallout({
 
       <h2
         id="roi-heading"
-        className="mt-1 font-display text-[20px] font-medium leading-[1.15] tracking-[-0.015em] text-ink-900 tabular-nums sm:text-[22px]"
+        className="mt-1 font-display text-[18px] font-medium leading-[1.12] tracking-[-0.015em] text-ink-900 tabular-nums sm:text-[19px]"
       >
         {closures} patient{closures === 1 ? '' : 's'} · Measure{' '}
         <span className="font-semibold">{best.measureId ?? '—'}</span>
       </h2>
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums ${
+          className={`inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
             crossesCliff
               ? 'border-care-200 bg-care-50 text-care-800'
               : 'border-rule bg-ink-50 text-ink-700'
           }`}
         >
           {fmtComposite(score.compositeScore)}
-          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          <ArrowRight className="h-2.5 w-2.5" aria-hidden="true" />
           {fmtComposite(preview)}
           {crossesCliff ? <span>· Penalty avoided</span> : null}
         </span>
-        <span className="font-mono text-[10.5px] font-semibold text-ink-700 tabular-nums">
+        <span className="font-mono text-[10px] font-semibold text-ink-700 tabular-nums">
           {fmtSignedPoints(delta, 1)} pts
         </span>
       </div>
 
-      <p className="mt-0.5 text-[11px] leading-snug text-ink-600 text-pretty" title={best.title}>
+      <p className="mt-0.5 truncate text-[10.5px] leading-snug text-ink-600" title={best.title}>
         {best.title} ·{' '}
         <span className="whitespace-nowrap tabular-nums">
           {fmtPoints(best.basePoints)} → {fmtPoints(best.maxPoints)} pts
@@ -134,7 +134,7 @@ export function RoiCallout({
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className={`no-print group ${crossesCliff ? 'btn-emerald' : 'btn-primary'} px-3 py-1 text-[12px]`}
+          className={`no-print group ${crossesCliff ? 'btn-emerald' : 'btn-primary'} px-2.5 py-1 text-[11.5px]`}
           onClick={() => onApply(best.scoreKey, closures)}
           onMouseEnter={() => onHighlightMeasure?.(best.scoreKey)}
           onMouseLeave={() => onHighlightMeasure?.(null)}
@@ -146,19 +146,19 @@ export function RoiCallout({
             Simulate +{closures} patient{closures === 1 ? '' : 's'}
           </span>
           <ArrowRight
-            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+            className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5"
             aria-hidden="true"
           />
         </button>
         {currentApplied > 0 ? (
-          <span className="text-[10.5px] font-medium text-ink-500 tabular-nums">
+          <span className="text-[10px] font-medium text-ink-500 tabular-nums">
             {currentApplied} already simulated
           </span>
         ) : null}
       </div>
 
       {runnerUp ? (
-        <p className="mt-1.5 flex items-center justify-between gap-2 border-t border-rule-soft pt-1.5 text-[10.5px] text-ink-600">
+        <p className="mt-1.5 flex items-center justify-between gap-2 border-t border-rule-soft pt-1 text-[10px] text-ink-600">
           <span
             className="min-w-0 truncate"
             title={`Next: ${runnerUp.measureId ?? '—'} ${runnerUp.title}`}

@@ -206,6 +206,10 @@
   --range-pct: 0%;
 }
 
+.range-input.range-input-compact {
+  height: 15px;
+}
+
 .range-input.accent-clinical {
   --range-color: #0a4650;
 }

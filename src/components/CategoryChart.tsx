@@ -53,17 +53,17 @@ export default function CategoryChart({ score }: CategoryChartProps) {
   ]
 
   return (
-    <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="category-chart-heading">
+    <section className="card min-w-0 p-3" aria-labelledby="category-chart-heading">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="category-chart-heading" className="card-title">
+        <h2 id="category-chart-heading" className="card-title text-[12.5px]">
           Score by category
         </h2>
-        <span className="rounded-full border border-rule bg-ink-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-ink-700 tabular-nums">
+        <span className="rounded-full border border-rule bg-ink-50 px-2 py-0.5 font-mono text-[10px] font-semibold leading-tight text-ink-700 tabular-nums">
           {fmtNumber(score.compositeScore, 1)} / 100
         </span>
       </div>
 
-      <div className="mt-3 h-[144px] w-full" aria-hidden="true">
+      <div className="mt-1.5 h-[112px] w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={rows}
@@ -118,7 +118,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-1.5 border-t border-rule-soft pt-3 text-[10.5px] tabular-nums">
+      <div className="mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1 border-t border-rule-soft pt-2 text-[10px] tabular-nums">
         {rows.map((row) => (
           <div
             key={row.key}

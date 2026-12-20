@@ -66,7 +66,7 @@ function RangeRow({
   return (
     <div className={disabled ? 'opacity-60' : undefined}>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="min-w-0 truncate text-[12px] font-medium text-ink-700">
+        <label htmlFor={id} className="min-w-0 truncate text-[11.5px] font-medium leading-tight text-ink-700">
           {label}
         </label>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -133,7 +133,7 @@ function RangeRow({
         disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
         style={{ '--range-pct': `${pct}%` } as CSSProperties}
-        className={`range-input mt-1 w-full ${accentClass} ${disabled ? 'cursor-not-allowed' : ''}`}
+        className={`range-input range-input-compact mt-0.5 w-full ${accentClass} ${disabled ? 'cursor-not-allowed' : ''}`}
       />
     </div>
   )
@@ -191,35 +191,35 @@ export function ScenarioControls({
   }
 
   return (
-    <section className="no-print card min-w-0 p-4 sm:p-5" aria-labelledby="scenario-heading">
+    <section className="no-print card min-w-0 p-3" aria-labelledby="scenario-heading">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="scenario-heading" className="card-title">
+        <h2 id="scenario-heading" className="card-title text-[12.5px]">
           <SlidersHorizontal className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
           Other scores
         </h2>
-        <button type="button" className="btn-ghost px-2 py-1 text-[11px]" onClick={onReset}>
+        <button type="button" className="btn-ghost px-2 py-0.5 text-[11px]" onClick={onReset}>
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
           Reset
         </button>
       </div>
 
       {/* Derived Quality readout */}
-      <div className="mt-3.5 flex items-center justify-between gap-3 border-y border-rule py-2.5">
+      <div className="mt-2 flex items-center justify-between gap-3 border-y border-rule py-1.5">
         <div className="min-w-0">
-          <p className="text-[12px] font-semibold text-ink-900">Quality</p>
-          <p className="mt-0.5 text-[10.5px] text-ink-600">
+          <p className="text-[11.5px] font-semibold leading-tight text-ink-900">Quality</p>
+          <p className="mt-0.5 text-[10px] leading-tight text-ink-600">
             {score.smallPracticeBonus > 0
               ? `From uploaded file (+${score.smallPracticeBonus} small-practice bonus)`
               : 'From uploaded file (top 6)'}
           </p>
         </div>
-        <span className="font-mono text-[19px] font-bold leading-none text-clinical-700 tabular-nums">
+        <span className="font-mono text-[17px] font-bold leading-none text-clinical-700 tabular-nums">
           {fmtNumber(score.qualityCategoryScore, 1)}
         </span>
       </div>
 
       {/* Non-quality category sliders */}
-      <div className="mt-3.5 space-y-3.5">
+      <div className="mt-2 space-y-2">
         <div>
           <RangeRow
             id="scenario-pi"
@@ -290,14 +290,14 @@ export function ScenarioControls({
       </div>
 
       {/* Small-practice toggle & data completeness */}
-      <div className="mt-4 space-y-3.5 border-t border-rule-soft pt-4">
-        <div className="flex items-start justify-between gap-3">
+      <div className="mt-2 space-y-2 border-t border-rule-soft pt-2">
+        <div className="flex items-start justify-between gap-2.5">
           <div className="min-w-0">
-            <label htmlFor="small-practice-toggle" className="text-[12px] font-semibold text-ink-800">
+            <label htmlFor="small-practice-toggle" className="text-[11.5px] font-semibold leading-tight text-ink-800">
               Small practice (1–15 clinicians)
             </label>
-            <p className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
-              3-pt floor, +6 Quality bonus, 1 IA activity, and PI reweighted to 0% if not in file.
+            <p className="mt-0.5 text-[10px] leading-tight text-ink-500">
+              3-pt floor, +6 Quality bonus, 1 IA, PI reweighted to 0% if absent.
             </p>
           </div>
           <button
@@ -333,7 +333,7 @@ export function ScenarioControls({
             onChange={(value) => onChange({ completenessPercent: value })}
           />
           <p
-            className={`mt-1 text-[10.5px] leading-snug ${
+            className={`mt-0.5 text-[10px] leading-tight ${
               completenessLow ? 'font-medium text-alert-700' : 'text-ink-500'
             }`}
           >
@@ -345,12 +345,12 @@ export function ScenarioControls({
       </div>
 
       {/* Collapsible advanced category weights */}
-      <div className="mt-4 border-t border-rule-soft pt-3">
+      <div className="mt-2 border-t border-rule-soft pt-2">
         <button
           type="button"
           onClick={() => setWeightsOpen((prev) => !prev)}
           aria-expanded={weightsOpen}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+          className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-0.5 text-left transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
         >
           <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-ink-700">
             <ChevronRight

@@ -81,7 +81,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
 
   return (
     <section
-      className="card stage-in relative min-w-0 overflow-hidden p-3.5"
+      className="card stage-in relative min-w-0 overflow-hidden p-3 sm:p-3.5"
       aria-labelledby="composite-heading"
     >
       <div className={`absolute inset-x-0 top-0 h-[3px] ${stateRule}`} aria-hidden="true" />
@@ -126,7 +126,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
         )}
       </div>
 
-      <div className="mt-3 grid grid-cols-1 items-center gap-3 md:grid-cols-[minmax(0,210px)_minmax(0,1fr)] xl:gap-5">
+      <div className="mt-2 grid grid-cols-1 items-center gap-2.5 md:grid-cols-[minmax(0,185px)_minmax(0,1fr)] xl:gap-4">
         <div className="min-w-0">
           <CompositeGauge
             score={score.compositeScore}
@@ -157,26 +157,26 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
             ) : null}
           </div>
 
-          <h3 className="mt-1.5 text-pretty font-display text-[26px] font-medium leading-[1.1] tracking-[-0.02em] text-ink-900 tabular-nums sm:text-[30px]">
+          <h3 className="mt-1 text-pretty font-display text-[24px] font-medium leading-[1.08] tracking-[-0.02em] text-ink-900 tabular-nums sm:text-[26px]">
             {headline}
           </h3>
-          <p className="mt-1 max-w-[46ch] text-pretty text-[12px] leading-snug text-ink-600">
+          <p className="mt-0.5 max-w-[46ch] text-pretty text-[11.5px] leading-snug text-ink-600">
             {score.aboveThreshold
               ? 'Above the Medicare penalty threshold.'
               : 'Close the top gap below to avoid a penalty.'}
           </p>
 
           {/* Open hairline metric ledger */}
-          <div className="mt-2.5 grid grid-cols-3 divide-x divide-rule border-y border-rule">
-            <div className="min-w-0 py-2 pl-0 pr-2.5">
-              <span className="block text-[10px] font-medium text-ink-600">Quality</span>
-              <span className="mt-0.5 block font-mono text-[18px] font-bold leading-none tracking-[-0.03em] text-ink-900 tabular-nums">
+          <div className="mt-2 grid grid-cols-3 divide-x divide-rule border-y border-rule">
+            <div className="min-w-0 py-1.5 pl-0 pr-2.5">
+              <span className="block text-[10px] font-medium leading-tight text-ink-600">Quality</span>
+              <span className="mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] text-ink-900 tabular-nums">
                 {fmtPoints(rawAnimated)}
-                <span className="ml-0.5 text-[10.5px] font-medium tracking-normal text-ink-500">
+                <span className="ml-0.5 text-[10px] font-medium tracking-normal text-ink-500">
                   /{score.qualityMaxPoints}
                 </span>
               </span>
-              <span className="mt-1 block truncate text-[10px] text-ink-500">
+              <span className="mt-0.5 block truncate text-[10px] leading-tight text-ink-500">
                 {score.qualitySelection.missingOutcomeOrHighPriority
                   ? `Top ${score.qualitySelection.countedCount} + 0 slot`
                   : score.qualitySelection.countedCount < 6
@@ -185,7 +185,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               </span>
               {score.smallPracticeBonus > 0 ? (
                 <span
-                  className="mt-0.5 block truncate text-[9.5px] font-medium text-clinical-700 tabular-nums"
+                  className="mt-0.5 block truncate text-[9.5px] font-medium leading-tight text-clinical-700 tabular-nums"
                   title={
                     qualityBonusCapped
                       ? `${fmtPoints(score.qualityRawPoints)} measure pts + ${score.smallPracticeBonus} small-practice bonus, capped at ${score.qualityMaxPoints}`
@@ -196,38 +196,38 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                 </span>
               ) : null}
             </div>
-            <div className="min-w-0 px-2.5 py-2">
-              <span className="block text-[10px] font-medium text-ink-600">
+            <div className="min-w-0 px-2.5 py-1.5">
+              <span className="block text-[10px] font-medium leading-tight text-ink-600">
                 To {threshold.toFixed(1)}
               </span>
               <span
-                className={`mt-0.5 block font-mono text-[18px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
+                className={`mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
                   score.aboveThreshold ? 'text-care-700' : 'text-alert-700'
                 }`}
               >
                 {score.aboveThreshold ? '+' : '−'}
                 {fmtNumber(gapAnimated, 1)}
               </span>
-              <span className="mt-1 block truncate text-[10px] text-ink-500">
+              <span className="mt-0.5 block truncate text-[10px] leading-tight text-ink-500">
                 {score.aboveThreshold ? 'pts above' : 'pts needed'}
               </span>
             </div>
-            <div className="min-w-0 py-2 pl-2.5">
-              <span className="block text-[10px] font-medium text-ink-600">Payment adj.</span>
+            <div className="min-w-0 py-1.5 pl-2.5">
+              <span className="block text-[10px] font-medium leading-tight text-ink-600">Payment adj.</span>
               <span
-                className={`mt-0.5 block font-mono text-[18px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
+                className={`mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
                   score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'
                 }`}
               >
                 {fmtSignedPercent(adjustAnimated, 2)}
               </span>
-              <span className="mt-1 block truncate text-[10px] text-ink-500">Medicare Part B</span>
+              <span className="mt-0.5 block truncate text-[10px] leading-tight text-ink-500">Medicare Part B</span>
             </div>
           </div>
 
           {/* 4-category ruler bar */}
-          <div className="mt-2.5">
-            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px]">
+          <div className="mt-2">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px]">
               <span className="font-semibold text-ink-700">Score breakdown</span>
               <span
                 className="font-mono text-[10px] text-ink-600 tabular-nums"
@@ -277,7 +277,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                 aria-hidden="true"
               />
             </div>
-            <div className="relative mt-0.5 h-3.5 w-full text-[9px] font-medium text-ink-500 tabular-nums" aria-hidden="true">
+            <div className="relative mt-0.5 h-3 w-full text-[9px] font-medium text-ink-500 tabular-nums" aria-hidden="true">
               {RULER_TICKS.map((tick) => {
                 const isThresholdTick = tick === 75
                 const translateClass =
@@ -304,7 +304,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                 />
               ))}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10.5px] tabular-nums">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] tabular-nums">
               {segmentData.map((seg) => {
                 const zeroWeight = seg.weight === 0
                 return (

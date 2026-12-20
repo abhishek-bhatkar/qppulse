@@ -72,7 +72,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
   const currentKnob = polar(currentT, R)
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[210px]">
+    <div className="mx-auto w-full min-w-0 max-w-[185px]">
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"

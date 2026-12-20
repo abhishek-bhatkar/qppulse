@@ -18,7 +18,6 @@ import {
   LoaderCircle,
   RefreshCw,
   RotateCcw,
-  SlidersHorizontal,
   X,
 } from 'lucide-react'
 import { Banner } from './components/Banner'
@@ -141,22 +140,22 @@ function QppulseMark() {
 
 function ChartSkeleton() {
   return (
-    <div className="card animate-pulse p-4 sm:p-5" aria-hidden="true">
-      <div className="flex h-5 items-center justify-between gap-2">
+    <div className="card animate-pulse p-3" aria-hidden="true">
+      <div className="flex h-4 items-center justify-between gap-2">
         <div className="h-3 w-28 rounded bg-ink-200" />
-        <div className="h-4 w-20 rounded-full bg-ink-100" />
+        <div className="h-4 w-16 rounded-full bg-ink-100" />
       </div>
-      <div className="mt-3 flex h-[144px] w-full flex-col justify-around py-2">
-        <div className="h-3 w-5/6 rounded bg-ink-100" />
-        <div className="h-3 w-4/5 rounded bg-ink-100" />
-        <div className="h-3 w-3/5 rounded bg-ink-100" />
-        <div className="h-3 w-4/6 rounded bg-ink-100" />
+      <div className="mt-1.5 flex h-[112px] w-full flex-col justify-around py-1.5">
+        <div className="h-2.5 w-5/6 rounded bg-ink-100" />
+        <div className="h-2.5 w-4/5 rounded bg-ink-100" />
+        <div className="h-2.5 w-3/5 rounded bg-ink-100" />
+        <div className="h-2.5 w-4/6 rounded bg-ink-100" />
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-rule-soft pt-3">
-        <div className="h-4 rounded bg-ink-100" />
-        <div className="h-4 rounded bg-ink-100" />
-        <div className="h-4 rounded bg-ink-100" />
-        <div className="h-4 rounded bg-ink-100" />
+      <div className="mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1 border-t border-rule-soft pt-2">
+        <div className="h-3.5 rounded bg-ink-100" />
+        <div className="h-3.5 rounded bg-ink-100" />
+        <div className="h-3.5 rounded bg-ink-100" />
+        <div className="h-3.5 rounded bg-ink-100" />
       </div>
     </div>
   )
@@ -786,7 +785,7 @@ export default function App() {
 
       {/* Compact sticky workspace header */}
       <header className="no-print sticky top-0 z-40 border-b border-rule bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-10">
+        <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-1.5 sm:px-6 lg:px-10">
           <div className="flex min-w-0 items-center gap-2.5">
             <QppulseMark />
             <div className="flex items-baseline gap-2">
@@ -827,7 +826,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-4 px-4 py-4 sm:px-6 lg:px-10">
+      <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-2.5 px-4 pt-2.5 pb-6 sm:px-6 lg:px-10">
         {source ? (
           <section className="print-only hidden print:block mb-5 border-b border-ink-300 pb-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -977,7 +976,7 @@ export default function App() {
                         setActiveTab(next.id)
                         document.getElementById(`tab-${next.id}`)?.focus()
                       }}
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
                         active
                           ? 'bg-white font-semibold text-ink-900 ring-1 ring-rule'
                           : 'text-ink-600 hover:bg-white/60 hover:text-ink-900'
@@ -1100,10 +1099,10 @@ export default function App() {
                     </div>
                   </section>
                 ) : simulation && roi ? (
-                  <div className="space-y-4">
+                  <div className="space-y-2.5">
                     {parsed.measures.length === 0 ? (
                       <div
-                        className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-900"
+                        className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-[12px] text-amber-900"
                         title="Expected measure organizer templateId 2.16.840.1.113883.10.20.27.3.1 with a readable eMeasureUuid."
                       >
                         <strong className="font-semibold">No measures found in this file.</strong>{' '}
@@ -1112,14 +1111,14 @@ export default function App() {
                     ) : null}
 
                     {/* Hero Strip: Composite Gauge + ROI Action + Part B Revenue */}
-                    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-start print:grid-cols-1">
+                    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-start print:grid-cols-1">
                       <ScoreHero
                         score={simulation.score}
                         baseline={simulation.baseline}
                         simulation={simulation}
                         measureYear={meta.measureYear}
                       />
-                      <div className="flex min-w-0 flex-col gap-3">
+                      <div className="flex min-w-0 flex-col gap-2.5">
                         <RoiCallout
                           roi={roi}
                           score={simulation.score}
@@ -1136,135 +1135,13 @@ export default function App() {
                     </div>
 
                     {/* Main 2-column Simulator Body: Measures (~68%) + Sticky Right Rail (~32%) */}
-                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start print:grid-cols-1">
-                      <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-3.5">
-                        {/* Above-the-fold category jump strip */}
-                        <nav
-                          aria-label="Jump to category"
-                          className="no-print flex flex-wrap items-center gap-2 border-b border-rule pb-2 text-[12px]"
-                        >
-                          <a
-                            href="#quality-section"
-                            onClick={(event) => {
-                              event.preventDefault()
-                              scrollToSection('quality-section')
-                            }}
-                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rule bg-white px-2.5 py-1 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-                          >
-                            <span className="h-2 w-2 rounded-full bg-clinical-700" aria-hidden="true" />
-                            <span>Quality</span>
-                            <span className="text-ink-400" aria-hidden="true">·</span>
-                            <span className="font-mono font-semibold text-ink-900 tabular-nums">
-                              {fmtNumber(simulation.score.qualityTotalWithBonus, 1)}/
-                              {simulation.score.qualityMaxPoints}
-                            </span>
-                          </a>
-                          <a
-                            href="#pi-section"
-                            onClick={(event) => {
-                              event.preventDefault()
-                              scrollToSection('pi-section')
-                            }}
-                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rule bg-white px-2.5 py-1 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-                          >
-                            <span className="h-2 w-2 rounded-full bg-[#1F7A8C]" aria-hidden="true" />
-                            <span>PI</span>
-                            <span className="text-ink-400" aria-hidden="true">·</span>
-                            {simulation.score.piReweightReason === 'small-practice-auto' ? (
-                              <span className="font-semibold text-clinical-700">Reweighted 0%</span>
-                            ) : parsed.piSectionPresent && piResult ? (
-                              <span className="font-mono font-semibold text-ink-900 tabular-nums">
-                                {fmtNumber(effectiveOptions.piScore, 1)}/100
-                              </span>
-                            ) : (
-                              <span className="text-ink-500">
-                                {parsed.piSectionPresent ? 'Unscored' : 'Not in file'}
-                              </span>
-                            )}
-                            {piWhatIfApplied.hasChanges &&
-                            piManualOverride === null &&
-                            simulation.score.piReweightReason !== 'small-practice-auto' ? (
-                              <span
-                                role="img"
-                                className="h-1.5 w-1.5 rounded-full bg-clinical-700"
-                                title="PI what-if preview active"
-                                aria-label="Simulated"
-                              />
-                            ) : null}
-                          </a>
-                          <a
-                            href="#ia-section"
-                            onClick={(event) => {
-                              event.preventDefault()
-                              scrollToSection('ia-section')
-                            }}
-                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rule bg-white px-2.5 py-1 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-                          >
-                            <span className="h-2 w-2 rounded-full bg-care-600" aria-hidden="true" />
-                            <span>IA</span>
-                            <span className="text-ink-400" aria-hidden="true">·</span>
-                            {parsed.iaSectionPresent && iaResult ? (
-                              <span className="font-mono font-semibold text-ink-900 tabular-nums">
-                                {fmtNumber(effectiveOptions.iaScore, 1)}/100
-                              </span>
-                            ) : (
-                              <span className="text-ink-500">
-                                {parsed.iaSectionPresent ? 'Unscored' : 'Not in file'}
-                              </span>
-                            )}
-                            {iaWhatIfApplied.hasChanges && iaManualOverride === null ? (
-                              <span
-                                role="img"
-                                className="h-1.5 w-1.5 rounded-full bg-clinical-700"
-                                title="IA what-if preview active"
-                                aria-label="Simulated"
-                              />
-                            ) : null}
-                          </a>
-                          {(!parsed.piSectionPresent || !parsed.iaSectionPresent) &&
-                          activeSampleId !== 'complete-with-pi-ia.xml' ? (
-                            <button
-                              type="button"
-                              onClick={() => void handleSampleSelected('complete-with-pi-ia.xml')}
-                              disabled={busy}
-                              className="inline-flex items-center gap-1 whitespace-nowrap text-[11.5px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:opacity-50 sm:ml-auto"
-                            >
-                              Load Full (PI + IA) sample
-                            </button>
-                          ) : null}
-                        </nav>
-
-                        <div id="quality-section" className="scroll-mt-24 flex flex-wrap items-center justify-between gap-2.5">
-                          <h2
-                            id="measure-grid-heading"
-                            className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-ink-900"
-                          >
-                            <SlidersHorizontal
-                              className="h-4 w-4 shrink-0 text-clinical-700"
-                              aria-hidden="true"
-                            />
-                            Test closing patient gaps
-                          </h2>
-
-                          <div className="no-print flex flex-wrap items-center gap-2">
-                            {activeClosures > 0 ? (
-                              <span className="pill-care tabular-nums">
-                                {activeClosures} patient{activeClosures === 1 ? '' : 's'} simulated
-                              </span>
-                            ) : null}
-                            <button
-                              type="button"
-                              className="btn-ghost"
-                              onClick={handleResetAdjustments}
-                              disabled={Object.keys(adjustments).length === 0}
-                            >
-                              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                              Reset simulation
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Top-6 Selection Summary strip */}
+                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start print:grid-cols-1">
+                      <section
+                        id="quality-section"
+                        aria-labelledby="top-six-heading"
+                        className="min-w-0 scroll-mt-24 space-y-2"
+                      >
+                        {/* Single compact toolbar: jump pills + selection summary + actions */}
                         {(() => {
                           const qSel = simulation.score.qualitySelection
                           const requiredMeasure = qSel.requiredMeasureKey
@@ -1277,50 +1154,147 @@ export default function App() {
                             ? requiredMeasure.measureId ?? requiredMeasure.cmsId ?? 'measure'
                             : null
                           return (
-                            <div className="border-y border-rule py-2 text-[12px] text-ink-700">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="tabular-nums">
-                                  <span className="font-semibold text-ink-900">
-                                    {qSel.totalSubmitted} measure{qSel.totalSubmitted === 1 ? '' : 's'} in file
-                                  </span>
-                                  <span className="mx-1.5 text-ink-400" aria-hidden="true">·</span>
-                                  <span>{qSel.countedCount} counted</span>
-                                  {qSel.extraCount > 0 ? (
-                                    <>
-                                      <span className="mx-1.5 text-ink-400" aria-hidden="true">·</span>
-                                      <span className="text-ink-600">{qSel.extraCount} backup</span>
-                                    </>
-                                  ) : null}
-                                </p>
-
-                                {qSel.totalSubmitted > 0 ? (
-                                  qSel.missingOutcomeOrHighPriority ? (
-                                    <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-alert-200 bg-alert-50 px-2 py-0.5 text-[11px] font-semibold text-alert-800">
-                                      Missing outcome or high-priority measure — 1 slot scores 0
-                                    </span>
-                                  ) : qSel.usedHighPriorityFallback ? (
-                                    <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px]">
-                                      <span className="rounded-md border border-clinical-200 bg-clinical-50 px-2 py-0.5 font-semibold text-clinical-700">
-                                        High-priority included
-                                        {reqTag ? <span className="ml-1 font-mono font-semibold">· {reqTag}</span> : null}
+                            <div className="no-print space-y-1">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-rule pb-1.5 text-[11px]">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <nav
+                                    aria-label="Jump to category"
+                                    className="flex flex-wrap items-center gap-1.5"
+                                  >
+                                    <a
+                                      href="#quality-section"
+                                      onClick={(event) => {
+                                        event.preventDefault()
+                                        scrollToSection('quality-section')
+                                      }}
+                                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                                    >
+                                      <span className="h-1.5 w-1.5 rounded-full bg-clinical-700" aria-hidden="true" />
+                                      <span>Quality</span>
+                                      <span className="font-mono font-semibold text-ink-900 tabular-nums">
+                                        {fmtNumber(simulation.score.qualityTotalWithBonus, 1)}/
+                                        {simulation.score.qualityMaxPoints}
                                       </span>
-                                      <span className="text-ink-500">No outcome measure in file</span>
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-care-200 bg-care-50 px-2 py-0.5 text-[11px] font-semibold text-care-800">
-                                      Outcome included
-                                      {reqTag ? (
-                                        <span className="font-mono font-semibold">
-                                          · Measure {reqTag}
+                                    </a>
+                                    <a
+                                      href="#pi-section"
+                                      onClick={(event) => {
+                                        event.preventDefault()
+                                        scrollToSection('pi-section')
+                                      }}
+                                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                                    >
+                                      <span className="h-1.5 w-1.5 rounded-full bg-[#1F7A8C]" aria-hidden="true" />
+                                      <span>PI</span>
+                                      {simulation.score.piReweightReason === 'small-practice-auto' ? (
+                                        <span className="font-semibold text-clinical-700">Reweighted 0%</span>
+                                      ) : parsed.piSectionPresent && piResult ? (
+                                        <span className="font-mono font-semibold text-ink-900 tabular-nums">
+                                          {fmtNumber(effectiveOptions.piScore, 1)}/100
                                         </span>
+                                      ) : (
+                                        <span className="text-ink-500">
+                                          {parsed.piSectionPresent ? 'Unscored' : 'Not in file'}
+                                        </span>
+                                      )}
+                                      {piWhatIfApplied.hasChanges &&
+                                      piManualOverride === null &&
+                                      simulation.score.piReweightReason !== 'small-practice-auto' ? (
+                                        <span
+                                          role="img"
+                                          className="h-1.5 w-1.5 rounded-full bg-clinical-700"
+                                          title="PI what-if preview active"
+                                          aria-label="Simulated"
+                                        />
                                       ) : null}
+                                    </a>
+                                    <a
+                                      href="#ia-section"
+                                      onClick={(event) => {
+                                        event.preventDefault()
+                                        scrollToSection('ia-section')
+                                      }}
+                                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                                    >
+                                      <span className="h-1.5 w-1.5 rounded-full bg-care-600" aria-hidden="true" />
+                                      <span>IA</span>
+                                      {parsed.iaSectionPresent && iaResult ? (
+                                        <span className="font-mono font-semibold text-ink-900 tabular-nums">
+                                          {fmtNumber(effectiveOptions.iaScore, 1)}/100
+                                        </span>
+                                      ) : (
+                                        <span className="text-ink-500">
+                                          {parsed.iaSectionPresent ? 'Unscored' : 'Not in file'}
+                                        </span>
+                                      )}
+                                      {iaWhatIfApplied.hasChanges && iaManualOverride === null ? (
+                                        <span
+                                          role="img"
+                                          className="h-1.5 w-1.5 rounded-full bg-clinical-700"
+                                          title="IA what-if preview active"
+                                          aria-label="Simulated"
+                                        />
+                                      ) : null}
+                                    </a>
+                                  </nav>
+
+                                  {qSel.totalSubmitted > 0 ? (
+                                    qSel.missingOutcomeOrHighPriority ? (
+                                      <span className="inline-flex items-center gap-1 rounded-md border border-alert-200 bg-alert-50 px-2 py-0.5 text-[10.5px] font-semibold text-alert-800">
+                                        Missing outcome/HP · 0 slot
+                                      </span>
+                                    ) : qSel.usedHighPriorityFallback ? (
+                                      <span
+                                        className="inline-flex items-center gap-1 rounded-md border border-clinical-200 bg-clinical-50 px-2 py-0.5 text-[10.5px] font-semibold text-clinical-700"
+                                        title="High-priority measure included as fallback (no outcome measure in file)"
+                                      >
+                                        HP included
+                                        {reqTag ? (
+                                          <span className="font-mono font-semibold">· {reqTag}</span>
+                                        ) : null}
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 rounded-md border border-care-200 bg-care-50 px-2 py-0.5 text-[10.5px] font-semibold text-care-800">
+                                        Outcome included
+                                        {reqTag ? (
+                                          <span className="font-mono font-semibold">· {reqTag}</span>
+                                        ) : null}
+                                      </span>
+                                    )
+                                  ) : null}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {activeClosures > 0 ? (
+                                    <span className="pill-care py-0.5 text-[10px] tabular-nums">
+                                      {activeClosures} patient{activeClosures === 1 ? '' : 's'} simulated
                                     </span>
-                                  )
-                                ) : null}
+                                  ) : null}
+                                  {(!parsed.piSectionPresent || !parsed.iaSectionPresent) &&
+                                  activeSampleId !== 'complete-with-pi-ia.xml' ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleSampleSelected('complete-with-pi-ia.xml')}
+                                      disabled={busy}
+                                      className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:opacity-50"
+                                    >
+                                      Load Full (PI + IA)
+                                    </button>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    className="btn-ghost px-2 py-0.5 text-[11px]"
+                                    onClick={handleResetAdjustments}
+                                    disabled={Object.keys(adjustments).length === 0}
+                                  >
+                                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                                    Reset simulation
+                                  </button>
+                                </div>
                               </div>
 
                               {displacedMeasures.length > 0 && requiredMeasure ? (
-                                <p className="mt-1.5 text-[11.5px] leading-snug text-amber-900">
+                                <p className="text-[11px] leading-snug text-amber-900">
                                   Kept{' '}
                                   <span className="font-semibold">
                                     Measure {requiredMeasure.measureId ?? requiredMeasure.uuid}
@@ -1385,7 +1359,7 @@ export default function App() {
                       </section>
 
                       {/* Sticky right rail: Scenario Controls + Lazy-loaded CategoryChart */}
-                      <aside className="min-w-0 space-y-4 xl:sticky xl:top-[68px] xl:max-h-[calc(100vh-84px)] xl:overflow-y-auto xl:pr-1">
+                      <aside className="min-w-0 space-y-2.5 xl:sticky xl:top-[58px] xl:max-h-[calc(100vh-70px)] xl:overflow-y-auto xl:pr-1">
                         <div className="no-print">
                           <ScenarioControls
                             options={effectiveOptions}

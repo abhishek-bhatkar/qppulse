@@ -27,7 +27,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
 
   return (
     <section
-      className="card stage-in min-w-0 p-3"
+      className="card stage-in min-w-0 p-2.5 sm:px-3 sm:py-2.5"
       style={{ animationDelay: '120ms' }}
       aria-labelledby="revenue-heading"
     >
@@ -58,25 +58,25 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         </div>
       </div>
 
-      <div className="mt-1.5 grid grid-cols-1 items-end gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_168px]">
+      <div className="mt-1 grid grid-cols-1 items-end gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_162px]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
             <p
-              className={`status-transition font-mono text-[24px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
+              className={`status-transition font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
                 positive ? 'text-care-700' : 'text-alert-700'
               }`}
             >
               {fmtSignedUsd(animatedImpact)}
             </p>
             <span
-              className={`status-transition font-mono text-[10.5px] font-bold tabular-nums ${
+              className={`status-transition font-mono text-[10px] font-bold tabular-nums ${
                 positive ? 'text-care-700' : 'text-alert-700'
               }`}
             >
               {fmtSignedPercent(adjustment, 2)}
             </span>
           </div>
-          <p className="mt-1 text-[10.5px] leading-none text-ink-500">
+          <p className="mt-0.5 text-[10px] leading-none text-ink-500">
             Annual impact on {fmtUsd(partBRevenue)}
           </p>
         </div>
@@ -84,12 +84,12 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         <div className="no-print min-w-0">
           <label
             htmlFor="part-b-revenue"
-            className="block text-[10px] font-medium leading-none text-ink-500"
+            className="block text-[9.5px] font-medium leading-none text-ink-500"
           >
             Annual Part B revenue
           </label>
-          <div className="relative mt-1 min-w-0">
-            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px] font-semibold text-ink-500">
+          <div className="relative mt-0.5 min-w-0">
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11.5px] font-semibold text-ink-500">
               $
             </span>
             <input
@@ -100,13 +100,13 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
               step={1000}
               value={partBRevenue}
               onChange={(event) => onPartBRevenueChange(Math.max(0, Number(event.target.value) || 0))}
-              className="input-field h-7 pl-6 font-mono text-[12px] font-semibold tabular-nums"
+              className="input-field h-6 pl-5 font-mono text-[11.5px] font-semibold tabular-nums"
             />
           </div>
         </div>
       </div>
 
-      <div className="mt-1.5">
+      <div className="mt-1">
         <div className="relative h-1.5 rounded-full bg-ink-100" aria-hidden="true">
           <div className="absolute left-1/2 top-[-2px] h-2.5 w-px -translate-x-1/2 bg-ink-400" />
           {barWidth > 0.2 ? (
@@ -127,14 +127,14 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
             )
           ) : null}
         </div>
-        <div className="mt-1 flex justify-between font-mono text-[9.5px] leading-none text-ink-500 tabular-nums">
+        <div className="mt-0.5 flex justify-between font-mono text-[9.5px] leading-none text-ink-500 tabular-nums">
           <span>−9%</span>
           <span className="font-sans font-medium text-ink-600">0% at {score.threshold.toFixed(1)}</span>
           <span>+9%</span>
         </div>
       </div>
 
-      <p className="mt-1 text-pretty text-[10px] leading-snug text-ink-500">
+      <p className="mt-0.5 text-pretty text-[9.5px] leading-snug text-ink-500">
         Estimate only. Actual CMS payment depends on final rules.
       </p>
     </section>

@@ -250,7 +250,7 @@ export function PiIaSection({
     return (
       <div
         id="pi-section"
-        className="scroll-mt-24 rounded-xl bg-ink-50/80 px-4 py-3 text-[12px] leading-relaxed text-ink-600"
+        className="scroll-mt-24 rounded-xl bg-ink-50/80 px-3.5 py-2 text-[11.5px] leading-snug text-ink-600"
       >
         <span id="ia-section" className="sr-only scroll-mt-24" />
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -313,7 +313,7 @@ export function PiIaSection({
     : []
 
   return (
-    <div className="space-y-3 pt-0.5">
+    <div className="space-y-2.5 pt-0.5">
       {missingRefSections.length > 0 ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-900">
           {missingRefSections.join(' / ')} section detected, but CMS 2026 reference data could not be loaded.
@@ -323,7 +323,7 @@ export function PiIaSection({
       {piSectionPresent && piResult ? (
         <section
           id="pi-section"
-          className="card min-w-0 scroll-mt-24 p-3.5 sm:p-4"
+          className="card min-w-0 scroll-mt-24 p-3 sm:p-3.5"
           aria-labelledby="pi-section-heading"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -434,8 +434,8 @@ export function PiIaSection({
             </ul>
           ) : null}
 
-          <div className="mt-3 border-t border-rule">
-            <div className="hidden grid-cols-[minmax(0,1fr)_168px_108px_96px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 md:grid">
+          <div className="mt-2.5 border-t border-rule">
+            <div className="hidden grid-cols-[minmax(0,1fr)_168px_108px_96px] gap-3 border-b border-rule-soft py-1.5 text-[10px] font-semibold text-ink-500 md:grid">
               <span>Measure</span>
               <span>Result / What-if</span>
               <span>Status</span>
@@ -470,7 +470,7 @@ export function PiIaSection({
                 return (
                   <li
                     key={item.measureId}
-                    className={`py-2 md:grid md:grid-cols-[minmax(0,1fr)_168px_108px_96px] md:items-start md:gap-3 ${
+                    className={`py-1.5 md:grid md:grid-cols-[minmax(0,1fr)_168px_108px_96px] md:items-start md:gap-3 ${
                       isSimulated ? 'bg-clinical-50/40 -mx-2 px-2 rounded-lg' : ''
                     }`}
                   >
@@ -570,7 +570,7 @@ export function PiIaSection({
                 return (
                   <li
                     key={`missing-${measureId}`}
-                    className="py-2 md:grid md:grid-cols-[minmax(0,1fr)_168px_108px_96px] md:items-start md:gap-3"
+                    className="py-1.5 md:grid md:grid-cols-[minmax(0,1fr)_168px_108px_96px] md:items-start md:gap-3"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -615,7 +615,7 @@ export function PiIaSection({
       {iaSectionPresent && iaResult ? (
         <section
           id="ia-section"
-          className="card min-w-0 scroll-mt-24 p-3.5 sm:p-4"
+          className="card min-w-0 scroll-mt-24 p-3 sm:p-3.5"
           aria-labelledby="ia-section-heading"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -690,8 +690,8 @@ export function PiIaSection({
             </ul>
           ) : null}
 
-          <div className="mt-3 border-t border-rule">
-            <div className="hidden grid-cols-[minmax(0,1fr)_120px_112px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">
+          <div className="mt-2.5 border-t border-rule">
+            <div className="hidden grid-cols-[minmax(0,1fr)_120px_112px] gap-3 border-b border-rule-soft py-1.5 text-[10px] font-semibold text-ink-500 sm:grid">
               <span>Activity</span>
               <span>What-if</span>
               <span className="text-right">Status</span>
@@ -704,7 +704,7 @@ export function PiIaSection({
                 return (
                   <li
                     key={item.measureId}
-                    className={`py-2 sm:grid sm:grid-cols-[minmax(0,1fr)_120px_112px] sm:items-start sm:gap-3 ${
+                    className={`py-1.5 sm:grid sm:grid-cols-[minmax(0,1fr)_120px_112px] sm:items-start sm:gap-3 ${
                       isSimulated ? 'bg-clinical-50/40 -mx-2 px-2 rounded-lg' : ''
                     }`}
                   >
@@ -762,7 +762,7 @@ export function PiIaSection({
             </ul>
           </div>
 
-          <div className="no-print mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-rule-soft pt-2">
+          <div className="no-print mt-1.5 flex flex-wrap items-center justify-between gap-3 border-t border-rule-soft pt-1.5">
             <div className="min-w-0">
               <p className="text-[12px] font-medium text-ink-800">Extra simulated activities</p>
               <p className="mt-0.5 text-[11px] text-ink-500">

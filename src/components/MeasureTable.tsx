@@ -227,44 +227,75 @@ function MeasureRow({
       } border-b border-rule-soft last:border-b-0`}
       aria-label={`Measure ${measureRef}`}
     >
-      <div className="measure-table-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-3 py-2 md:grid-cols-[minmax(0,1fr)_64px_108px_76px_24px] md:gap-x-3 lg:grid-cols-[minmax(0,1fr)_76px_150px_112px_76px_24px]">
+      <div className="measure-table-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:px-3.5 md:grid-cols-[minmax(0,1fr)_64px_104px_64px_22px] md:gap-x-3 lg:grid-cols-[minmax(0,1fr)_68px_136px_98px_64px_22px]">
         {/* Measure */}
         <div className="measure-col-measure row-start-1 col-start-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className={`badge ${selection.cls}`} title={selection.full}>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className={`badge shrink-0 py-[3px] text-[10px] ${selection.cls}`} title={selection.full}>
               {selection.label}
             </span>
+            <h4
+              className="min-w-0 flex-1 truncate text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-ink-900"
+              title={measure.title}
+            >
+              {measure.title}
+            </h4>
             {isBestRoi ? (
-              <span className="badge border-care-200 bg-care-50 text-care-700" title="Highest ROI next step">
+              <span
+                className="badge hidden shrink-0 border-care-200 bg-care-50 py-[3px] text-[10px] text-care-700 sm:inline-flex"
+                title="Highest ROI next step"
+              >
                 <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                 Highest ROI
               </span>
             ) : null}
             {enteredTopSix ? (
-              <span className="badge border-care-200 bg-care-50 text-care-800">
+              <span className="badge hidden shrink-0 border-care-200 bg-care-50 py-[3px] text-[10px] text-care-800 sm:inline-flex">
                 <ArrowUp className="h-2.5 w-2.5" aria-hidden="true" />
                 Entered Top 6
               </span>
             ) : null}
             {leftTopSix ? (
-              <span className="badge border-amber-200 bg-amber-50 text-amber-900">
+              <span className="badge hidden shrink-0 border-amber-200 bg-amber-50 py-[3px] text-[10px] text-amber-900 sm:inline-flex">
                 <ArrowDown className="h-2.5 w-2.5" aria-hidden="true" />
                 Moved out
               </span>
             ) : null}
             {!scored ? (
-              <span className="badge border-alert-200 bg-alert-50 text-alert-800">
+              <span className="badge hidden shrink-0 border-alert-200 bg-alert-50 py-[3px] text-[10px] text-alert-800 sm:inline-flex">
                 {measureStatusLabel(measure.status)}
               </span>
             ) : null}
           </div>
 
-          <h4
-            className="mt-0.5 truncate text-[12.5px] font-semibold leading-snug tracking-[-0.01em] text-ink-900"
-            title={measure.title}
-          >
-            {measure.title}
-          </h4>
+          {isBestRoi || enteredTopSix || leftTopSix || !scored ? (
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 sm:hidden">
+              {isBestRoi ? (
+                <span className="badge border-care-200 bg-care-50 py-[2px] text-[10px] text-care-700" title="Highest ROI next step">
+                  <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                  Highest ROI
+                </span>
+              ) : null}
+              {enteredTopSix ? (
+                <span className="badge border-care-200 bg-care-50 py-[2px] text-[10px] text-care-800">
+                  <ArrowUp className="h-2.5 w-2.5" aria-hidden="true" />
+                  Entered Top 6
+                </span>
+              ) : null}
+              {leftTopSix ? (
+                <span className="badge border-amber-200 bg-amber-50 py-[2px] text-[10px] text-amber-900">
+                  <ArrowDown className="h-2.5 w-2.5" aria-hidden="true" />
+                  Moved out
+                </span>
+              ) : null}
+              {!scored ? (
+                <span className="badge border-alert-200 bg-alert-50 py-[2px] text-[10px] text-alert-800">
+                  {measureStatusLabel(measure.status)}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
           <p className="mt-0.5 truncate text-[10.5px] leading-tight text-ink-500" title={metaTitle}>
             <span className="font-mono font-semibold text-ink-600">
               {measure.measureId ?? 'Unknown'}
@@ -297,29 +328,29 @@ function MeasureRow({
 
         {/* Score */}
         <div className="measure-col-score col-start-2 row-start-1 shrink-0 self-start text-right tabular-nums md:col-start-4 md:self-center lg:col-start-5 print:col-start-3 print:row-start-1">
-          <div className="flex items-baseline justify-end gap-0.5">
+          <div className="flex items-baseline justify-end gap-0.5 whitespace-nowrap">
             <span
-              className={`font-mono text-[16px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
+              className={`font-mono text-[15px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
                 scored ? 'text-ink-900' : 'text-ink-500'
               }`}
             >
               {fmtPoints(measure.points)}
             </span>
-            <span className="text-[10px] font-medium text-ink-600">
+            <span className="text-[10px] font-medium leading-none text-ink-500">
               {scored ? (measure.isCapped ? '/7' : '/10') : 'pts'}
             </span>
           </div>
           {scored && Math.abs(deltaPoints) > 1e-9 ? (
             <p
-              className={`mt-0.5 inline-flex rounded px-1 py-px font-mono text-[9.5px] font-bold tabular-nums ${
+              className={`mt-0.5 inline-flex rounded px-1 py-px font-mono text-[9.5px] font-bold leading-none tabular-nums ${
                 deltaPoints > 0 ? 'bg-care-50 text-care-700' : 'bg-alert-50 text-alert-700'
               }`}
             >
               {fmtSignedPoints(deltaPoints)}
             </p>
-          ) : scored ? (
-            <p className="mt-0.5 text-[9.5px] font-medium leading-none text-ink-500">
-              {measure.cappedByToppedOut ? 'capped' : measure.isCapped ? '7.0 max' : 'pts'}
+          ) : scored && (measure.cappedByToppedOut || measure.isCapped) ? (
+            <p className="mt-0.5 whitespace-nowrap text-[9.5px] font-medium leading-none text-ink-500">
+              {measure.cappedByToppedOut ? 'capped' : '7.0 max'}
             </p>
           ) : null}
         </div>
@@ -364,7 +395,7 @@ function MeasureRow({
                 />
                 {decileLabel ? (
                   <span
-                    className="mt-0.5 block truncate text-[9.5px] font-medium leading-none text-ink-500"
+                    className="block truncate text-[9.5px] font-medium leading-none text-ink-500"
                     title={`Percentile range: ${decileLabel.range}`}
                   >
                     {decileLabel.label}
@@ -581,20 +612,30 @@ export function MeasureTable({
   return (
     <section className="card min-w-0 overflow-hidden" aria-labelledby="top-six-heading">
       {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-rule px-3 py-2">
-        <h3
-          id="top-six-heading"
-          className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-800"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-ink-900" aria-hidden="true" />
-          Top 6 counted
-          <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-ink-600 tabular-nums">
-            {selection.missingOutcomeOrHighPriority
-              ? `${measures.length} + 0 slot`
-              : measures.length}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-rule px-3 py-1.5 sm:px-3.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <h3
+            id="top-six-heading"
+            className="flex items-center gap-1.5 text-[12.5px] font-semibold leading-tight text-ink-900"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-ink-900" aria-hidden="true" />
+            Top 6 counted
+            <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-ink-600 tabular-nums">
+              {selection.missingOutcomeOrHighPriority
+                ? `${measures.length} + 0 slot`
+                : measures.length}
+            </span>
+          </h3>
+          <span className="hidden text-ink-300 sm:inline" aria-hidden="true">·</span>
+          <span className="text-[11.5px] font-medium text-ink-700">
+            Test closing patient gaps
           </span>
-        </h3>
-        <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
+          <span className="hidden text-[10.5px] text-ink-500 tabular-nums md:inline">
+            ({selection.totalSubmitted} measure{selection.totalSubmitted === 1 ? '' : 's'}
+            {selection.extraCount > 0 ? ` · ${selection.extraCount} backup` : ''})
+          </span>
+        </div>
+        <span className="whitespace-nowrap font-mono text-[11px] font-semibold leading-tight text-ink-700 tabular-nums">
           {fmtPoints(score.qualityRawPoints)} / {score.qualityMaxPoints} pts
           {score.smallPracticeBonus > 0 ? (
             <span className="ml-1.5 font-sans text-[10.5px] font-medium text-clinical-700">
@@ -605,7 +646,7 @@ export function MeasureTable({
       </div>
 
       {/* Column header (desktop / tablet) */}
-      <div className="measure-table-head hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1.5 text-[10px] font-semibold text-ink-500 md:grid md:grid-cols-[minmax(0,1fr)_64px_108px_76px_24px] md:gap-x-3 lg:grid-cols-[minmax(0,1fr)_76px_150px_112px_76px_24px]">
+      <div className="measure-table-head hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[10px] font-semibold text-ink-500 sm:px-3.5 md:grid md:grid-cols-[minmax(0,1fr)_64px_104px_64px_22px] md:gap-x-3 lg:grid-cols-[minmax(0,1fr)_68px_136px_98px_64px_22px]">
         <span>Measure</span>
         <span className="text-right">Rate</span>
         <span className="hidden lg:block">Benchmark</span>
@@ -646,16 +687,16 @@ export function MeasureTable({
 
         {backups.length > 0 ? (
           <>
-            <li className="border-y border-dashed border-ink-300 bg-ink-50/60 px-3 py-1.5">
+            <li className="border-y border-dashed border-ink-300 bg-ink-50/60 px-3 py-1 sm:px-3.5">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                <h4 className="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-700">
+                <h4 className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-ink-700">
                   <span className="h-1.5 w-1.5 rounded-full bg-ink-300" aria-hidden="true" />
                   Backup measures
                   <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-ink-600 tabular-nums">
                     {backups.length}
                   </span>
                 </h4>
-                <span className="text-[10.5px] text-ink-500">
+                <span className="text-[10px] leading-tight text-ink-500">
                   Can move into the top 6 when its score improves
                 </span>
               </div>
