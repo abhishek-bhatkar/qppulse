@@ -1,4 +1,19 @@
-import { ChevronRight, CircleCheck, ClipboardList, MonitorCheck, TriangleExclamationPoint } from 'lucide-react'
+import {
+  ArrowRight,
+  ChevronRight,
+  CircleCheck,
+  ClipboardList,
+  Minus,
+  MonitorCheck,
+  Plus,
+  RotateCcw,
+  TriangleExclamationPoint,
+} from 'lucide-react'
+import {
+  PI_MANDATORY_ATTESTATION_IDS,
+  activeEngagementLevelFor,
+  piExclusionIdFor,
+} from '../core/piIaScorer'
 import type {
   IaMeasureScoreItem,
   IaScoreResult,
@@ -10,6 +25,7 @@ import type {
   ReportingPeriod,
 } from '../core/types'
 import {
+  activeEngagementLabel,
   formatReportingPeriod,
   hiePathwayLabel,
   iaMeasureStatusLabel,
@@ -24,13 +40,30 @@ interface PiIaSectionProps {
   iaMeasures: ParsedIaMeasure[]
   piReportingPeriod?: ReportingPeriod
   iaReportingPeriod?: ReportingPeriod
+  piBaselineResult: PiScoreResult | null
+  iaBaselineResult: IaScoreResult | null
   piResult: PiScoreResult | null
   iaResult: IaScoreResult | null
+  piSimulatedIds: string[]
+  iaSimulatedIds: string[]
+  piHasWhatIf: boolean
+  iaHasWhatIf: boolean
+  iaExtraSimulatedCount: number
   piIaData: PiIaData | null
   piManualOverride: number | null
   iaManualOverride: number | null
   smallPractice: boolean
+  onTogglePiAttestation: (measureId: string, value: boolean) => void
+  onTogglePiExclusion: (exclusionId: string, value: boolean, relatedExclusionIds?: string[]) => void
+  onResetPiWhatIf: () => void
+  onToggleIaActivity: (measureId: string, value: boolean) => void
+  onIaExtraCountChange: (count: number) => void
+  onResetIaWhatIf: () => void
+  onLoadFullSample?: () => void
 }
+
+const MAX_EXTRA_IA = 2
+const MANDATORY_SET = new Set<string>(PI_MANDATORY_ATTESTATION_IDS)
 
 function piStatusBadgeClass(status: PiMeasureScoreItem['status']): string {
   switch (status) {
@@ -67,7 +100,7 @@ function iaStatusBadgeClass(status: IaMeasureScoreItem['status']): string {
 }
 
 function formatPiResultValue(parsed: ParsedPiMeasure | undefined, item: PiMeasureScoreItem): string {
-  if (!parsed) return '—'
+  if (!parsed) return 'Missing'
   if (parsed.kind === 'proportion') {
     if (parsed.numerator !== undefined && parsed.denominator !== undefined) {
       const pct = item.ratePercent !== null ? ` (${fmtNumber(item.ratePercent, 1)}%)` : ''
@@ -85,6 +118,97 @@ function formatPiPoints(item: PiMeasureScoreItem): string {
   return `${fmtNumber(item.earnedPoints, 1)} / ${fmtNumber(item.maxPoints, 1)}`
 }
 
+function YesNoToggle({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: boolean | null | undefined
+  onChange: (next: boolean) => void
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex shrink-0 rounded-md border border-rule bg-ink-50 p-0.5"
+    >
+      <button
+        type="button"
+        aria-pressed={value === true}
+        onClick={() => onChange(true)}
+        className={`rounded px-2 py-0.5 text-[11px] font-semibold leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+          value === true
+            ? 'bg-care-700 text-white'
+            : 'text-ink-600 hover:bg-white hover:text-ink-900'
+        }`}
+      >
+        Yes
+      </button>
+      <button
+        type="button"
+        aria-pressed={value === false}
+        onClick={() => onChange(false)}
+        className={`rounded px-2 py-0.5 text-[11px] font-semibold leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+          value === false
+            ? 'bg-alert-700 text-white'
+            : 'text-ink-600 hover:bg-white hover:text-ink-900'
+        }`}
+      >
+        No
+      </button>
+    </div>
+  )
+}
+
+function EngagementBadge({ measureId }: { measureId: string }) {
+  const info = activeEngagementLabel(activeEngagementLevelFor(measureId))
+  if (!info) return null
+  const isLevel2 = info.label === 'Level 2'
+  return (
+    <span
+      title={info.title}
+      className={`badge ${
+        isLevel2
+          ? 'border-care-200 bg-care-50 text-care-800'
+          : 'border-amber-200 bg-amber-50 text-amber-900'
+      }`}
+    >
+      {info.label}
+    </span>
+  )
+}
+
+function WhatIfNotice({
+  hasChanges,
+  onReset,
+  sectionLabel,
+}: {
+  hasChanges: boolean
+  onReset: () => void
+  sectionLabel: string
+}) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ink-50/80 px-3 py-1.5 text-[11px] leading-snug text-ink-600">
+      <span>What-if preview only — does not change your EHR file or CMS JSON export.</span>
+      {hasChanges ? (
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="pill-clinical">Simulated</span>
+          <button
+            type="button"
+            onClick={onReset}
+            aria-label={`Reset ${sectionLabel} what-if changes to file`}
+            className="inline-flex items-center gap-1 font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            Reset to file
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function PiIaSection({
   piSectionPresent,
   iaSectionPresent,
@@ -92,18 +216,49 @@ export function PiIaSection({
   iaMeasures,
   piReportingPeriod,
   iaReportingPeriod,
+  piBaselineResult,
+  iaBaselineResult,
   piResult,
   iaResult,
+  piSimulatedIds,
+  iaSimulatedIds,
+  piHasWhatIf,
+  iaHasWhatIf,
+  iaExtraSimulatedCount,
   piIaData,
   piManualOverride,
   iaManualOverride,
   smallPractice,
+  onTogglePiAttestation,
+  onTogglePiExclusion,
+  onResetPiWhatIf,
+  onToggleIaActivity,
+  onIaExtraCountChange,
+  onResetIaWhatIf,
+  onLoadFullSample,
 }: PiIaSectionProps) {
   if (!piSectionPresent && !iaSectionPresent) {
     return (
-      <div className="rounded-xl bg-ink-50/80 px-4 py-3 text-[12px] leading-relaxed text-ink-600">
-        No EHR Use (PI) or Improvement Activities (IA) section in this file. Adjust them as
-        estimates in the panel on the right.
+      <div
+        id="pi-section"
+        className="scroll-mt-24 rounded-xl bg-ink-50/80 px-4 py-3 text-[12px] leading-relaxed text-ink-600"
+      >
+        <span id="ia-section" className="sr-only scroll-mt-24" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            No EHR Use (PI) or Improvement Activities (IA) section in this file. Adjust them as
+            estimates in the panel on the right.
+          </span>
+          {onLoadFullSample ? (
+            <button
+              type="button"
+              onClick={onLoadFullSample}
+              className="whitespace-nowrap font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+            >
+              Load Full (PI + IA) sample
+            </button>
+          ) : null}
+        </div>
       </div>
     )
   }
@@ -117,6 +272,8 @@ export function PiIaSection({
   for (const m of iaMeasures) {
     parsedIaById.set(m.measureId, m)
   }
+  const piSimulatedSet = new Set(piSimulatedIds)
+  const iaSimulatedSet = new Set(iaSimulatedIds)
 
   const missingRefSections: string[] = []
   if (piSectionPresent && !piResult) missingRefSections.push('Promoting Interoperability')
@@ -128,6 +285,23 @@ export function PiIaSection({
   const piRawTotal = piResult
     ? Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints)
     : 0
+  const piScoreChanged =
+    piBaselineResult !== null &&
+    piResult !== null &&
+    Math.abs(piBaselineResult.effectiveScore - piResult.effectiveScore) > 1e-6
+  const iaScoreChanged =
+    iaBaselineResult !== null &&
+    iaResult !== null &&
+    Math.abs(iaBaselineResult.score - iaResult.score) > 1e-6
+
+  // Show missing required boolean measures (e.g. missing SRA or omitted PI_EP_2 after disabling exclusion)
+  // so users can immediately see why PI scores 0 and test attesting them Yes.
+  const missingBooleanRows = piResult
+    ? piResult.missingRequiredIds.filter((id) => {
+        if (piResult.items.some((item) => item.measureId === id)) return false
+        return MANDATORY_SET.has(id) || piIaData?.piMeasures[id]?.metricType === 'boolean'
+      })
+    : []
 
   return (
     <div className="space-y-4 pt-1">
@@ -136,8 +310,13 @@ export function PiIaSection({
           {missingRefSections.join(' / ')} section detected, but CMS 2026 reference data could not be loaded.
         </div>
       ) : null}
+
       {piSectionPresent && piResult ? (
-        <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="pi-section-heading">
+        <section
+          id="pi-section"
+          className="card min-w-0 scroll-mt-24 p-4 sm:p-5"
+          aria-labelledby="pi-section-heading"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h3
@@ -176,7 +355,13 @@ export function PiIaSection({
             </div>
 
             <div className="shrink-0 text-right tabular-nums">
-              <div className="flex items-baseline justify-end gap-0.5">
+              <div className="flex items-baseline justify-end gap-1.5">
+                {piScoreChanged && piBaselineResult ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-ink-500">
+                    <span>{fmtNumber(piBaselineResult.effectiveScore, 1)}</span>
+                    <ArrowRight className="h-3 w-3 text-ink-400" aria-hidden="true" />
+                  </span>
+                ) : null}
                 <span
                   className={`font-mono text-[22px] font-bold leading-none tracking-[-0.03em] ${
                     piResult.zeroScoreRisk ? 'text-alert-700' : 'text-ink-900'
@@ -190,9 +375,19 @@ export function PiIaSection({
                 <p className="mt-1 text-[10.5px] font-medium text-amber-800">
                   Edited to {fmtNumber(piManualOverride, 1)} in simulator
                 </p>
+              ) : piHasWhatIf ? (
+                <p className="mt-1 text-[10.5px] font-medium text-clinical-700">
+                  Simulated preview
+                </p>
               ) : null}
             </div>
           </div>
+
+          <WhatIfNotice
+            hasChanges={piHasWhatIf}
+            onReset={onResetPiWhatIf}
+            sectionLabel="PI"
+          />
 
           {piResult.zeroScoreRisk ? (
             <div className="mt-3 flex items-start gap-2 rounded-lg bg-alert-50 px-3 py-2.5 text-[11.5px] leading-snug text-alert-900">
@@ -225,29 +420,54 @@ export function PiIaSection({
           ) : null}
 
           <div className="mt-4 border-t border-rule">
-            <div className="hidden grid-cols-[minmax(0,1fr)_140px_108px_96px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">
+            <div className="hidden grid-cols-[minmax(0,1fr)_168px_108px_96px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">
               <span>Measure</span>
-              <span>Result</span>
+              <span>Result / What-if</span>
               <span>Status</span>
               <span className="whitespace-nowrap text-right">Points</span>
             </div>
             <ul className="divide-y divide-rule-soft">
               {piResult.items.map((item) => {
                 const parsedItem = parsedPiById.get(item.measureId)
-                const desc = piIaData?.piMeasures[item.measureId]?.description
+                const record = piIaData?.piMeasures[item.measureId]
+                const desc = record?.description
+                const isMandatoryGate = MANDATORY_SET.has(item.measureId)
+                const isExclusionRow = record?.reportingCategory === 'exclusion'
+                const primaryExclId = piExclusionIdFor(item.measureId)
+                const baseId = item.measureId.replace(/_(PRE|PROD)$/, '')
+                const allRelatedExclIds =
+                  piIaData?.piMeasures[baseId]?.exclusion && piIaData.piMeasures[baseId].exclusion.length > 0
+                    ? piIaData.piMeasures[baseId].exclusion
+                    : primaryExclId
+                      ? [primaryExclId]
+                      : []
+                const isSimulated = piSimulatedSet.has(item.measureId)
+
+                const canToggleBoolean =
+                  !isExclusionRow &&
+                  (isMandatoryGate || (item.measureId === 'PI_EP_2' && parsedItem?.kind === 'boolean'))
+
                 return (
                   <li
                     key={item.measureId}
-                    className="py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_140px_108px_96px] sm:items-start sm:gap-3"
+                    className={`py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_168px_108px_96px] sm:items-start sm:gap-3 ${
+                      isSimulated ? 'bg-clinical-50/40 -mx-2 px-2 rounded-lg' : ''
+                    }`}
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-[12.5px] font-medium leading-snug text-ink-900">
                           {item.title}
                         </span>
                         <span className="font-mono text-[10.5px] text-ink-500">
                           {item.measureId}
                         </span>
+                        <EngagementBadge measureId={item.measureId} />
+                        {isSimulated ? (
+                          <span className="badge border-clinical-200 bg-clinical-50 text-clinical-700">
+                            Simulated
+                          </span>
+                        ) : null}
                       </div>
                       {item.note && item.status !== 'scored' && item.status !== 'attested-yes' ? (
                         <p className="mt-0.5 text-[11px] leading-snug text-ink-500">{item.note}</p>
@@ -266,9 +486,40 @@ export function PiIaSection({
                     </div>
 
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] tabular-nums sm:mt-0 sm:contents">
-                      <span className="font-mono text-[11.5px] text-ink-800 sm:self-start">
-                        {formatPiResultValue(parsedItem, item)}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-start sm:gap-1">
+                        {isExclusionRow ? (
+                          <YesNoToggle
+                            label={`${item.title} (${item.measureId}) what-if`}
+                            value={parsedItem?.valueBool}
+                            onChange={(next) => onTogglePiExclusion(item.measureId, next)}
+                          />
+                        ) : canToggleBoolean ? (
+                          <YesNoToggle
+                            label={`${item.title} (${item.measureId}) what-if`}
+                            value={parsedItem?.valueBool}
+                            onChange={(next) => onTogglePiAttestation(item.measureId, next)}
+                          />
+                        ) : (
+                          <span className="font-mono text-[11.5px] text-ink-800">
+                            {formatPiResultValue(parsedItem, item)}
+                          </span>
+                        )}
+
+                        {primaryExclId ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              item.isExcluded
+                                ? onTogglePiExclusion(primaryExclId, false, allRelatedExclIds)
+                                : onTogglePiExclusion(primaryExclId, true)
+                            }
+                            className="inline-flex items-center rounded border border-rule bg-white px-2 py-0.5 text-[10.5px] font-semibold text-clinical-700 transition-colors hover:border-clinical-300 hover:bg-clinical-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                          >
+                            {item.isExcluded ? 'Include' : 'Exclude'}
+                          </button>
+                        ) : null}
+                      </div>
+
                       <span className="sm:self-start">
                         <span className={`badge ${piStatusBadgeClass(item.status)}`}>
                           {piMeasureStatusLabel(item.status)}
@@ -281,13 +532,59 @@ export function PiIaSection({
                   </li>
                 )
               })}
+
+              {missingBooleanRows.map((measureId) => {
+                const record = piIaData?.piMeasures[measureId]
+                const title = record?.title ?? measureId
+                const isMandatory = MANDATORY_SET.has(measureId)
+                return (
+                  <li
+                    key={`missing-${measureId}`}
+                    className="py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_168px_108px_96px] sm:items-start sm:gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-[12.5px] font-medium leading-snug text-ink-900">
+                          {title}
+                        </span>
+                        <span className="font-mono text-[10.5px] text-ink-500">{measureId}</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-snug text-alert-800">
+                        {isMandatory
+                          ? 'Missing from file — CMS assigns 0 points to PI if omitted.'
+                          : 'Missing from file — attest Yes or claim an exclusion.'}
+                      </p>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] tabular-nums sm:mt-0 sm:contents">
+                      <YesNoToggle
+                        label={`${title} (${measureId}) what-if`}
+                        value={null}
+                        onChange={(next) => onTogglePiAttestation(measureId, next)}
+                      />
+                      <span className="sm:self-start">
+                        <span className={`badge ${piStatusBadgeClass('missing-value')}`}>
+                          {piMeasureStatusLabel('missing-value')}
+                        </span>
+                      </span>
+                      <span className="min-w-[80px] whitespace-nowrap font-mono text-[11.5px] font-semibold text-ink-500 sm:self-start sm:text-right">
+                        —
+                      </span>
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         </section>
       ) : null}
 
       {iaSectionPresent && iaResult ? (
-        <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="ia-section-heading">
+        <section
+          id="ia-section"
+          className="card min-w-0 scroll-mt-24 p-4 sm:p-5"
+          aria-labelledby="ia-section-heading"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h3
@@ -322,7 +619,13 @@ export function PiIaSection({
             </div>
 
             <div className="shrink-0 text-right tabular-nums">
-              <div className="flex items-baseline justify-end gap-0.5">
+              <div className="flex items-baseline justify-end gap-1.5">
+                {iaScoreChanged && iaBaselineResult ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-ink-500">
+                    <span>{fmtNumber(iaBaselineResult.score, 1)}</span>
+                    <ArrowRight className="h-3 w-3 text-ink-400" aria-hidden="true" />
+                  </span>
+                ) : null}
                 <span className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] text-ink-900">
                   {fmtNumber(iaResult.score, 1)}
                 </span>
@@ -332,9 +635,19 @@ export function PiIaSection({
                 <p className="mt-1 text-[10.5px] font-medium text-amber-800">
                   Edited to {fmtNumber(iaManualOverride, 1)} in simulator
                 </p>
+              ) : iaHasWhatIf ? (
+                <p className="mt-1 text-[10.5px] font-medium text-clinical-700">
+                  Simulated preview
+                </p>
               ) : null}
             </div>
           </div>
+
+          <WhatIfNotice
+            hasChanges={iaHasWhatIf}
+            onReset={onResetIaWhatIf}
+            sectionLabel="IA"
+          />
 
           {iaResult.notes.length > 0 ? (
             <ul className="mt-3 space-y-1 rounded-lg bg-ink-50/80 px-3 py-2 text-[11px] leading-snug text-ink-600">
@@ -345,34 +658,36 @@ export function PiIaSection({
           ) : null}
 
           <div className="mt-4 border-t border-rule">
-            <div className="hidden grid-cols-[minmax(0,1fr)_96px_112px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">
+            <div className="hidden grid-cols-[minmax(0,1fr)_120px_112px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">
               <span>Activity</span>
-              <span>Attested</span>
+              <span>What-if</span>
               <span className="text-right">Status</span>
             </div>
             <ul className="divide-y divide-rule-soft">
               {iaResult.items.map((item) => {
                 const parsedItem = parsedIaById.get(item.measureId)
                 const desc = piIaData?.iaMeasures[item.measureId]?.description
-                const attestedText =
-                  parsedItem?.valueBool === true
-                    ? 'Yes'
-                    : parsedItem?.valueBool === false
-                      ? 'No'
-                      : 'Missing'
+                const isSimulated = iaSimulatedSet.has(item.measureId)
                 return (
                   <li
                     key={item.measureId}
-                    className="py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_96px_112px] sm:items-start sm:gap-3"
+                    className={`py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_120px_112px] sm:items-start sm:gap-3 ${
+                      isSimulated ? 'bg-clinical-50/40 -mx-2 px-2 rounded-lg' : ''
+                    }`}
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-[12.5px] font-medium leading-snug text-ink-900">
                           {item.title}
                         </span>
                         <span className="font-mono text-[10.5px] text-ink-500">
                           {item.measureId}
                         </span>
+                        {isSimulated ? (
+                          <span className="badge border-clinical-200 bg-clinical-50 text-clinical-700">
+                            Simulated
+                          </span>
+                        ) : null}
                       </div>
                       {desc ? (
                         <details className="mt-1">
@@ -388,9 +703,13 @@ export function PiIaSection({
                     </div>
 
                     <div className="mt-2 flex items-center justify-between gap-2 text-[11.5px] sm:mt-0 sm:contents">
-                      <span className="font-mono text-[11.5px] text-ink-800 sm:self-start">
-                        {attestedText}
-                      </span>
+                      <div className="sm:self-start">
+                        <YesNoToggle
+                          label={`${item.title} (${item.measureId}) what-if`}
+                          value={parsedItem?.valueBool}
+                          onChange={(next) => onToggleIaActivity(item.measureId, next)}
+                        />
+                      </div>
                       <span className="sm:self-start sm:text-right">
                         <span className={`badge ${iaStatusBadgeClass(item.status)}`}>
                           {iaMeasureStatusLabel(item.status)}
@@ -402,8 +721,47 @@ export function PiIaSection({
               })}
             </ul>
           </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-rule-soft pt-3">
+            <div className="min-w-0">
+              <p className="text-[12px] font-medium text-ink-800">Extra simulated activities</p>
+              <p className="mt-0.5 text-[11px] text-ink-500">
+                Test attesting 1–2 additional CMS activities without altering your file.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                className="btn-stepper"
+                disabled={iaExtraSimulatedCount <= 0}
+                onClick={() => onIaExtraCountChange(Math.max(0, iaExtraSimulatedCount - 1))}
+                aria-label="Remove one extra simulated IA activity"
+              >
+                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <span
+                className="min-w-[24px] text-center font-mono text-[13px] font-semibold text-ink-900 tabular-nums"
+                aria-live="polite"
+              >
+                {iaExtraSimulatedCount}
+              </span>
+              <button
+                type="button"
+                className="btn-stepper"
+                disabled={iaExtraSimulatedCount >= MAX_EXTRA_IA}
+                onClick={() => onIaExtraCountChange(Math.min(MAX_EXTRA_IA, iaExtraSimulatedCount + 1))}
+                aria-label="Add one extra simulated IA activity"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
         </section>
       ) : null}
+
+      {/* Ensure missing anchor still lands near the section when only one of PI/IA is present */}
+      {piSectionPresent && !iaSectionPresent ? <span id="ia-section" className="sr-only scroll-mt-24" /> : null}
+      {!piSectionPresent && iaSectionPresent ? <span id="pi-section" className="sr-only scroll-mt-24" /> : null}
     </div>
   )
 }

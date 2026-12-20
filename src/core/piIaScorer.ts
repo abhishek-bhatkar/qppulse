@@ -10,18 +10,22 @@
  */
 
 import { clamp, roundTo } from './scorer'
-import type {
-  IaMeasureScoreItem,
-  IaScoreResult,
-  ParsedIaMeasure,
-  ParsedPiMeasure,
-  PiHiePathway,
-  PiIaData,
-  PiMeasureRecord,
-  PiMeasureScoreItem,
-  PiMeasureScoreStatus,
-  PiScoreResult,
-  ReportingPeriod,
+import {
+  CMS_TEMPLATE_ROOTS,
+  type IaMeasureScoreItem,
+  type IaScoreResult,
+  type IaWhatIfOverrides,
+  type ParsedIaMeasure,
+  type ParsedPiMeasure,
+  type PiActiveEngagementLevel,
+  type PiHiePathway,
+  type PiIaData,
+  type PiMeasureRecord,
+  type PiMeasureScoreItem,
+  type PiMeasureScoreStatus,
+  type PiScoreResult,
+  type PiWhatIfOverrides,
+  type ReportingPeriod,
 } from './types'
 
 export const PI_MAX_BASE_POINTS = 100
@@ -39,6 +43,138 @@ export const PI_BASE_WEIGHTS = {
 
 /** Mandatory 0-point gate attestations: omitting or answering N zeroes the PI category. */
 export const PI_MANDATORY_ATTESTATION_IDS = ['PI_PPHI_1', 'PI_PPHI_2', 'PI_INFBLO_1'] as const
+
+/** Primary CMS 2026 exclusion ID for each excludable required PI measure. */
+export const PI_EXCLUDABLE_TARGET_TO_PRIMARY_EXCLUSION: Record<string, string> = {
+  PI_EP_1: 'PI_LVPP_1',
+  PI_EP_2: 'PI_EP_2_EX_1',
+  PI_HIE_1: 'PI_LVOTC_1',
+  PI_HIE_4: 'PI_LVITC_2',
+  PI_PHCDRR_1: 'PI_PHCDRR_1_EX_1',
+  PI_PHCDRR_3: 'PI_PHCDRR_3_EX_1',
+}
+
+/** CMS Active Engagement option parsed from a PI measure ID suffix. */
+export function activeEngagementLevelFor(measureId: string): PiActiveEngagementLevel {
+  if (measureId.endsWith('_PRE')) return 'level-1'
+  if (measureId.endsWith('_PROD')) return 'level-2'
+  return null
+}
+
+/** Primary exclusion ID for a PI measure (handling _PRE / _PROD variants). */
+export function piExclusionIdFor(measureId: string): string | null {
+  if (PI_EXCLUDABLE_TARGET_TO_PRIMARY_EXCLUSION[measureId]) {
+    return PI_EXCLUDABLE_TARGET_TO_PRIMARY_EXCLUSION[measureId]
+  }
+  const base = measureId.replace(/_(PRE|PROD)$/, '')
+  return PI_EXCLUDABLE_TARGET_TO_PRIMARY_EXCLUSION[base] ?? null
+}
+
+function lastIndexOfMeasure<T extends { measureId: string }>(items: T[], measureId: string): number {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    if (items[i].measureId === measureId) return i
+  }
+  return -1
+}
+
+/**
+ * Pure read-only preview transform applying PI attestation and exclusion what-if overrides.
+ * Never mutates `parsedMeasures` or its entries.
+ */
+export function applyPiWhatIf(
+  parsedMeasures: ParsedPiMeasure[],
+  overrides: PiWhatIfOverrides,
+): { measures: ParsedPiMeasure[]; simulatedIds: string[]; hasChanges: boolean } {
+  const baselineById = new Map<string, ParsedPiMeasure>()
+  for (const measure of parsedMeasures) {
+    baselineById.set(measure.measureId, measure)
+  }
+
+  const measures = parsedMeasures.map((m) => ({ ...m }))
+  const simulatedSet = new Set<string>()
+
+  const applyBooleanOverride = (
+    measureId: string,
+    targetValue: boolean,
+    appendIfMissing: boolean,
+  ) => {
+    const idx = lastIndexOfMeasure(measures, measureId)
+    const baselineValue = baselineById.get(measureId)?.valueBool
+    if (idx >= 0) {
+      if (measures[idx].kind !== 'boolean') return
+      measures[idx] = { ...measures[idx], valueBool: targetValue }
+      if (baselineValue !== targetValue) {
+        simulatedSet.add(measureId)
+      }
+      return
+    }
+    if (appendIfMissing) {
+      measures.push({
+        measureId,
+        title: null,
+        kind: 'boolean',
+        valueBool: targetValue,
+        organizerTemplateRoot: CMS_TEMPLATE_ROOTS.piMeasurePerformedOrganizer,
+        organizerTemplateExtension: null,
+      })
+      simulatedSet.add(measureId)
+    }
+  }
+
+  for (const [measureId, value] of Object.entries(overrides.attestations)) {
+    applyBooleanOverride(measureId, Boolean(value), true)
+  }
+  for (const [exclId, value] of Object.entries(overrides.exclusions)) {
+    applyBooleanOverride(exclId, Boolean(value), Boolean(value))
+  }
+
+  const simulatedIds = [...simulatedSet]
+  return {
+    measures,
+    simulatedIds,
+    hasChanges: simulatedIds.length > 0,
+  }
+}
+
+/**
+ * Pure read-only preview transform applying IA activity what-if toggles.
+ * Extra simulated activities are returned as `extraCount` so no fake CMS IA_* IDs are created.
+ */
+export function applyIaWhatIf(
+  parsedMeasures: ParsedIaMeasure[],
+  overrides: IaWhatIfOverrides,
+): { measures: ParsedIaMeasure[]; simulatedIds: string[]; extraCount: number; hasChanges: boolean } {
+  const baselineById = new Map<string, ParsedIaMeasure>()
+  for (const measure of parsedMeasures) {
+    baselineById.set(measure.measureId, measure)
+  }
+
+  const measures = parsedMeasures.map((m) => ({ ...m }))
+  const simulatedSet = new Set<string>()
+
+  for (const [measureId, rawValue] of Object.entries(overrides.activities)) {
+    const targetValue = Boolean(rawValue)
+    const idx = lastIndexOfMeasure(measures, measureId)
+    if (idx < 0) continue
+    measures[idx] = { ...measures[idx], valueBool: targetValue }
+    if (baselineById.get(measureId)?.valueBool !== targetValue) {
+      simulatedSet.add(measureId)
+    }
+  }
+
+  const extraCount =
+    Number.isFinite(overrides.extraSimulatedCount) && overrides.extraSimulatedCount > 0
+      ? Math.trunc(overrides.extraSimulatedCount)
+      : 0
+  const simulatedIds = [...simulatedSet]
+
+  return {
+    measures,
+    simulatedIds,
+    extraCount,
+    hasChanges: simulatedIds.length > 0 || extraCount > 0,
+  }
+}
 
 const PI_PHCDRR_REQUIRED_IDS = ['PI_PHCDRR_1', 'PI_PHCDRR_3'] as const
 const PI_BONUS_GROUPS = ['PI_PHCDRR_2', 'PI_PHCDRR_4', 'PI_PHCDRR_5', 'PI_PHCDRR_6'] as const
@@ -145,6 +281,8 @@ export interface ScoreIaOptions {
   smallPractice?: boolean
   sectionPresent?: boolean
   reportingPeriod?: ReportingPeriod
+  /** Extra simulated attested activities for read-only what-if previews (no synthetic CMS IDs). */
+  extraAttestedCount?: number
 }
 
 export function scoreIa(
@@ -154,6 +292,10 @@ export function scoreIa(
 ): IaScoreResult {
   const sectionPresent = options.sectionPresent ?? iaMeasures.length > 0
   const smallPractice = Boolean(options.smallPractice)
+  const extraAttestedCount =
+    options.extraAttestedCount !== undefined && Number.isFinite(options.extraAttestedCount)
+      ? Math.max(0, Math.trunc(options.extraAttestedCount))
+      : 0
   const requiredCount = smallPractice
     ? metadata._meta.iaRequiredActivities.smallPractice
     : metadata._meta.iaRequiredActivities.standard
@@ -241,9 +383,15 @@ export function scoreIa(
     }
   }
 
-  const attestedCount = attestedSet.size
+  const attestedCount = attestedSet.size + extraAttestedCount
   const score = roundTo(clamp((attestedCount / Math.max(1, requiredCount)) * 100, 0, 100), 4)
   const meetsRequirement = attestedCount >= requiredCount
+
+  if (extraAttestedCount > 0) {
+    notes.push(
+      `Includes ${extraAttestedCount} extra simulated ${extraAttestedCount === 1 ? 'activity' : 'activities'} (what-if preview only — not in file or CMS JSON export).`,
+    )
+  }
 
   if (reportingDays !== null && reportingDays < minDays) {
     notes.push(`IA reporting period is ${reportingDays} days (minimum ${minDays} continuous days required).`)

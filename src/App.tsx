@@ -34,7 +34,7 @@ import { RoiCallout } from './components/RoiCallout'
 import { ScenarioControls } from './components/ScenarioControls'
 import { ScoreHero } from './components/ScoreHero'
 import { SampleSwitcher, UploadTrigger, WorkspaceDropOverlay } from './components/UploadBar'
-import { scoreIa, scorePi } from './core/piIaScorer'
+import { applyIaWhatIf, applyPiWhatIf, scoreIa, scorePi } from './core/piIaScorer'
 import { parseQrda } from './core/qrdaParser'
 import { buildReadinessReport } from './core/readiness2027'
 import {
@@ -46,7 +46,9 @@ import {
 import { rankRoi, simulate } from './core/simulator'
 import type {
   EcqmData,
+  IaWhatIfOverrides,
   PiIaData,
+  PiWhatIfOverrides,
   ScoringOptions,
   ScoringWeights,
   SimulationAdjustment,
@@ -55,7 +57,7 @@ import { summarizeFindings, validateQrda } from './core/validator'
 import { buildActionPlanMarkdown } from './lib/actionPlan'
 import { SAMPLE_FILES } from './lib/constants'
 import { programNameLabel } from './lib/copy'
-import { fmtPoints } from './lib/format'
+import { fmtNumber, fmtPoints } from './lib/format'
 
 const CategoryChart = lazy(() => import('./components/CategoryChart'))
 
@@ -69,6 +71,18 @@ const DEFAULT_PART_B_REVENUE = 500_000
 
 function defaultOptions(): ScoringOptions {
   return { ...DEFAULT_SCORING_OPTIONS, weights: { ...DEFAULT_WEIGHTS } }
+}
+
+function emptyPiWhatIf(): PiWhatIfOverrides {
+  return { attestations: {}, exclusions: {} }
+}
+
+function emptyIaWhatIf(): IaWhatIfOverrides {
+  return { activities: {}, extraSimulatedCount: 0 }
+}
+
+function scrollToSection(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 const TABS: Array<{ id: TabId; label: string; icon: typeof ChartBar }> = [
@@ -148,6 +162,8 @@ export default function App() {
   const [customWeights, setCustomWeights] = useState<ScoringWeights | null>(null)
   const [piManualOverride, setPiManualOverride] = useState<number | null>(null)
   const [iaManualOverride, setIaManualOverride] = useState<number | null>(null)
+  const [piWhatIf, setPiWhatIf] = useState<PiWhatIfOverrides>(() => emptyPiWhatIf())
+  const [iaWhatIf, setIaWhatIf] = useState<IaWhatIfOverrides>(() => emptyIaWhatIf())
   const [partBRevenue, setPartBRevenue] = useState(DEFAULT_PART_B_REVENUE)
   const [highlightedMeasure, setHighlightedMeasure] = useState<string | null>(null)
   const [exported, setExported] = useState(false)
@@ -201,6 +217,8 @@ export default function App() {
         setCustomWeights(null)
         setPiManualOverride(null)
         setIaManualOverride(null)
+        setPiWhatIf(emptyPiWhatIf())
+        setIaWhatIf(emptyIaWhatIf())
         setPartBRevenue(DEFAULT_PART_B_REVENUE)
         setLoading(false)
       } catch (err) {
@@ -243,6 +261,8 @@ export default function App() {
     setCustomWeights(null)
     setPiManualOverride(null)
     setIaManualOverride(null)
+    setPiWhatIf(emptyPiWhatIf())
+    setIaWhatIf(emptyIaWhatIf())
     setPartBRevenue(DEFAULT_PART_B_REVENUE)
     setUploadError(null)
   }, [])
@@ -351,7 +371,7 @@ export default function App() {
     }))
   }, [parsed])
 
-  const piResult = useMemo(() => {
+  const piBaselineResult = useMemo(() => {
     if (!parsed?.ok || !parsed.piSectionPresent || !piIaData) return null
     return scorePi(parsed.piMeasures, piIaData, {
       sectionPresent: parsed.piSectionPresent,
@@ -359,7 +379,23 @@ export default function App() {
     })
   }, [parsed, piIaData])
 
-  const iaResult = useMemo(() => {
+  const piWhatIfApplied = useMemo(() => {
+    if (!parsed?.ok || !parsed.piSectionPresent) {
+      return { measures: [], simulatedIds: [], hasChanges: false }
+    }
+    return applyPiWhatIf(parsed.piMeasures, piWhatIf)
+  }, [parsed, piWhatIf])
+
+  const piResult = useMemo(() => {
+    if (!parsed?.ok || !parsed.piSectionPresent || !piIaData) return null
+    if (!piWhatIfApplied.hasChanges) return piBaselineResult
+    return scorePi(piWhatIfApplied.measures, piIaData, {
+      sectionPresent: parsed.piSectionPresent,
+      reportingPeriod: parsed.piReportingPeriod,
+    })
+  }, [parsed, piIaData, piWhatIfApplied, piBaselineResult])
+
+  const iaBaselineResult = useMemo(() => {
     if (!parsed?.ok || !parsed.iaSectionPresent || !piIaData) return null
     return scoreIa(parsed.iaMeasures, piIaData, {
       smallPractice: options.smallPractice,
@@ -367,6 +403,24 @@ export default function App() {
       reportingPeriod: parsed.iaReportingPeriod,
     })
   }, [parsed, piIaData, options.smallPractice])
+
+  const iaWhatIfApplied = useMemo(() => {
+    if (!parsed?.ok || !parsed.iaSectionPresent) {
+      return { measures: [], simulatedIds: [], extraCount: 0, hasChanges: false }
+    }
+    return applyIaWhatIf(parsed.iaMeasures, iaWhatIf)
+  }, [parsed, iaWhatIf])
+
+  const iaResult = useMemo(() => {
+    if (!parsed?.ok || !parsed.iaSectionPresent || !piIaData) return null
+    if (!iaWhatIfApplied.hasChanges) return iaBaselineResult
+    return scoreIa(iaWhatIfApplied.measures, piIaData, {
+      smallPractice: options.smallPractice,
+      sectionPresent: parsed.iaSectionPresent,
+      reportingPeriod: parsed.iaReportingPeriod,
+      extraAttestedCount: iaWhatIfApplied.extraCount,
+    })
+  }, [parsed, piIaData, options.smallPractice, iaWhatIfApplied, iaBaselineResult])
 
   const piSubmitted = Boolean(parsed?.ok && parsed.piSectionPresent && parsed.piMeasures.length > 0)
 
@@ -520,11 +574,65 @@ export default function App() {
   const handleResetPiOverride = useCallback(() => setPiManualOverride(null), [])
   const handleResetIaOverride = useCallback(() => setIaManualOverride(null), [])
 
+  const handleTogglePiAttestation = useCallback((measureId: string, value: boolean) => {
+    setPiManualOverride(null)
+    setPiWhatIf((prev) => ({
+      ...prev,
+      attestations: { ...prev.attestations, [measureId]: value },
+    }))
+  }, [])
+
+  const handleTogglePiExclusion = useCallback(
+    (exclusionId: string, value: boolean, relatedExclusionIds?: string[]) => {
+      setPiManualOverride(null)
+      setPiWhatIf((prev) => {
+        const nextExclusions = { ...prev.exclusions }
+        if (!value && relatedExclusionIds && relatedExclusionIds.length > 0) {
+          for (const id of relatedExclusionIds) {
+            nextExclusions[id] = false
+          }
+        } else {
+          nextExclusions[exclusionId] = value
+        }
+        return { ...prev, exclusions: nextExclusions }
+      })
+    },
+    [],
+  )
+
+  const handleResetPiWhatIf = useCallback(() => {
+    setPiWhatIf(emptyPiWhatIf())
+    setPiManualOverride(null)
+  }, [])
+
+  const handleToggleIaActivity = useCallback((measureId: string, value: boolean) => {
+    setIaManualOverride(null)
+    setIaWhatIf((prev) => ({
+      ...prev,
+      activities: { ...prev.activities, [measureId]: value },
+    }))
+  }, [])
+
+  const handleIaExtraCountChange = useCallback((count: number) => {
+    setIaManualOverride(null)
+    setIaWhatIf((prev) => ({
+      ...prev,
+      extraSimulatedCount: Math.max(0, Math.min(2, Math.trunc(count))),
+    }))
+  }, [])
+
+  const handleResetIaWhatIf = useCallback(() => {
+    setIaWhatIf(emptyIaWhatIf())
+    setIaManualOverride(null)
+  }, [])
+
   const handleResetScenario = useCallback(() => {
     setOptions(defaultOptions())
     setCustomWeights(null)
     setPiManualOverride(null)
     setIaManualOverride(null)
+    setPiWhatIf(emptyPiWhatIf())
+    setIaWhatIf(emptyIaWhatIf())
   }, [])
 
   const canExport = Boolean(data && parsed?.ok && simulation && roi && source)
@@ -547,6 +655,10 @@ export default function App() {
       iaResult,
       piManualOverride,
       iaManualOverride,
+      piWhatIfActive: piWhatIfApplied.hasChanges,
+      iaWhatIfActive: iaWhatIfApplied.hasChanges,
+      piWhatIfMeasures: piWhatIfApplied.hasChanges ? piWhatIfApplied.measures : undefined,
+      iaWhatIfMeasures: iaWhatIfApplied.hasChanges ? iaWhatIfApplied.measures : undefined,
     })
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -579,6 +691,8 @@ export default function App() {
     iaResult,
     piManualOverride,
     iaManualOverride,
+    piWhatIfApplied,
+    iaWhatIfApplied,
   ])
 
   /* -------------------------------- Render --------------------------------- */
@@ -901,7 +1015,100 @@ export default function App() {
                     {/* Main 2-column Simulator Body: Measures (~68%) + Sticky Right Rail (~32%) */}
                     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start">
                       <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-5">
-                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        {/* Above-the-fold category jump strip */}
+                        <nav
+                          aria-label="Jump to category"
+                          className="flex flex-wrap items-center gap-2 border-b border-rule pb-2.5 text-[12px]"
+                        >
+                          <a
+                            href="#quality-section"
+                            onClick={(event) => {
+                              event.preventDefault()
+                              scrollToSection('quality-section')
+                            }}
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rule bg-white px-2.5 py-1 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                          >
+                            <span className="h-2 w-2 rounded-full bg-clinical-700" aria-hidden="true" />
+                            <span>Quality</span>
+                            <span className="text-ink-400" aria-hidden="true">·</span>
+                            <span className="font-mono font-semibold text-ink-900 tabular-nums">
+                              {fmtNumber(simulation.score.qualityTotalWithBonus, 1)}/
+                              {simulation.score.qualityMaxPoints}
+                            </span>
+                          </a>
+                          <a
+                            href="#pi-section"
+                            onClick={(event) => {
+                              event.preventDefault()
+                              scrollToSection('pi-section')
+                            }}
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rule bg-white px-2.5 py-1 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                          >
+                            <span className="h-2 w-2 rounded-full bg-[#1F7A8C]" aria-hidden="true" />
+                            <span>PI</span>
+                            <span className="text-ink-400" aria-hidden="true">·</span>
+                            {simulation.score.piReweightReason === 'small-practice-auto' ? (
+                              <span className="font-semibold text-clinical-700">Reweighted 0%</span>
+                            ) : parsed.piSectionPresent && piResult ? (
+                              <span className="font-mono font-semibold text-ink-900 tabular-nums">
+                                {fmtNumber(effectiveOptions.piScore, 1)}/100
+                              </span>
+                            ) : (
+                              <span className="text-ink-500">Not in file</span>
+                            )}
+                            {piWhatIfApplied.hasChanges &&
+                            piManualOverride === null &&
+                            simulation.score.piReweightReason !== 'small-practice-auto' ? (
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-clinical-700"
+                                title="PI what-if preview active"
+                                aria-label="Simulated"
+                              />
+                            ) : null}
+                          </a>
+                          <a
+                            href="#ia-section"
+                            onClick={(event) => {
+                              event.preventDefault()
+                              scrollToSection('ia-section')
+                            }}
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rule bg-white px-2.5 py-1 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                          >
+                            <span className="h-2 w-2 rounded-full bg-care-600" aria-hidden="true" />
+                            <span>IA</span>
+                            <span className="text-ink-400" aria-hidden="true">·</span>
+                            {parsed.iaSectionPresent && iaResult ? (
+                              <span className="font-mono font-semibold text-ink-900 tabular-nums">
+                                {Number.isInteger(effectiveOptions.iaScore)
+                                  ? effectiveOptions.iaScore
+                                  : fmtNumber(effectiveOptions.iaScore, 1)}
+                                /100
+                              </span>
+                            ) : (
+                              <span className="text-ink-500">Not in file</span>
+                            )}
+                            {iaWhatIfApplied.hasChanges && iaManualOverride === null ? (
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-clinical-700"
+                                title="IA what-if preview active"
+                                aria-label="Simulated"
+                              />
+                            ) : null}
+                          </a>
+                          {(!parsed.piSectionPresent || !parsed.iaSectionPresent) &&
+                          activeSampleId !== 'complete-with-pi-ia.xml' ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleSampleSelected('complete-with-pi-ia.xml')}
+                              disabled={busy}
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-[11.5px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:opacity-50 sm:ml-auto"
+                            >
+                              Load Full (PI + IA) sample
+                            </button>
+                          ) : null}
+                        </nav>
+
+                        <div id="quality-section" className="scroll-mt-24 flex flex-wrap items-center justify-between gap-2.5">
                           <h2
                             id="measure-grid-heading"
                             className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-ink-900"
@@ -1101,16 +1308,30 @@ export default function App() {
                         <PiIaSection
                           piSectionPresent={parsed.piSectionPresent}
                           iaSectionPresent={parsed.iaSectionPresent}
-                          piMeasures={parsed.piMeasures}
-                          iaMeasures={parsed.iaMeasures}
+                          piMeasures={piWhatIfApplied.hasChanges ? piWhatIfApplied.measures : parsed.piMeasures}
+                          iaMeasures={iaWhatIfApplied.hasChanges ? iaWhatIfApplied.measures : parsed.iaMeasures}
                           piReportingPeriod={parsed.piReportingPeriod}
                           iaReportingPeriod={parsed.iaReportingPeriod}
+                          piBaselineResult={piBaselineResult}
+                          iaBaselineResult={iaBaselineResult}
                           piResult={piResult}
                           iaResult={iaResult}
+                          piSimulatedIds={piWhatIfApplied.simulatedIds}
+                          iaSimulatedIds={iaWhatIfApplied.simulatedIds}
+                          piHasWhatIf={piWhatIfApplied.hasChanges}
+                          iaHasWhatIf={iaWhatIfApplied.hasChanges}
+                          iaExtraSimulatedCount={iaWhatIfApplied.extraCount}
                           piIaData={piIaData}
                           piManualOverride={piManualOverride}
                           iaManualOverride={iaManualOverride}
                           smallPractice={options.smallPractice}
+                          onTogglePiAttestation={handleTogglePiAttestation}
+                          onTogglePiExclusion={handleTogglePiExclusion}
+                          onResetPiWhatIf={handleResetPiWhatIf}
+                          onToggleIaActivity={handleToggleIaActivity}
+                          onIaExtraCountChange={handleIaExtraCountChange}
+                          onResetIaWhatIf={handleResetIaWhatIf}
+                          onLoadFullSample={() => void handleSampleSelected('complete-with-pi-ia.xml')}
                         />
                       </section>
 
@@ -1124,12 +1345,16 @@ export default function App() {
                           iaResult={iaResult}
                           piManualOverride={piManualOverride}
                           iaManualOverride={iaManualOverride}
+                          piHasWhatIf={piWhatIfApplied.hasChanges}
+                          iaHasWhatIf={iaWhatIfApplied.hasChanges}
                           hasCustomWeights={customWeights !== null}
                           onChange={handleOptionsChange}
                           onPiChange={handlePiChange}
                           onIaChange={handleIaChange}
                           onResetPiOverride={handleResetPiOverride}
                           onResetIaOverride={handleResetIaOverride}
+                          onResetPiWhatIf={handleResetPiWhatIf}
+                          onResetIaWhatIf={handleResetIaWhatIf}
                           onResetWeights={handleResetWeights}
                           onReset={handleResetScenario}
                         />
@@ -1147,6 +1372,7 @@ export default function App() {
                   sourceName={source.name}
                   data={data}
                   adjustments={adjustments}
+                  hasPiIaWhatIf={piWhatIfApplied.hasChanges || iaWhatIfApplied.hasChanges}
                 />
               ) : readiness ? (
                 <Readiness2027 report={readiness} data={data} />

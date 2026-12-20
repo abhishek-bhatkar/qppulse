@@ -209,10 +209,10 @@ const COMPLETE_WITH_PI_IA_OFFICIAL_CMS_QPP_JSON = {
       cehrtId: '0015E00DEMO0001',
       measurements: [
         { measureId: 'PI_EP_1', value: { numerator: 170, denominator: 200 } },
-        { measureId: 'PI_EP_2', value: true },
+        { measureId: 'PI_EP_2_EX_1', value: true },
         { measureId: 'PI_HIE_5', value: true },
         { measureId: 'PI_PEA_1', value: { numerator: 380, denominator: 500 } },
-        { measureId: 'PI_PHCDRR_1', value: true },
+        { measureId: 'PI_PHCDRR_1_PROD', value: true },
         { measureId: 'PI_PHCDRR_3', value: true },
         { measureId: 'PI_PHCDRR_4', value: true },
         { measureId: 'PI_PPHI_1', value: true },
@@ -325,7 +325,7 @@ describe('buildQppJson', () => {
       piMeasures: [
         ...parsed.piMeasures,
         {
-          measureId: 'PI_EP_2',
+          measureId: 'PI_EP_2_EX_1',
           title: null,
           kind: 'boolean' as const,
           valueBool: false,
@@ -349,13 +349,13 @@ describe('buildQppJson', () => {
     expect(result.isSubmissionReady).toBe(false)
     expect(result.warnings.some((w) => w.includes('PI section is missing its own reporting period'))).toBe(true)
     expect(result.warnings.some((w) => w.includes('IA section is missing its own reporting period'))).toBe(true)
-    expect(result.warnings.some((w) => w.includes('Duplicate PI measure PI_EP_2'))).toBe(true)
+    expect(result.warnings.some((w) => w.includes('Duplicate PI measure PI_EP_2_EX_1'))).toBe(true)
     expect(result.warnings.some((w) => w.includes('Duplicate IA activity IA_EPA_3'))).toBe(true)
 
     const piSet = result.payload.measurementSets.find((s) => s.category === 'pi')
     const iaSet = result.payload.measurementSets.find((s) => s.category === 'ia')
-    expect(piSet?.category === 'pi' && piSet.measurements.filter((m) => m.measureId === 'PI_EP_2')).toEqual([
-      { measureId: 'PI_EP_2', value: false },
+    expect(piSet?.category === 'pi' && piSet.measurements.filter((m) => m.measureId === 'PI_EP_2_EX_1')).toEqual([
+      { measureId: 'PI_EP_2_EX_1', value: false },
     ])
     expect(iaSet?.category === 'ia' && iaSet.measurements.filter((m) => m.measureId === 'IA_EPA_3')).toEqual([
       { measureId: 'IA_EPA_3', value: false },

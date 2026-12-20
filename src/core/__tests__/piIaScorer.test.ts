@@ -1,7 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { reportingDaysBetween, scoreIa, scorePi } from '../piIaScorer'
+import {
+  activeEngagementLevelFor,
+  applyIaWhatIf,
+  applyPiWhatIf,
+  piExclusionIdFor,
+  reportingDaysBetween,
+  scoreIa,
+  scorePi,
+} from '../piIaScorer'
 import { parseQrda } from '../qrdaParser'
+import { simulate } from '../simulator'
 import type { ParsedIaMeasure, ParsedPiMeasure } from '../types'
 import { summarizeFindings, validateQrda } from '../validator'
 import { cmsData, piIaData, sampleXml } from './fixtures'
@@ -80,6 +89,14 @@ describe('parseQrda — PI & IA sections', () => {
       numerator: 170,
       denominator: 200,
     })
+    expect(parsed.piMeasures.find((m) => m.measureId === 'PI_EP_2_EX_1')).toMatchObject({
+      kind: 'boolean',
+      valueBool: true,
+    })
+    expect(parsed.piMeasures.find((m) => m.measureId === 'PI_PHCDRR_1_PROD')).toMatchObject({
+      kind: 'boolean',
+      valueBool: true,
+    })
     expect(parsed.piMeasures.find((m) => m.measureId === 'PI_PPHI_2')).toMatchObject({
       kind: 'boolean',
       valueBool: true,
@@ -140,7 +157,7 @@ describe('reportingDaysBetween', () => {
 })
 
 describe('scorePi', () => {
-  it('scores complete-with-pi-ia.xml accurately (92.5 base + 5 bonus = 97.5)', () => {
+  it('scores complete-with-pi-ia.xml accurately (91.0 base + 5 bonus = 96.0, composite 81.7)', () => {
     const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
     const result = scorePi(parsed.piMeasures, piIaData, {
       sectionPresent: parsed.piSectionPresent,
@@ -148,16 +165,46 @@ describe('scorePi', () => {
     })
 
     expect(result.sectionPresent).toBe(true)
-    expect(result.rawEarnedPoints).toBe(92.5)
+    expect(result.rawEarnedPoints).toBe(91)
     expect(result.bonusPoints).toBe(5)
-    expect(result.effectiveScore).toBe(97.5)
+    expect(result.effectiveScore).toBe(96)
     expect(result.zeroScoreRisk).toBe(false)
+    expect(result.excludedIds).toEqual(['PI_EP_2'])
     expect(result.missingRequiredIds).toEqual([])
     expect(result.failedRequiredIds).toEqual([])
     expect(result.hiePathway).toBe('option-b')
     expect(result.hasHieConflict).toBe(false)
     expect(result.reportingDays).toBe(181)
     expect(result.meetsMinDays).toBe(true)
+    expect(result.items.find((i) => i.measureId === 'PI_EP_1')).toMatchObject({
+      maxPoints: 20,
+      earnedPoints: 17,
+    })
+    expect(result.items.find((i) => i.measureId === 'PI_PHCDRR_1_PROD')).toMatchObject({
+      maxPoints: 12.5,
+      earnedPoints: 12.5,
+    })
+
+    const ia = scoreIa(parsed.iaMeasures, piIaData, {
+      sectionPresent: parsed.iaSectionPresent,
+      reportingPeriod: parsed.iaReportingPeriod,
+    })
+    const composite = simulate(
+      parsed.measures.map((m) => ({
+        eMeasureUuid: m.eMeasureUuid,
+        populations: m.populations,
+        ambiguous: m.ambiguous,
+      })),
+      cmsData,
+      {},
+      {
+        piScore: result.effectiveScore,
+        iaScore: ia.score,
+        costScore: 70,
+        piSubmitted: true,
+      },
+    )
+    expect(composite.score.compositeScore).toBe(81.7)
   })
 
   it('distinguishes raw earned points from effective score 0 when a mandatory attestation is missing or false', () => {
@@ -379,7 +426,7 @@ describe('validateQrda — PI, IA, and Outcome/HP checks', () => {
       ...parsed,
       piMeasures: [
         ...parsed.piMeasures.map((m) =>
-          m.measureId === 'PI_EP_2' ? { ...m, rawValue: 'y' } : m,
+          m.measureId === 'PI_EP_2_EX_1' ? { ...m, rawValue: 'y' } : m,
         ),
         piBool('PI_HIE_6', true),
       ],
@@ -392,7 +439,7 @@ describe('validateQrda — PI, IA, and Outcome/HP checks', () => {
     expect(findings.some((f) => f.code === 'PI_HIE_CONFLICT' && f.severity === 'fail')).toBe(true)
     expect(
       findings.some(
-        (f) => f.code === 'PI_NON_CANONICAL_VALUE' && f.severity === 'warn' && f.measureId === 'PI_EP_2',
+        (f) => f.code === 'PI_NON_CANONICAL_VALUE' && f.severity === 'warn' && f.measureId === 'PI_EP_2_EX_1',
       ),
     ).toBe(true)
     expect(
@@ -400,5 +447,137 @@ describe('validateQrda — PI, IA, and Outcome/HP checks', () => {
         (f) => f.code === 'IA_NON_CANONICAL_VALUE' && f.severity === 'warn' && f.measureId === 'IA_EPA_3',
       ),
     ).toBe(true)
+  })
+})
+
+describe('Active Engagement helpers & pure PI/IA what-if engine', () => {
+  it('detects Active Engagement Level 1 (_PRE), Level 2 (_PROD), and bare IDs', () => {
+    expect(activeEngagementLevelFor('PI_PHCDRR_1_PRE')).toBe('level-1')
+    expect(activeEngagementLevelFor('PI_PHCDRR_1_PROD')).toBe('level-2')
+    expect(activeEngagementLevelFor('PI_PHCDRR_1')).toBeNull()
+    expect(activeEngagementLevelFor('PI_EP_1')).toBeNull()
+
+    expect(piExclusionIdFor('PI_EP_1')).toBe('PI_LVPP_1')
+    expect(piExclusionIdFor('PI_EP_2')).toBe('PI_EP_2_EX_1')
+    expect(piExclusionIdFor('PI_PHCDRR_1_PROD')).toBe('PI_PHCDRR_1_EX_1')
+    expect(piExclusionIdFor('PI_PHCDRR_3_PRE')).toBe('PI_PHCDRR_3_EX_1')
+    expect(piExclusionIdFor('PI_PEA_1')).toBeNull()
+  })
+
+  it('toggles mandatory SRA Y -> N to trigger zeroScoreRisk without mutating input arrays', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    const snapshot = structuredClone(parsed.piMeasures)
+
+    const applied = applyPiWhatIf(parsed.piMeasures, {
+      attestations: { PI_PPHI_1: false },
+      exclusions: {},
+    })
+
+    expect(applied.hasChanges).toBe(true)
+    expect(applied.simulatedIds).toEqual(['PI_PPHI_1'])
+    expect(parsed.piMeasures).toEqual(snapshot)
+
+    const scored = scorePi(applied.measures, piIaData, {
+      sectionPresent: true,
+      reportingPeriod: parsed.piReportingPeriod,
+    })
+    expect(scored.zeroScoreRisk).toBe(true)
+    expect(scored.effectiveScore).toBe(0)
+    expect(scored.failedRequiredIds).toEqual(['PI_PPHI_1'])
+  })
+
+  it('removes exclusion redistribution when PI_EP_2_EX_1 is toggled Y -> N and scores 97.5 once PI_EP_2 is attested', () => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    const removedExcl = applyPiWhatIf(parsed.piMeasures, {
+      attestations: {},
+      exclusions: { PI_EP_2_EX_1: false },
+    })
+
+    expect(removedExcl.hasChanges).toBe(true)
+    expect(removedExcl.simulatedIds).toEqual(['PI_EP_2_EX_1'])
+    const withoutEp2 = scorePi(removedExcl.measures, piIaData, {
+      sectionPresent: true,
+      reportingPeriod: parsed.piReportingPeriod,
+    })
+    expect(withoutEp2.excludedIds).toEqual([])
+    expect(withoutEp2.items.find((i) => i.measureId === 'PI_EP_1')).toMatchObject({
+      maxPoints: 10,
+      earnedPoints: 8.5,
+    })
+    expect(withoutEp2.missingRequiredIds).toEqual(['PI_EP_2'])
+    expect(withoutEp2.zeroScoreRisk).toBe(true)
+
+    const withEp2 = applyPiWhatIf(parsed.piMeasures, {
+      attestations: { PI_EP_2: true },
+      exclusions: { PI_EP_2_EX_1: false },
+    })
+    const rescored = scorePi(withEp2.measures, piIaData, {
+      sectionPresent: true,
+      reportingPeriod: parsed.piReportingPeriod,
+    })
+    expect(rescored.zeroScoreRisk).toBe(false)
+    expect(rescored.effectiveScore).toBe(97.5)
+  })
+
+  it('adds missing mandatory gate PI_PPHI_1=true to clear zeroScoreRisk and ignores no-op overrides', () => {
+    const missingGate = completePiSet().filter((m) => m.measureId !== 'PI_PPHI_1')
+    const baseScore = scorePi(missingGate, piIaData)
+    expect(baseScore.zeroScoreRisk).toBe(true)
+    expect(baseScore.effectiveScore).toBe(0)
+
+    const fixed = applyPiWhatIf(missingGate, {
+      attestations: { PI_PPHI_1: true },
+      exclusions: { PI_LVPP_1: false }, // missing exclusion set false should not append
+    })
+    expect(fixed.hasChanges).toBe(true)
+    expect(fixed.simulatedIds).toEqual(['PI_PPHI_1'])
+    expect(fixed.measures.some((m) => m.measureId === 'PI_LVPP_1')).toBe(false)
+
+    const fixedScore = scorePi(fixed.measures, piIaData)
+    expect(fixedScore.zeroScoreRisk).toBe(false)
+    expect(fixedScore.effectiveScore).toBe(97.5)
+
+    const noop = applyPiWhatIf(completePiSet(), {
+      attestations: { PI_PPHI_1: true },
+      exclusions: {},
+    })
+    expect(noop.hasChanges).toBe(false)
+    expect(noop.simulatedIds).toEqual([])
+  })
+
+  it('toggles IA activities without mutation and supports extraAttestedCount without inventing CMS IDs', () => {
+    const base = [iaAct('IA_EPA_3', true), iaAct('IA_CC_10', false)]
+    const snapshot = structuredClone(base)
+
+    const toggled = applyIaWhatIf(base, {
+      activities: { IA_EPA_3: false },
+      extraSimulatedCount: 0,
+    })
+    expect(base).toEqual(snapshot)
+    expect(toggled.hasChanges).toBe(true)
+    expect(toggled.simulatedIds).toEqual(['IA_EPA_3'])
+    expect(scoreIa(toggled.measures, piIaData).score).toBe(0)
+
+    const withOneExtra = applyIaWhatIf(base, {
+      activities: {},
+      extraSimulatedCount: 1,
+    })
+    expect(withOneExtra.measures).toHaveLength(2)
+    expect(withOneExtra.extraCount).toBe(1)
+    const oneRes = scoreIa(withOneExtra.measures, piIaData, {
+      extraAttestedCount: withOneExtra.extraCount,
+    })
+    expect(oneRes.attestedCount).toBe(2)
+    expect(oneRes.score).toBe(100)
+    expect(oneRes.items).toHaveLength(2)
+    expect(oneRes.notes.some((n) => n.includes('extra simulated activity'))).toBe(true)
+
+    const withTwoExtra = scoreIa([iaAct('IA_EPA_3', false)], piIaData, {
+      extraAttestedCount: 3,
+    })
+    expect(withTwoExtra.attestedCount).toBe(3)
+    expect(withTwoExtra.score).toBe(100)
+    expect(withTwoExtra.items).toHaveLength(1)
+    expect(withTwoExtra.notes.some((n) => n.includes('3 extra simulated activities'))).toBe(true)
   })
 })

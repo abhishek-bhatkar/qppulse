@@ -1,4 +1,9 @@
-import type { ReadinessFlag, ReadinessReport, ValidationFinding } from '../core/types'
+import type {
+  PiActiveEngagementLevel,
+  ReadinessFlag,
+  ReadinessReport,
+  ValidationFinding,
+} from '../core/types'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -159,6 +164,24 @@ const PROGRAM_LABELS: Record<string, string> = {
 
 export function programNameLabel(raw: string): string {
   return PROGRAM_LABELS[raw.toUpperCase()] ?? raw
+}
+
+export function activeEngagementLabel(
+  level: PiActiveEngagementLevel,
+): { label: string; title: string } | null {
+  if (level === 'level-1') {
+    return {
+      label: 'Level 1',
+      title: 'Level 1: Pre-production and Validation (CMS 1-year limit)',
+    }
+  }
+  if (level === 'level-2') {
+    return {
+      label: 'Level 2',
+      title: 'Level 2: Validated Data Production',
+    }
+  }
+  return null
 }
 
 export function hiePathwayLabel(pathway: string): string | null {

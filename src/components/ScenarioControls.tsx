@@ -18,12 +18,16 @@ interface ScenarioControlsProps {
   iaResult: IaScoreResult | null
   piManualOverride: number | null
   iaManualOverride: number | null
+  piHasWhatIf?: boolean
+  iaHasWhatIf?: boolean
   hasCustomWeights: boolean
   onChange: (patch: Partial<ScoringOptions>) => void
   onPiChange: (value: number) => void
   onIaChange: (value: number) => void
   onResetPiOverride: () => void
   onResetIaOverride: () => void
+  onResetPiWhatIf?: () => void
+  onResetIaWhatIf?: () => void
   onResetWeights: () => void
   onReset: () => void
 }
@@ -52,7 +56,7 @@ function RangeRow({
   step?: number
   suffix?: string
   accentClass: string
-  statusLabel?: 'from-file' | 'edited' | 'estimate' | 'reweighted'
+  statusLabel?: 'from-file' | 'edited' | 'simulated' | 'estimate' | 'reweighted'
   disabled?: boolean
   onResetOverride?: () => void
   onChange: (value: number) => void
@@ -73,6 +77,23 @@ function RangeRow({
           ) : statusLabel === 'from-file' ? (
             <span className="rounded bg-care-50 px-1.5 py-0.5 text-[10px] font-semibold text-care-800">
               From file
+            </span>
+          ) : statusLabel === 'simulated' ? (
+            <span className="inline-flex items-center gap-1 rounded bg-clinical-50 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-700">
+              Simulated
+              {onResetOverride ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={onResetOverride}
+                    aria-label={`Reset ${label} what-if changes to file value`}
+                    className="underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-clinical-500"
+                  >
+                    Reset
+                  </button>
+                </>
+              ) : null}
             </span>
           ) : statusLabel === 'edited' ? (
             <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
@@ -126,12 +147,16 @@ export function ScenarioControls({
   iaResult,
   piManualOverride,
   iaManualOverride,
+  piHasWhatIf = false,
+  iaHasWhatIf = false,
   hasCustomWeights,
   onChange,
   onPiChange,
   onIaChange,
   onResetPiOverride,
   onResetIaOverride,
+  onResetPiWhatIf,
+  onResetIaWhatIf,
   onResetWeights,
   onReset,
 }: ScenarioControlsProps) {
@@ -146,9 +171,17 @@ export function ScenarioControls({
     : piResult
       ? piManualOverride !== null
         ? 'edited'
-        : 'from-file'
+        : piHasWhatIf
+          ? 'simulated'
+          : 'from-file'
       : 'estimate'
-  const iaStatus = iaResult ? (iaManualOverride !== null ? 'edited' : 'from-file') : 'estimate'
+  const iaStatus = iaResult
+    ? iaManualOverride !== null
+      ? 'edited'
+      : iaHasWhatIf
+        ? 'simulated'
+        : 'from-file'
+    : 'estimate'
   const piRawBeforeCheck = piResult
     ? Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints)
     : 0
@@ -199,8 +232,12 @@ export function ScenarioControls({
             statusLabel={piStatus}
             disabled={piAutoReweighted}
             onResetOverride={
-              !piAutoReweighted && piResult && piManualOverride !== null
-                ? onResetPiOverride
+              !piAutoReweighted && piResult
+                ? piManualOverride !== null
+                  ? onResetPiOverride
+                  : piHasWhatIf
+                    ? onResetPiWhatIf
+                    : undefined
                 : undefined
             }
             onChange={onPiChange}
@@ -229,7 +266,15 @@ export function ScenarioControls({
           step={1}
           accentClass="accent-care"
           statusLabel={iaStatus}
-          onResetOverride={iaResult && iaManualOverride !== null ? onResetIaOverride : undefined}
+          onResetOverride={
+            iaResult
+              ? iaManualOverride !== null
+                ? onResetIaOverride
+                : iaHasWhatIf
+                  ? onResetIaWhatIf
+                  : undefined
+              : undefined
+          }
           onChange={onIaChange}
         />
         <RangeRow

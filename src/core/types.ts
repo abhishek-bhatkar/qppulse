@@ -516,6 +516,18 @@ export interface ScoreResult {
 
 export type PiHiePathway = 'option-a' | 'option-b' | 'option-c' | 'none'
 
+export type PiActiveEngagementLevel = 'level-1' | 'level-2' | null
+
+export interface PiWhatIfOverrides {
+  attestations: Record<string, boolean>
+  exclusions: Record<string, boolean>
+}
+
+export interface IaWhatIfOverrides {
+  activities: Record<string, boolean>
+  extraSimulatedCount: number
+}
+
 export type PiMeasureScoreStatus =
   | 'scored'
   | 'attested-yes'

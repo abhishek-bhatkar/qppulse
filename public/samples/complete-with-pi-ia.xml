@@ -1043,7 +1043,7 @@
           <templateId root="2.16.840.1.113883.10.20.27.2.5" extension="2020-12-01"/>
           <code code="55186-1" codeSystem="2.16.840.1.113883.6.1" displayName="Measure Section"/>
           <title>Promoting Interoperability Section</title>
-          <text>Synthetic CMS 2026 Promoting Interoperability measures (e-Prescribing, PDMP, HIE Bi-Directional Exchange, Patient Access, Public Health, mandatory attestations, and one bonus registry).</text>
+          <text>Synthetic CMS 2026 Promoting Interoperability measures (e-Prescribing, PDMP Exclusion, HIE Bi-Directional Exchange, Patient Access, Public Health with Active Engagement Level 2, mandatory attestations, and one bonus registry).</text>
           <entry>
             <organizer classCode="CLUSTER" moodCode="EVN">
               <templateId root="2.16.840.1.113883.10.20.24.3.98"/>
@@ -1108,8 +1108,8 @@
               <statusCode code="completed"/>
               <reference typeCode="REFR">
                 <externalDocument classCode="DOC" moodCode="EVN">
-                  <id root="2.16.840.1.113883.3.7031" extension="PI_EP_2"/>
-                  <text>Query of the Prescription Drug Monitoring Program (PDMP)</text>
+                  <id root="2.16.840.1.113883.3.7031" extension="PI_EP_2_EX_1"/>
+                  <text>Query of the Prescription Drug Monitoring Program (PDMP) Exclusion</text>
                 </externalDocument>
               </reference>
               <component>
@@ -1208,8 +1208,8 @@
               <statusCode code="completed"/>
               <reference typeCode="REFR">
                 <externalDocument classCode="DOC" moodCode="EVN">
-                  <id root="2.16.840.1.113883.3.7031" extension="PI_PHCDRR_1"/>
-                  <text>Immunization Registry Reporting</text>
+                  <id root="2.16.840.1.113883.3.7031" extension="PI_PHCDRR_1_PROD"/>
+                  <text>Immunization Registry Reporting Active Engagement Level 2</text>
                 </externalDocument>
               </reference>
               <component>

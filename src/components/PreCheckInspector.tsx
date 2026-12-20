@@ -33,6 +33,7 @@ interface PreCheckInspectorProps {
   sourceName: string
   data: EcqmData
   adjustments?: SimulationAdjustment
+  hasPiIaWhatIf?: boolean
 }
 
 type FilterKey = 'all' | Severity
@@ -127,6 +128,7 @@ export function PreCheckInspector({
   sourceName,
   data,
   adjustments,
+  hasPiIaWhatIf = false,
 }: PreCheckInspectorProps) {
   const [filter, setFilter] = useState<FilterKey>('all')
   const [jsonSaved, setJsonSaved] = useState(false)
@@ -482,6 +484,11 @@ export function PreCheckInspector({
                   </>
                 )}
               </button>
+              {hasPiIaWhatIf ? (
+                <p className="mt-1.5 text-[10.5px] leading-snug text-clinical-700">
+                  Includes original file data only — PI/IA what-if toggles are excluded.
+                </p>
+              ) : null}
               <p
                 className={`mt-1.5 text-[10.5px] leading-snug ${
                   hasSimulatedChanges

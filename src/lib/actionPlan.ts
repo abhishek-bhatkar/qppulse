@@ -1,5 +1,7 @@
+import { activeEngagementLevelFor } from '../core/piIaScorer'
 import { DISCLAIMER } from './constants'
 import {
+  activeEngagementLabel,
   friendlyReadinessSummary,
   formatReportingPeriod,
   hiePathwayLabel,
@@ -16,6 +18,8 @@ import type {
   EcqmData,
   IaScoreResult,
   MeasureSelectionReason,
+  ParsedIaMeasure,
+  ParsedPiMeasure,
   ParsedQrda,
   PiScoreResult,
   ReadinessFlag,
@@ -43,6 +47,10 @@ export interface ActionPlanInput {
   iaResult?: IaScoreResult | null
   piManualOverride?: number | null
   iaManualOverride?: number | null
+  piWhatIfActive?: boolean
+  iaWhatIfActive?: boolean
+  piWhatIfMeasures?: ParsedPiMeasure[]
+  iaWhatIfMeasures?: ParsedIaMeasure[]
   generatedAt?: Date
 }
 
@@ -105,6 +113,10 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     iaResult = null,
     piManualOverride = null,
     iaManualOverride = null,
+    piWhatIfActive = false,
+    iaWhatIfActive = false,
+    piWhatIfMeasures,
+    iaWhatIfMeasures,
     generatedAt = new Date(),
   } = input
   const meta = data._meta
@@ -235,13 +247,17 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push('')
 
   if (parsed.piSectionPresent && piResult) {
-    const parsedPiById = new Map(parsed.piMeasures.map((m) => [m.measureId, m]))
+    const piSource = piWhatIfActive && piWhatIfMeasures ? piWhatIfMeasures : parsed.piMeasures
+    const parsedPiById = new Map(piSource.map((m) => [m.measureId, m]))
     const hieLabel = hiePathwayLabel(piResult.hiePathway)
     lines.push('## Promoting Interoperability (PI)')
     lines.push('')
     lines.push(
-      `- Score from file: **${fmtNumber(piResult.effectiveScore, 1)} / 100** (${fmtNumber(piResult.rawEarnedPoints, 1)} base${piResult.bonusPoints > 0 ? ` + ${fmtNumber(piResult.bonusPoints, 1)} pts bonus` : ''})`,
+      `- ${piWhatIfActive ? 'Score (What-if simulation)' : 'Score from file'}: **${fmtNumber(piResult.effectiveScore, 1)} / 100** (${fmtNumber(piResult.rawEarnedPoints, 1)} base${piResult.bonusPoints > 0 ? ` + ${fmtNumber(piResult.bonusPoints, 1)} pts bonus` : ''})`,
     )
+    if (piWhatIfActive) {
+      lines.push('- What-if simulation: Preview only — original EHR file and CMS JSON export are unchanged.')
+    }
     if (piManualOverride !== null) {
       lines.push(`- Simulator override used: **${fmtNumber(piManualOverride, 1)} / 100**`)
     }
@@ -270,6 +286,8 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     lines.push('| --- | --- | --- | --- | ---: |')
     for (const item of piResult.items) {
       const raw = parsedPiById.get(item.measureId)
+      const level = activeEngagementLabel(activeEngagementLevelFor(item.measureId))
+      const measureTitle = `${item.title.replaceAll('|', '/')}${level ? ` (${level.label})` : ''}`
       const resultText =
         raw?.kind === 'proportion' && raw.numerator !== undefined && raw.denominator !== undefined
           ? `${raw.numerator} of ${raw.denominator}${item.ratePercent !== null ? ` (${fmtNumber(item.ratePercent, 1)}%)` : ''}`
@@ -283,19 +301,23 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
           ? `${fmtNumber(item.earnedPoints, 1)} / ${fmtNumber(item.maxPoints, 1)}`
           : '—'
       lines.push(
-        `| ${item.title.replaceAll('|', '/')} | ${item.measureId} | ${resultText} | ${piMeasureStatusLabel(item.status)} | ${ptsText} |`,
+        `| ${measureTitle} | ${item.measureId} | ${resultText} | ${piMeasureStatusLabel(item.status)} | ${ptsText} |`,
       )
     }
     lines.push('')
   }
 
   if (parsed.iaSectionPresent && iaResult) {
-    const parsedIaById = new Map(parsed.iaMeasures.map((m) => [m.measureId, m]))
+    const iaSource = iaWhatIfActive && iaWhatIfMeasures ? iaWhatIfMeasures : parsed.iaMeasures
+    const parsedIaById = new Map(iaSource.map((m) => [m.measureId, m]))
     lines.push('## Improvement Activities (IA)')
     lines.push('')
     lines.push(
-      `- Score from file: **${fmtNumber(iaResult.score, 1)} / 100** (${iaResult.attestedCount} of ${iaResult.requiredCount} required${options.smallPractice ? ', small practice' : ''})`,
+      `- ${iaWhatIfActive ? 'Score (What-if simulation)' : 'Score from file'}: **${fmtNumber(iaResult.score, 1)} / 100** (${iaResult.attestedCount} of ${iaResult.requiredCount} required${options.smallPractice ? ', small practice' : ''})`,
     )
+    if (iaWhatIfActive) {
+      lines.push('- What-if simulation: Preview only — original EHR file and CMS JSON export are unchanged.')
+    }
     if (iaManualOverride !== null) {
       lines.push(`- Simulator override used: **${fmtNumber(iaManualOverride, 1)} / 100**`)
     }
