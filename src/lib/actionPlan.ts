@@ -54,7 +54,7 @@ export interface ActionPlanInput {
   generatedAt?: Date
 }
 
-function selectionColumnLabel(reason: MeasureSelectionReason, rank: number | null, inTopSix: boolean): string {
+export function selectionColumnLabel(reason: MeasureSelectionReason, rank: number | null, inTopSix: boolean): string {
   switch (reason) {
     case 'outcome-required':
       return `Yes (#${rank} · Outcome)`
@@ -70,7 +70,7 @@ function selectionColumnLabel(reason: MeasureSelectionReason, rank: number | nul
   }
 }
 
-function humanizeReason(reason: string): string {
+export function humanizeReason(reason: string): string {
   return reason
     .replace(/eMeasureUuids?/g, (match) => (match.endsWith('s') ? 'measure UUIDs' : 'measure UUID'))
     .replaceAll('closure(s)', 'patient gap(s)')
@@ -79,7 +79,7 @@ function humanizeReason(reason: string): string {
     .replaceAll('composite score', 'score')
 }
 
-function flagSeverityLabel(severity: ReadinessFlag['severity']): string {
+export function flagSeverityLabel(severity: ReadinessFlag['severity']): string {
   switch (severity) {
     case 'fail':
       return 'Fix first'

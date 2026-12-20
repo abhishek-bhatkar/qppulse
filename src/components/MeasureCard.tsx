@@ -300,8 +300,17 @@ export function MeasureCard({
 
       {/* Gap-closure slider or non-scoreable status */}
       <div className="mt-auto border-t border-rule-soft pt-3">
+        {canSlide && sliderValue > 0 ? (
+          <p className="print-only hidden print:block text-[11px] font-medium leading-snug text-ink-700 tabular-nums">
+            Simulated:{' '}
+            {isInverse
+              ? `reduce ${sliderValue} patient gap${sliderValue === 1 ? '' : 's'}`
+              : `close ${sliderValue} patient gap${sliderValue === 1 ? '' : 's'}`}{' '}
+            · {fmtPoints(measure.points)} pts ({fmtSignedPoints(deltaPoints)})
+          </p>
+        ) : null}
         {canSlide ? (
-          <div>
+          <div className="no-print">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={sliderId} className="text-[11px] font-semibold text-ink-700">
                 {isInverse ? 'Patients to reduce' : 'Patients to close'}

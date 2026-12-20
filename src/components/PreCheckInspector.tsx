@@ -286,7 +286,7 @@ export function PreCheckInspector({
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:items-start">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:items-start print:grid-cols-1">
         <aside className="card min-w-0 p-4 sm:p-5" aria-labelledby="file-details-heading">
           <h2
             id="file-details-heading"
@@ -469,7 +469,7 @@ export function PreCheckInspector({
                 type="button"
                 onClick={handleDownloadQppJson}
                 disabled={!qppExport.payload.measurementSets.some((s) => s.measurements.length > 0)}
-                className="btn-ghost w-full justify-center py-1.5 text-[11.5px] disabled:opacity-50"
+                className="no-print btn-ghost w-full justify-center py-1.5 text-[11.5px] disabled:opacity-50"
                 title="Download CMS 2026 QPP JSON preview generated locally in your browser"
               >
                 {jsonSaved ? (
@@ -532,7 +532,7 @@ export function PreCheckInspector({
             </h2>
 
             <div
-              className="inline-flex flex-wrap gap-0.5 rounded-lg border border-rule bg-ink-50 p-0.5"
+              className="no-print inline-flex flex-wrap gap-0.5 rounded-lg border border-rule bg-ink-50 p-0.5"
               role="group"
               aria-label="Filter checks"
             >

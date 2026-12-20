@@ -59,7 +59,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
           </p>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="no-print flex items-center gap-1">
           {PRESETS.map((preset) => {
             const active = partBRevenue === preset.value
             return (
@@ -81,7 +81,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         </div>
       </div>
 
-      <div className="mt-3">
+      <div className="no-print mt-3">
         <label
           htmlFor="part-b-revenue"
           className="block text-[10.5px] font-medium text-ink-500"

@@ -134,7 +134,7 @@ export function RoiCallout({
       <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          className={`group ${crossesCliff ? 'btn-emerald' : 'btn-primary'} px-3.5 py-2 text-[12.5px]`}
+          className={`no-print group ${crossesCliff ? 'btn-emerald' : 'btn-primary'} px-3.5 py-2 text-[12.5px]`}
           onClick={() => onApply(best.scoreKey, closures)}
           onMouseEnter={() => onHighlightMeasure?.(best.scoreKey)}
           onMouseLeave={() => onHighlightMeasure?.(null)}

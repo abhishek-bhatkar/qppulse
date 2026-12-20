@@ -140,7 +140,7 @@ function YesNoToggle({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex shrink-0 rounded-md border border-rule bg-ink-50 p-0.5"
+      className="no-print inline-flex shrink-0 rounded-md border border-rule bg-ink-50 p-0.5"
     >
       <button
         type="button"
@@ -207,7 +207,7 @@ function WhatIfNotice({
             type="button"
             onClick={onReset}
             aria-label={`Reset ${sectionLabel} what-if changes to file`}
-            className="inline-flex items-center gap-1 font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+            className="no-print inline-flex items-center gap-1 font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             Reset to file
@@ -262,7 +262,7 @@ export function PiIaSection({
             <button
               type="button"
               onClick={onLoadFullSample}
-              className="whitespace-nowrap font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+              className="no-print whitespace-nowrap font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
             >
               Load Full (PI + IA) sample
             </button>
@@ -524,6 +524,15 @@ export function PiIaSection({
                             {formatPiResultValue(parsedItem, item)}
                           </span>
                         )}
+                        {isExclusionRow || canToggleBoolean ? (
+                          <span className="hidden print:inline font-mono text-[11.5px] text-ink-800">
+                            {parsedItem?.valueBool === true
+                              ? 'Yes'
+                              : parsedItem?.valueBool === false
+                                ? 'No'
+                                : 'Missing'}
+                          </span>
+                        ) : null}
 
                         {primaryExclId ? (
                           <button
@@ -534,7 +543,7 @@ export function PiIaSection({
                                 ? onTogglePiExclusion(primaryExclId, false, allRelatedExclIds)
                                 : onTogglePiExclusion(primaryExclId, true)
                             }
-                            className="inline-flex items-center rounded border border-rule bg-white px-2 py-0.5 text-[10.5px] font-semibold text-clinical-700 transition-colors hover:border-clinical-300 hover:bg-clinical-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                            className="no-print inline-flex items-center rounded border border-rule bg-white px-2 py-0.5 text-[10.5px] font-semibold text-clinical-700 transition-colors hover:border-clinical-300 hover:bg-clinical-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
                           >
                             {item.isExcluded ? 'Include' : 'Exclude'}
                           </button>
@@ -583,6 +592,9 @@ export function PiIaSection({
                         value={null}
                         onChange={(next) => onTogglePiAttestation(measureId, next)}
                       />
+                      <span className="hidden print:inline font-mono text-[11.5px] text-ink-800">
+                        Missing
+                      </span>
                       <span className="md:self-start">
                         <span className={`badge ${piStatusBadgeClass('missing-value')}`}>
                           {piMeasureStatusLabel('missing-value')}
@@ -730,6 +742,13 @@ export function PiIaSection({
                           value={parsedItem?.valueBool}
                           onChange={(next) => onToggleIaActivity(item.measureId, next)}
                         />
+                        <span className="hidden print:inline font-mono text-[11.5px] text-ink-800">
+                          {parsedItem?.valueBool === true
+                            ? 'Yes'
+                            : parsedItem?.valueBool === false
+                              ? 'No'
+                              : 'Missing'}
+                        </span>
                       </div>
                       <span className="sm:self-start sm:text-right">
                         <span className={`badge ${iaStatusBadgeClass(item.status)}`}>
@@ -743,7 +762,7 @@ export function PiIaSection({
             </ul>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-rule-soft pt-3">
+          <div className="no-print mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-rule-soft pt-3">
             <div className="min-w-0">
               <p className="text-[12px] font-medium text-ink-800">Extra simulated activities</p>
               <p className="mt-0.5 text-[11px] text-ink-500">

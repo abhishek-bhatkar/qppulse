@@ -11,10 +11,8 @@ import {
 } from 'react'
 import {
   ChartBar,
-  Check,
   CircleX,
   ClipboardCheck,
-  Download,
   FileSearch,
   GitCompareArrows,
   LoaderCircle,
@@ -33,7 +31,7 @@ import { RevenueEstimator } from './components/RevenueEstimator'
 import { RoiCallout } from './components/RoiCallout'
 import { ScenarioControls } from './components/ScenarioControls'
 import { ScoreHero } from './components/ScoreHero'
-import { SampleSwitcher, UploadTrigger, WorkspaceDropOverlay } from './components/UploadBar'
+import { ExportMenu, SampleSwitcher, UploadTrigger, WorkspaceDropOverlay } from './components/UploadBar'
 import { applyIaWhatIf, applyPiWhatIf, scoreIa, scorePi } from './core/piIaScorer'
 import { parseQrda } from './core/qrdaParser'
 import { buildReadinessReport } from './core/readiness2027'
@@ -54,10 +52,11 @@ import type {
   SimulationAdjustment,
 } from './core/types'
 import { summarizeFindings, validateQrda } from './core/validator'
-import { buildActionPlanMarkdown } from './lib/actionPlan'
+import { buildActionPlanMarkdown, type ActionPlanInput } from './lib/actionPlan'
 import { SAMPLE_FILES } from './lib/constants'
 import { programNameLabel } from './lib/copy'
-import { fmtNumber, fmtPoints } from './lib/format'
+import { buildActionPlanCsv } from './lib/exportCsv'
+import { fmtDateTime, fmtNumber, fmtPoints } from './lib/format'
 
 const CategoryChart = lazy(() => import('./components/CategoryChart'))
 
@@ -79,6 +78,23 @@ function emptyPiWhatIf(): PiWhatIfOverrides {
 
 function emptyIaWhatIf(): IaWhatIfOverrides {
   return { activities: {}, extraSimulatedCount: 0 }
+}
+
+function exportStamp(now = new Date()): string {
+  return now.toISOString().replace(/[:T]/g, '-').slice(0, 16)
+}
+
+function downloadTextFile(content: string, mimeType: string, fileName: string) {
+  const blob = new Blob([content], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  anchor.style.display = 'none'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function scrollToSection(id: string) {
@@ -171,18 +187,16 @@ export default function App() {
   const [iaWhatIf, setIaWhatIf] = useState<IaWhatIfOverrides>(() => emptyIaWhatIf())
   const [partBRevenue, setPartBRevenue] = useState(DEFAULT_PART_B_REVENUE)
   const [highlightedMeasure, setHighlightedMeasure] = useState<string | null>(null)
-  const [exported, setExported] = useState(false)
+  const [printedAt, setPrintedAt] = useState<string>(() => new Date().toISOString())
 
   const requestRef = useRef(0)
   const dragDepthRef = useRef(0)
-  const exportTimerRef = useRef<number | null>(null)
 
-  useEffect(
-    () => () => {
-      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current)
-    },
-    [],
-  )
+  useEffect(() => {
+    const markPrintTime = () => setPrintedAt(new Date().toISOString())
+    window.addEventListener('beforeprint', markPrintTime)
+    return () => window.removeEventListener('beforeprint', markPrintTime)
+  }, [])
 
   /* ----------------------------- Initial load ----------------------------- */
 
@@ -642,9 +656,9 @@ export default function App() {
 
   const canExport = Boolean(data && parsed?.ok && simulation && roi && source)
 
-  const handleExport = useCallback(() => {
-    if (!data || !parsed || !parsed.ok || !simulation || !roi || !source) return
-    const markdown = buildActionPlanMarkdown({
+  const buildPlanInput = useCallback((): ActionPlanInput | null => {
+    if (!data || !parsed || !parsed.ok || !simulation || !roi || !source) return null
+    return {
       sourceName: source.name,
       parsed,
       findings,
@@ -664,24 +678,7 @@ export default function App() {
       iaWhatIfActive: iaWhatIfApplied.hasChanges,
       piWhatIfMeasures: piWhatIfApplied.hasChanges ? piWhatIfApplied.measures : undefined,
       iaWhatIfMeasures: iaWhatIfApplied.hasChanges ? iaWhatIfApplied.measures : undefined,
-    })
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16)
-    anchor.href = url
-    anchor.download = `qppulse-action-plan-${stamp}.md`
-    anchor.style.display = 'none'
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setExported(true)
-    if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current)
-    exportTimerRef.current = window.setTimeout(() => {
-      setExported(false)
-      exportTimerRef.current = null
-    }, 2000)
+    }
   }, [
     data,
     parsed,
@@ -700,6 +697,33 @@ export default function App() {
     iaWhatIfApplied,
   ])
 
+  const handleExportCsv = useCallback(() => {
+    const input = buildPlanInput()
+    if (!input) return
+    const csv = buildActionPlanCsv(input)
+    downloadTextFile(
+      csv,
+      'text/csv;charset=utf-8',
+      `qppulse-action-plan-${exportStamp()}.csv`,
+    )
+  }, [buildPlanInput])
+
+  const handleExportMarkdown = useCallback(() => {
+    const input = buildPlanInput()
+    if (!input) return
+    const markdown = buildActionPlanMarkdown(input)
+    downloadTextFile(
+      markdown,
+      'text/markdown;charset=utf-8',
+      `qppulse-action-plan-${exportStamp()}.md`,
+    )
+  }, [buildPlanInput])
+
+  const handlePrint = useCallback(() => {
+    setPrintedAt(new Date().toISOString())
+    window.print()
+  }, [])
+
   /* -------------------------------- Render --------------------------------- */
 
   const busy = busySampleId !== null || readingUpload
@@ -716,7 +740,7 @@ export default function App() {
       <Banner />
 
       {/* Compact sticky workspace header */}
-      <header className="sticky top-0 z-40 border-b border-rule bg-white/90 backdrop-blur-md">
+      <header className="no-print sticky top-0 z-40 border-b border-rule bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-10">
           <div className="flex min-w-0 items-center gap-2.5">
             <QppulseMark />
@@ -748,30 +772,39 @@ export default function App() {
                 />
               </>
             ) : null}
-            <button
-              type="button"
-              className="btn-primary whitespace-nowrap"
-              onClick={handleExport}
-              disabled={!canExport}
-              aria-label={exported ? 'Action plan saved' : 'Export action plan (.md)'}
-              title={
-                canExport
-                  ? 'Download an action plan (.md) for the current simulation'
-                  : 'Load a readable QRDA-III file to export'
-              }
-            >
-              {exported ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{exported ? 'Saved' : 'Export plan'}</span>
-            </button>
+            <ExportMenu
+              canExport={canExport}
+              onExportCsv={handleExportCsv}
+              onExportMarkdown={handleExportMarkdown}
+              onPrint={handlePrint}
+            />
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-5 px-4 py-5 sm:px-6 lg:px-10">
+        {source ? (
+          <section className="print-only hidden print:block mb-5 border-b border-ink-300 pb-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h2 className="font-display text-[21px] font-medium tracking-[-0.015em] text-ink-900">
+                QPPulse · 2026 MIPS Summary
+              </h2>
+              <p className="break-all font-mono text-[11px] font-semibold text-ink-700">
+                {source.name}
+              </p>
+            </div>
+            <p className="mt-1 text-[11px] text-ink-600">
+              Printed {fmtDateTime(printedAt)}
+            </p>
+            {piWhatIfApplied.hasChanges ||
+            iaWhatIfApplied.hasChanges ||
+            activeClosures > 0 ? (
+              <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
+                What-if preview — not official CMS submission data
+              </p>
+            ) : null}
+          </section>
+        ) : null}
         {uploadError ? (
           <div
             role="alert"
@@ -831,7 +864,7 @@ export default function App() {
         ) : (
           <>
             {/* Refined segmented tab bar with live badges */}
-            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="no-print flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
               <div
                 role="tablist"
                 aria-label="QPPulse views"
@@ -905,11 +938,42 @@ export default function App() {
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-600">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-care-600" aria-hidden="true" />
-                <span className="max-w-[160px] truncate font-mono text-[10.5px] text-ink-500 sm:max-w-[240px]" title={source.name}>
-                  {source.name}
-                </span>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-600">
+                {activeSampleId !== null ? (
+                  <UploadTrigger
+                    disabled={busy}
+                    loading={readingUpload}
+                    onFileSelected={(file) => void handleFileSelected(file)}
+                    label="Sample · Upload your EHR XML"
+                    inputLabel="Upload a QRDA-III XML file from the file-status strip"
+                    title="Sample file loaded — upload your own QRDA-III XML export from your EHR"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-clinical-200 bg-clinical-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-clinical-700 transition-colors hover:border-clinical-300 hover:bg-clinical-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
+                    iconClassName="h-3 w-3 shrink-0"
+                  />
+                ) : (
+                  <>
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-care-600"
+                      aria-hidden="true"
+                    />
+                    <span
+                      className="max-w-[160px] truncate font-mono text-[10.5px] text-ink-500 sm:max-w-[240px]"
+                      title={source.name}
+                    >
+                      {source.name}
+                    </span>
+                    <UploadTrigger
+                      disabled={busy}
+                      loading={readingUpload}
+                      onFileSelected={(file) => void handleFileSelected(file)}
+                      label="Replace file"
+                      inputLabel="Replace the current QRDA-III XML file"
+                      title="Replace with another QRDA-III XML export from your EHR"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 text-[10.5px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 transition-colors hover:text-clinical-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
+                      iconClassName="h-3 w-3 shrink-0"
+                    />
+                  </>
+                )}
                 {parsed.ok && parsed.programName ? (
                   <span className="whitespace-nowrap rounded-md border border-rule bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-ink-700">
                     {programNameLabel(parsed.programName)}
@@ -994,7 +1058,7 @@ export default function App() {
                     ) : null}
 
                     {/* Hero Strip: Composite Gauge + ROI Action + Part B Revenue */}
-                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-stretch">
+                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-stretch print:grid-cols-1">
                       <ScoreHero
                         score={simulation.score}
                         baseline={simulation.baseline}
@@ -1018,12 +1082,12 @@ export default function App() {
                     </div>
 
                     {/* Main 2-column Simulator Body: Measures (~68%) + Sticky Right Rail (~32%) */}
-                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start">
+                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start print:grid-cols-1">
                       <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-5">
                         {/* Above-the-fold category jump strip */}
                         <nav
                           aria-label="Jump to category"
-                          className="flex flex-wrap items-center gap-2 border-b border-rule pb-2.5 text-[12px]"
+                          className="no-print flex flex-wrap items-center gap-2 border-b border-rule pb-2.5 text-[12px]"
                         >
                           <a
                             href="#quality-section"
@@ -1128,7 +1192,7 @@ export default function App() {
                             Test closing patient gaps
                           </h2>
 
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="no-print flex flex-wrap items-center gap-2">
                             {activeClosures > 0 ? (
                               <span className="pill-care tabular-nums">
                                 {activeClosures} patient{activeClosures === 1 ? '' : 's'} simulated
@@ -1241,7 +1305,7 @@ export default function App() {
                               ) : null}
                             </span>
                           </div>
-                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 print:grid-cols-1">
                             {topSixMeasures.map((measure) => (
                               <MeasureCard
                                 key={measure.scoreKey}
@@ -1293,7 +1357,7 @@ export default function App() {
                                 Can move into the top 6 when its score improves
                               </span>
                             </div>
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 print:grid-cols-1">
                               {excludedMeasures.map((measure) => (
                                 <MeasureCard
                                   key={measure.scoreKey}
@@ -1345,27 +1409,29 @@ export default function App() {
 
                       {/* Sticky right rail: Scenario Controls + Lazy-loaded CategoryChart */}
                       <aside className="min-w-0 space-y-4 xl:sticky xl:top-[68px] xl:max-h-[calc(100vh-84px)] xl:overflow-y-auto xl:pr-1">
-                        <ScenarioControls
-                          options={effectiveOptions}
-                          meta={meta}
-                          score={simulation.score}
-                          piResult={piResult}
-                          iaResult={iaResult}
-                          piManualOverride={piManualOverride}
-                          iaManualOverride={iaManualOverride}
-                          piHasWhatIf={piWhatIfApplied.hasChanges}
-                          iaHasWhatIf={iaWhatIfApplied.hasChanges}
-                          hasCustomWeights={customWeights !== null}
-                          onChange={handleOptionsChange}
-                          onPiChange={handlePiChange}
-                          onIaChange={handleIaChange}
-                          onResetPiOverride={handleResetPiOverride}
-                          onResetIaOverride={handleResetIaOverride}
-                          onResetPiWhatIf={handleResetPiWhatIf}
-                          onResetIaWhatIf={handleResetIaWhatIf}
-                          onResetWeights={handleResetWeights}
-                          onReset={handleResetScenario}
-                        />
+                        <div className="no-print">
+                          <ScenarioControls
+                            options={effectiveOptions}
+                            meta={meta}
+                            score={simulation.score}
+                            piResult={piResult}
+                            iaResult={iaResult}
+                            piManualOverride={piManualOverride}
+                            iaManualOverride={iaManualOverride}
+                            piHasWhatIf={piWhatIfApplied.hasChanges}
+                            iaHasWhatIf={iaWhatIfApplied.hasChanges}
+                            hasCustomWeights={customWeights !== null}
+                            onChange={handleOptionsChange}
+                            onPiChange={handlePiChange}
+                            onIaChange={handleIaChange}
+                            onResetPiOverride={handleResetPiOverride}
+                            onResetIaOverride={handleResetIaOverride}
+                            onResetPiWhatIf={handleResetPiWhatIf}
+                            onResetIaWhatIf={handleResetIaWhatIf}
+                            onResetWeights={handleResetWeights}
+                            onReset={handleResetScenario}
+                          />
+                        </div>
                         <Suspense fallback={<ChartSkeleton />}>
                           <CategoryChart score={simulation.score} />
                         </Suspense>

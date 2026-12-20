@@ -191,7 +191,7 @@ export function ScenarioControls({
   }
 
   return (
-    <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="scenario-heading">
+    <section className="no-print card min-w-0 p-4 sm:p-5" aria-labelledby="scenario-heading">
       <div className="flex items-center justify-between gap-2">
         <h2 id="scenario-heading" className="card-title">
           <SlidersHorizontal className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />

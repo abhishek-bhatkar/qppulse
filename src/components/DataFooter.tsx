@@ -23,7 +23,7 @@ export function DataFooter({ meta }: DataFooterProps) {
   ]
 
   return (
-    <footer className="mt-8 border-t border-rule pb-8 pt-4" aria-label="Data details and disclaimer">
+    <footer className="no-print mt-8 border-t border-rule pb-8 pt-4" aria-label="Data details and disclaimer">
       <details className="group">
         <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-md text-[11.5px] text-ink-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
