@@ -56,7 +56,6 @@ import { programNameLabel } from './lib/copy'
 import { buildActionPlanCsv } from './lib/exportCsv'
 import { fmtDateTime, fmtNumber } from './lib/format'
 
-const CategoryChart = lazy(() => import('./components/CategoryChart'))
 const PreCheckInspector = lazy(() =>
   import('./components/PreCheckInspector').then((m) => ({ default: m.PreCheckInspector })),
 )
@@ -153,29 +152,6 @@ function QppulseMark() {
       />
       <circle cx="27" cy="17.5" r="1.4" fill="#ECF7F3" />
     </svg>
-  )
-}
-
-function ChartSkeleton() {
-  return (
-    <div className="card animate-pulse p-3" aria-hidden="true">
-      <div className="flex h-4 items-center justify-between gap-2">
-        <div className="h-3 w-28 rounded bg-ink-200" />
-        <div className="h-4 w-16 rounded-full bg-ink-100" />
-      </div>
-      <div className="mt-1.5 flex h-[112px] w-full flex-col justify-around py-1.5">
-        <div className="h-2.5 w-5/6 rounded bg-ink-100" />
-        <div className="h-2.5 w-4/5 rounded bg-ink-100" />
-        <div className="h-2.5 w-3/5 rounded bg-ink-100" />
-        <div className="h-2.5 w-4/6 rounded bg-ink-100" />
-      </div>
-      <div className="mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1 border-t border-rule-soft pt-2">
-        <div className="h-3.5 rounded bg-ink-100" />
-        <div className="h-3.5 rounded bg-ink-100" />
-        <div className="h-3.5 rounded bg-ink-100" />
-        <div className="h-3.5 rounded bg-ink-100" />
-      </div>
-    </div>
   )
 }
 
@@ -1453,7 +1429,7 @@ export default function App() {
                         />
                       </section>
 
-                      {/* Sticky right rail: Scenario Controls + Lazy-loaded CategoryChart */}
+                      {/* Sticky right rail: Scenario Controls */}
                       <aside className="min-w-0 space-y-2.5 xl:sticky xl:top-[57px] xl:max-h-[calc(100vh-69px)] xl:overflow-y-auto xl:pr-1">
                         <div className="no-print">
                           <ScenarioControls
@@ -1478,9 +1454,6 @@ export default function App() {
                             onReset={handleResetScenario}
                           />
                         </div>
-                        <Suspense fallback={<ChartSkeleton />}>
-                          <CategoryChart score={simulation.score} />
-                        </Suspense>
                       </aside>
                     </div>
                   </div>

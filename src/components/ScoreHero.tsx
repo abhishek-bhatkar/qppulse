@@ -4,6 +4,7 @@ import type { ScoreResult, SimulationResult } from '../core/types'
 import { fmtComposite, fmtNumber, fmtPoints, fmtSignedPercent, fmtSignedPoints } from '../lib/format'
 import { useAnimatedNumber } from '../lib/useAnimatedNumber'
 import { CompositeGauge } from './CompositeGauge'
+import CategoryChart from './CategoryChart'
 
 interface ScoreHeroProps {
   score: ScoreResult
@@ -226,6 +227,9 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                 {fmtSignedPercent(adjustAnimated, 2)}
               </span>
               <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">Medicare Part B</span>
+            </div>
+            <div className="mt-3 border-t border-rule-soft pt-2">
+              <CategoryChart score={score} />
             </div>
           </div>
 
