@@ -51,7 +51,7 @@ import type {
 } from './core/types'
 import { summarizeFindings, validateQrda } from './core/validator'
 import { buildActionPlanMarkdown, type ActionPlanInput } from './lib/actionPlan'
-import { scoreSource, sourceLabels, type ScoreSources } from './lib/scoreSources'
+import { missingInputs, scoreSource, sourceLabels, type EstimateKey, type ScoreSources } from './lib/scoreSources'
 import { SAMPLE_FILES } from './lib/constants'
 import { programNameLabel } from './lib/copy'
 import { buildActionPlanCsv } from './lib/exportCsv'
@@ -82,6 +82,7 @@ type ResetSnapshot =
   | {
       kind: 'scenario'
       label: string
+      estimatesAdded: EstimateKey[]
       options: ScoringOptions
       customWeights: ScoringWeights | null
       piManualOverride: number | null
@@ -190,6 +191,7 @@ export default function App() {
   const [reloadTick, setReloadTick] = useState(0)
 
   const [source, setSource] = useState<{ name: string; xml: string } | null>(null)
+  const [estimatesAdded, setEstimatesAdded] = useState<EstimateKey[]>([])
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null)
   const [busySampleId, setBusySampleId] = useState<string | null>(null)
   const [readingUpload, setReadingUpload] = useState(false)
@@ -260,6 +262,7 @@ export default function App() {
         setSource({ name: SAMPLE_FILES[0].id, xml })
         setActiveSampleId(SAMPLE_FILES[0].id)
         setAdjustments({})
+        setEstimatesAdded([])
         setOptions(defaultOptions())
         setCustomWeights(null)
         setPiManualOverride(null)
@@ -330,6 +333,7 @@ export default function App() {
     (): ResetSnapshot => ({
       kind: 'scenario',
       label: 'Scoring assumptions reset',
+      estimatesAdded,
       options,
       customWeights,
       piManualOverride,
@@ -337,12 +341,13 @@ export default function App() {
       piWhatIf,
       iaWhatIf,
     }),
-    [options, customWeights, piManualOverride, iaManualOverride, piWhatIf, iaWhatIf],
+    [estimatesAdded, options, customWeights, piManualOverride, iaManualOverride, piWhatIf, iaWhatIf],
   )
 
   const resetForSource = useCallback(() => {
     dismissUndo()
     setAdjustments({})
+    setEstimatesAdded([])
     setOptions(defaultOptions())
     setCustomWeights(null)
     setPiManualOverride(null)
@@ -521,10 +526,11 @@ export default function App() {
     [options.smallPractice, piSubmitted, customWeights],
   )
 
+  const estimatesEnabled = (key: EstimateKey) => activeSampleId !== null || estimatesAdded.includes(key)
   const sources: ScoreSources = {
-    pi: scoreSource(Boolean(piResult), piManualOverride, piWhatIfApplied.hasChanges),
-    ia: scoreSource(Boolean(iaResult), iaManualOverride, iaWhatIfApplied.hasChanges),
-    cost: 'estimate',
+    pi: scoreSource(Boolean(piResult), piManualOverride, piWhatIfApplied.hasChanges, estimatesEnabled('pi')),
+    ia: scoreSource(Boolean(iaResult), iaManualOverride, iaWhatIfApplied.hasChanges, estimatesEnabled('ia')),
+    cost: estimatesEnabled('cost') ? 'estimate' : 'missing',
   }
 
   const effectiveOptions = useMemo<ScoringOptions>(
@@ -564,9 +570,14 @@ export default function App() {
     [inputs, data, adjustments, effectiveOptions],
   )
 
+  const missing = missingInputs(sources, simulation?.score.weightsUsed ?? resolvedWeights.weights)
+  const estimateLabels = { pi: 'PI', ia: 'IA', cost: 'Cost' }
+  const estimateValues = { pi: options.piScore, ia: options.iaScore, cost: options.costScore }
+  const hasQuality = inputs.length > 0
+  const complete = hasQuality && missing.length === 0
   const roi = useMemo(
-    () => (data ? rankRoi(inputs, data, adjustments, effectiveOptions) : null),
-    [inputs, data, adjustments, effectiveOptions],
+    () => (data && complete ? rankRoi(inputs, data, adjustments, effectiveOptions) : null),
+    [complete, inputs, data, adjustments, effectiveOptions],
   )
 
   const readiness = useMemo(
@@ -724,6 +735,7 @@ export default function App() {
 
   const handleResetScenario = useCallback(() => {
     showUndo(captureScenarioReset())
+    setEstimatesAdded([])
     setOptions(defaultOptions())
     setCustomWeights(null)
     setPiManualOverride(null)
@@ -737,6 +749,7 @@ export default function App() {
     if (undoSnapshot.kind === 'simulation') {
       setAdjustments(undoSnapshot.adjustments)
     } else {
+      setEstimatesAdded(undoSnapshot.estimatesAdded)
       setOptions(undoSnapshot.options)
       setCustomWeights(undoSnapshot.customWeights)
       setPiManualOverride(undoSnapshot.piManualOverride)
@@ -1176,7 +1189,7 @@ export default function App() {
                       </div>
                     </div>
                   </section>
-                ) : simulation && roi ? (
+                ) : simulation ? (
                   <div className="space-y-2.5">
                     {parsed.measures.length === 0 ? (
                       <div
@@ -1188,30 +1201,61 @@ export default function App() {
                       </div>
                     ) : null}
 
-                    {/* Hero Strip: Composite Gauge + ROI Action + Part B Revenue */}
-                    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-start print:grid-cols-1">
-                      <ScoreHero
-                        sources={sources}
-                        score={simulation.score}
-                        baseline={simulation.baseline}
-                        simulation={simulation}
-                        measureYear={meta.measureYear}
-                      />
-                      <div className="flex min-w-0 flex-col gap-2.5">
-                        <RoiCallout
-                          roi={roi}
+                    {roi ? (
+                      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-start print:grid-cols-1">
+                        <ScoreHero
+                          sources={sources}
                           score={simulation.score}
+                          baseline={simulation.baseline}
                           simulation={simulation}
-                          onApply={handleApplyRoi}
-                          onHighlightMeasure={handleHighlightMeasure}
+                          measureYear={meta.measureYear}
                         />
-                        <RevenueEstimator
-                          score={simulation.score}
-                          partBRevenue={partBRevenue}
-                          onPartBRevenueChange={setPartBRevenue}
-                        />
+                        <div className="flex min-w-0 flex-col gap-2.5">
+                          <RoiCallout
+                            roi={roi}
+                            score={simulation.score}
+                            simulation={simulation}
+                            onApply={handleApplyRoi}
+                            onHighlightMeasure={handleHighlightMeasure}
+                          />
+                          <RevenueEstimator
+                            score={simulation.score}
+                            partBRevenue={partBRevenue}
+                            onPartBRevenueChange={setPartBRevenue}
+                          />
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <section className="card p-4" aria-labelledby="composite-heading">
+                        <h2 id="composite-heading" className="card-title">MIPS Score · Incomplete</h2>
+                        {hasQuality && (
+                          <p className="mt-1 text-sm">
+                            Quality score <strong>{fmtNumber(simulation.score.qualityCategoryScore, 1)} / 100</strong>
+                          </p>
+                        )}
+                        {missing.length > 0 && (
+                          <p className="mt-1 text-xs text-ink-600">
+                            {missing.map((key) => estimateLabels[key]).join(', ')} {missing.length === 1 ? 'is' : 'are'} missing.
+                            {' '}Payment impact and plan exports require a complete score.
+                          </p>
+                        )}
+                        {hasQuality && missing.length > 0 && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              className="btn-primary no-print"
+                              onClick={() => setEstimatesAdded([...estimatesAdded, ...missing])}
+                            >
+                              Add estimates
+                            </button>
+                            <span className="text-xs text-ink-600">
+                              Suggested starting values are {missing.map((key) => `${estimateLabels[key]} ${estimateValues[key]}%`).join(', ')}.
+                              {' '}Adjust under Scoring assumptions.
+                            </span>
+                          </div>
+                        )}
+                      </section>
+                    )}
 
                     {/* Main 2-column Simulator Body: Measures (~68%) + Sticky Right Rail (~32%) */}
                     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start print:grid-cols-1">
@@ -1257,7 +1301,7 @@ export default function App() {
                                     </a>
                                     {(['pi', 'ia'] as const).map((key) => {
                                       const category = simulation.score.categories[key]
-                                      const target = sources[key] === 'estimate' ? 'scoring-assumptions' : `${key}-section`
+                                      const target = sources[key] === 'estimate' || sources[key] === 'missing' ? 'scoring-assumptions' : `${key}-section`
                                       const value = Number.isInteger(category.score) ? category.score : fmtNumber(category.score, 1)
                                       return (
                                         <a
@@ -1274,7 +1318,7 @@ export default function App() {
                                           <span className="text-ink-600 tabular-nums">
                                             {category.weight === 0
                                               ? key === 'pi' && simulation.score.piReweighted ? 'Reweighted 0%' : '0% weight'
-                                              : `${sourceLabels[sources[key]]} ${value}%`}
+                                              : sources[key] === 'missing' ? sourceLabels.missing : `${sourceLabels[sources[key]]} ${value}%`}
                                           </span>
                                         </a>
                                       )
@@ -1314,7 +1358,7 @@ export default function App() {
                                     </span>
                                   ) : null}
                                   {(!parsed.piSectionPresent || !parsed.iaSectionPresent) &&
-                                  activeSampleId !== 'complete-with-pi-ia.xml' ? (
+                                  activeSampleId && activeSampleId !== 'complete-with-pi-ia.xml' ? (
                                     <button
                                       type="button"
                                       onClick={() => void handleSampleSelected('complete-with-pi-ia.xml')}
@@ -1362,7 +1406,7 @@ export default function App() {
                           backups={excludedMeasures}
                           baselineByKey={baselineByKey}
                           roiByKey={roiByKey}
-                          bestRoiKey={roi.best?.scoreKey ?? null}
+                          bestRoiKey={roi?.best?.scoreKey ?? null}
                           highlightedMeasure={highlightedMeasure}
                           getPercentiles={getPercentiles}
                           measureYear={meta.measureYear}
@@ -1397,7 +1441,7 @@ export default function App() {
                           onToggleIaActivity={handleToggleIaActivity}
                           onIaExtraCountChange={handleIaExtraCountChange}
                           onResetIaWhatIf={handleResetIaWhatIf}
-                          onLoadFullSample={() => void handleSampleSelected('complete-with-pi-ia.xml')}
+                          onLoadFullSample={activeSampleId ? () => void handleSampleSelected('complete-with-pi-ia.xml') : undefined}
                         />
                       </section>
 

@@ -2,6 +2,8 @@
 
 Browser-first AWS Amplify Gen 3 app that parses CMS MIPS QRDA-III XML exports locally, flags potential submission blockers, estimates 2026 composite scores (Quality, PI, IA, Cost), and simulates care-gap closures. Live at **https://qppulse.amplify.app**.
 
+Uploaded files start with only the scores QPPulse can calculate from the XML. If a weighted category is missing, the MIPS score stays **Incomplete**. Choose **Add estimates** to apply the suggested values for the listed categories, then adjust them under **Scoring assumptions**. Payment impact, recommended actions, and plan exports become available once the score is complete. Each new upload clears prior estimates. Demo samples start with estimates enabled.
+
 > Synthetic / public CMS data demo — XML parsed locally in your browser; not official CMS scoring advice or HIPAA-covered.
 
 Built on public CMS 2026 data to help answer four late-year questions across its views: whether your composite clears the `75.0` threshold, which defects block submission, which care-gap closures deliver the highest ROI, and what changes in 2027.

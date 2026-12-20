@@ -555,7 +555,7 @@ export function ExportMenu({
         title={
           canExport
             ? 'Export action plan as CSV (Excel), Print / PDF, or Markdown'
-            : 'Load a readable QRDA-III file to export'
+            : 'Complete the MIPS score to export a plan'
         }
         onClick={handleTriggerClick}
         onKeyDown={handleTriggerKeyDown}

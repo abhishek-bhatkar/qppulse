@@ -50,7 +50,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
       weighted: categories.cost.weightedPoints,
       color: COLORS.cost,
     },
-  ]
+  ].filter((row) => row.weight > 0)
 
   return (
     <section className="min-w-0" aria-labelledby="category-chart-heading">
@@ -112,7 +112,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
               isAnimationActive={false}
             >
               {rows.map((row) => (
-                <Cell key={row.key} fill={row.color} fillOpacity={row.weight === 0 ? 0.25 : 1} />
+                <Cell key={row.key} fill={row.color} />
               ))}
             </Bar>
           </BarChart>
@@ -123,9 +123,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
         {rows.map((row) => (
           <div
             key={row.key}
-            className={`flex items-center gap-1.5 whitespace-nowrap ${
-              row.weight === 0 ? 'opacity-60' : ''
-            }`}
+            className="flex items-center gap-1.5 whitespace-nowrap"
           >
             <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-ink-600">
               <span
@@ -136,9 +134,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
               {row.name}
             </span>
             <span className="min-w-0 truncate whitespace-nowrap font-mono font-semibold text-ink-800">
-              {row.key === 'pi' && score.piReweighted
-                ? '0% · reweighted'
-                : `${row.weight}% · ${fmtNumber(row.weighted, 1)} pts`}
+              {row.weight}% · {fmtNumber(row.weighted, 1)} pts
             </span>
           </div>
         ))}

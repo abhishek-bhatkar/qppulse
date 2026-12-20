@@ -225,9 +225,9 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push('| Category | Score | Weight | Weighted points |')
   lines.push('| --- | ---: | ---: | ---: |')
   lines.push(`| Quality | ${fmtNumber(score.categories.quality.score, 1)} | ${score.categories.quality.weight}% | ${fmtNumber(score.categories.quality.weightedPoints, 1)} |`)
-  lines.push(`| Promoting Interoperability | ${fmtNumber(score.categories.pi.score, 1)} | ${score.categories.pi.weight}% | ${fmtNumber(score.categories.pi.weightedPoints, 1)} |`)
-  lines.push(`| Improvement Activities | ${fmtNumber(score.categories.ia.score, 1)} | ${score.categories.ia.weight}% | ${fmtNumber(score.categories.ia.weightedPoints, 1)} |`)
-  lines.push(`| Cost | ${fmtNumber(score.categories.cost.score, 1)} | ${score.categories.cost.weight}% | ${fmtNumber(score.categories.cost.weightedPoints, 1)} |`)
+  lines.push(`| Promoting Interoperability | ${score.categories.pi.weight === 0 ? 'N/A' : fmtNumber(score.categories.pi.score, 1)} | ${score.categories.pi.weight}% | ${fmtNumber(score.categories.pi.weightedPoints, 1)} |`)
+  lines.push(`| Improvement Activities | ${score.categories.ia.weight === 0 ? 'N/A' : fmtNumber(score.categories.ia.score, 1)} | ${score.categories.ia.weight}% | ${fmtNumber(score.categories.ia.weightedPoints, 1)} |`)
+  lines.push(`| Cost | ${score.categories.cost.weight === 0 ? 'N/A' : fmtNumber(score.categories.cost.score, 1)} | ${score.categories.cost.weight}% | ${fmtNumber(score.categories.cost.weightedPoints, 1)} |`)
   lines.push('')
 
   lines.push('## Measure scores')

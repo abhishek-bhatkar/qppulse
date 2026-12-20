@@ -759,7 +759,7 @@ export function PiIaSection({
         <span id="ia-section" className="sr-only scroll-mt-20 sm:scroll-mt-[68px]" />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
-            No EHR Use (PI) or Improvement Activities (IA) section in this file. Review the estimates under Scoring assumptions.
+            No EHR Use (PI) or Improvement Activities (IA) section in this file.
           </span>
           {onLoadFullSample ? (
             <button

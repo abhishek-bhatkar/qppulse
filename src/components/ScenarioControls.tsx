@@ -59,6 +59,14 @@ function RangeRow({
   onResetOverride?: () => void
   onChange: (value: number) => void
 }) {
+  if (statusLabel === 'missing') {
+    return (
+      <div className="flex justify-between gap-2 text-[11.5px] text-ink-700">
+        <span>{label}</span>
+        <span className="shrink-0 font-medium">{sourceLabels.missing}</span>
+      </div>
+    )
+  }
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0
   const tickPct =
     typeof tickValue === 'number' && max > min
