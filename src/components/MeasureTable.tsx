@@ -238,7 +238,7 @@ function MeasureRow({
               {selection.label}
             </span>
             <h4
-              className="min-w-0 flex-1 truncate text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-ink-900"
+              className={`min-w-0 flex-1 text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-ink-900 ${open ? '[overflow-wrap:anywhere]' : 'truncate'}`}
               title={measure.title}
             >
               {measure.title}
@@ -387,15 +387,17 @@ function MeasureRow({
           <div className="hidden min-w-0 lg:flex lg:flex-col lg:justify-center">
             {barAvailable ? (
               <>
-                <PercentileBar
-                  percentiles={percentiles}
-                  currentRate={currentRate}
-                  baselineRate={baseRate}
-                  isInverse={isInverse}
-                  isCapped={measure.isCapped}
-                  compact
-                  hideLegend
-                />
+                {!open ? (
+                  <PercentileBar
+                    percentiles={percentiles}
+                    currentRate={currentRate}
+                    baselineRate={baseRate}
+                    isInverse={isInverse}
+                    isCapped={measure.isCapped}
+                    compact
+                    hideLegend
+                  />
+                ) : null}
                 {decileLabel ? (
                   <span
                     className="block truncate text-[11px] font-medium leading-none text-ink-500"
@@ -480,47 +482,50 @@ function MeasureRow({
           id={drawerId}
           className="border-t border-rule-soft bg-ink-50/70 px-3 py-2.5 sm:px-4"
         >
-          {measure.title.length > 60 ? (
-            <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-900">
-              {measure.title}
-            </p>
-          ) : null}
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-snug text-ink-600 tabular-nums">
-            {measure.benchmarkYear !== null ? (
-              <span>Benchmark {measure.benchmarkYear}</span>
-            ) : null}
-            {baselineChanged ? (
-              <>
-                {measure.benchmarkYear !== null ? <span aria-hidden="true">·</span> : null}
-                <span className="text-care-700">
-                  Baseline {fmtRate(baseRate)} ({baseNumer ?? '—'}/{baseline.eligible ?? '—'})
-                </span>
-              </>
-            ) : null}
-          </p>
-
-          {barAvailable ? (
-            <div className="mt-2 max-w-[440px]">
-              <PercentileBar
-                percentiles={percentiles}
-                currentRate={currentRate}
-                baselineRate={baseRate}
-                isInverse={isInverse}
-                isCapped={measure.isCapped}
-              />
-            </div>
-          ) : null}
-
-          {canSlide ? (
-            <div className="mt-2.5 grid gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <div className={`grid gap-3 ${barAvailable && canSlide ? 'md:grid-cols-2 md:gap-6' : ''}`}>
+            {barAvailable || measure.benchmarkYear !== null || baselineChanged ? (
               <div className="min-w-0">
-                <div className="flex items-center justify-between gap-2">
+                <p className="flex min-h-6 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold leading-snug text-ink-700 tabular-nums">
+                  {barAvailable || measure.benchmarkYear !== null ? (
+                    <span>Benchmark {measure.benchmarkYear}</span>
+                  ) : null}
+                  {baselineChanged ? (
+                    <>
+                      <span className="text-care-700">
+                        Baseline {fmtRate(baseRate)} ({baseNumer ?? '—'}/{baseline.eligible ?? '—'})
+                      </span>
+                    </>
+                  ) : null}
+                </p>
+
+                {barAvailable ? (
+                  <PercentileBar
+                    percentiles={percentiles}
+                    currentRate={currentRate}
+                    baselineRate={baseRate}
+                    isInverse={isInverse}
+                    isCapped={measure.isCapped}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            {canSlide ? (
+              <div className="min-w-0">
+                <div className="flex min-h-8 items-center justify-between gap-2 sm:min-h-6">
                   <label htmlFor={sliderId} className="text-[11px] font-semibold text-ink-700">
                     {isInverse ? 'Patients to reduce' : 'Patients to close'}
                   </label>
-                  <span className="rounded bg-ink-100/70 px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-ink-900 tabular-nums">
-                    {sliderValue}/{maxClosures}
-                  </span>
+                  {sliderValue > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => onClosuresChange(measure.scoreKey, 0)}
+                      className="inline-flex min-h-8 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 transition-colors hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 sm:min-h-6"
+                      aria-label={`Reset simulated patients for Measure ${measureRef}`}
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
+                      Reset to 0
+                    </button>
+                  ) : null}
                 </div>
                 <input
                   id={sliderId}
@@ -538,24 +543,13 @@ function MeasureRow({
                   aria-valuetext={`${sliderValue} of ${maxClosures} patient gaps simulated; ${fmtPoints(measure.points)} points`}
                 />
                 {roiHint ? (
-                  <p className="mt-0.5 truncate text-[11px] text-ink-600 tabular-nums" title={roiHint}>
+                  <p className="mt-0.5 text-xs font-semibold text-clinical-700 tabular-nums">
                     {roiHint}
                   </p>
                 ) : null}
               </div>
-              {sliderValue > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => onClosuresChange(measure.scoreKey, 0)}
-                  className="inline-flex min-h-8 items-center gap-1 self-start rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 transition-colors hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 sm:min-h-6 sm:self-end"
-                  aria-label={`Reset simulated patients for Measure ${measureRef}`}
-                >
-                  <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
-                  Reset to 0
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+            ) : null}
+          </div>
 
           {statusLines.length > 0 ? (
             <ul className="mt-2 space-y-0.5 text-[11px] leading-snug text-ink-600">
