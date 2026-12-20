@@ -3,10 +3,12 @@ import { ArrowRight, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp } from '
 import type { ScoreResult, SimulationResult } from '../core/types'
 import { fmtComposite, fmtNumber, fmtPoints, fmtSignedPercent, fmtSignedPoints } from '../lib/format'
 import { useAnimatedNumber } from '../lib/useAnimatedNumber'
+import type { ScoreSources } from '../lib/scoreSources'
 import { CompositeGauge } from './CompositeGauge'
 import CategoryChart from './CategoryChart'
 
 interface ScoreHeroProps {
+  sources: ScoreSources
   score: ScoreResult
   baseline: ScoreResult
   simulation: SimulationResult
@@ -22,7 +24,7 @@ const SEGMENTS = [
 
 const RULER_TICKS = [0, 25, 50, 75, 100] as const
 
-export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHeroProps) {
+export function ScoreHero({ sources, score, baseline, simulation, measureYear }: ScoreHeroProps) {
   const delta = score.compositeScore - baseline.compositeScore
   const threshold = score.threshold
   const gap = Math.abs(score.gapToThreshold)
@@ -38,6 +40,12 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
     score.qualityRawPoints + score.smallPracticeBonus > score.qualityMaxPoints
 
   const cats = score.categories
+  const assumptions = SEGMENTS.flatMap(({ key, label }) => {
+    if (key === 'quality' || cats[key].weight === 0 || sources[key] === 'from-file') return []
+    if (sources[key] === 'override') return [`${label} (manual override)`]
+    if (sources[key] === 'simulated') return [`${label} (simulated)`]
+    return [label]
+  })
   const segmentData = SEGMENTS.map((seg) => ({
     ...seg,
     weighted: cats[seg.key].weightedPoints,
@@ -90,7 +98,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <h2 id="composite-heading" className="card-title">
-            MIPS Score
+            {assumptions.length ? 'Estimated MIPS Score' : 'MIPS Score'}
           </h2>
           <span className="inline-flex items-center rounded-full bg-ink-100/70 px-2.5 py-0.5 text-[11px] font-medium leading-tight text-ink-600 tabular-nums">
             {measureYear} · Goal {threshold.toFixed(1)}
@@ -170,6 +178,12 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               ? 'Above the Medicare penalty threshold.'
               : 'Close the top gap below to avoid a penalty.'}
           </p>
+
+          {assumptions.length > 0 ? (
+            <p className="mt-1 text-[11.5px] leading-snug text-ink-600">
+              Estimates included: {assumptions.join(', ')}.
+            </p>
+          ) : null}
 
           {/* Open hairline metric ledger */}
           <div className="mt-2 grid grid-cols-3 divide-x divide-rule border-y border-rule">

@@ -51,6 +51,7 @@ import type {
 } from './core/types'
 import { summarizeFindings, validateQrda } from './core/validator'
 import { buildActionPlanMarkdown, type ActionPlanInput } from './lib/actionPlan'
+import { scoreSource, sourceLabels, type ScoreSources } from './lib/scoreSources'
 import { SAMPLE_FILES } from './lib/constants'
 import { programNameLabel } from './lib/copy'
 import { buildActionPlanCsv } from './lib/exportCsv'
@@ -328,7 +329,7 @@ export default function App() {
   const captureScenarioReset = useCallback(
     (): ResetSnapshot => ({
       kind: 'scenario',
-      label: 'Other scores reset',
+      label: 'Scoring assumptions reset',
       options,
       customWeights,
       piManualOverride,
@@ -519,6 +520,12 @@ export default function App() {
       }),
     [options.smallPractice, piSubmitted, customWeights],
   )
+
+  const sources: ScoreSources = {
+    pi: scoreSource(Boolean(piResult), piManualOverride, piWhatIfApplied.hasChanges),
+    ia: scoreSource(Boolean(iaResult), iaManualOverride, iaWhatIfApplied.hasChanges),
+    cost: 'estimate',
+  }
 
   const effectiveOptions = useMemo<ScoringOptions>(
     () => ({
@@ -1184,6 +1191,7 @@ export default function App() {
                     {/* Hero Strip: Composite Gauge + ROI Action + Part B Revenue */}
                     <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-start print:grid-cols-1">
                       <ScoreHero
+                        sources={sources}
                         score={simulation.score}
                         baseline={simulation.baseline}
                         simulation={simulation}
@@ -1247,66 +1255,30 @@ export default function App() {
                                         {simulation.score.qualityMaxPoints}
                                       </span>
                                     </a>
-                                    <a
-                                      href="#pi-section"
-                                      onClick={(event) => {
-                                        event.preventDefault()
-                                        scrollToSection('pi-section')
-                                      }}
-                                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-                                    >
-                                      <span className="h-1.5 w-1.5 rounded-full bg-[#1F7A8C]" aria-hidden="true" />
-                                      <span>PI</span>
-                                      {simulation.score.piReweightReason === 'small-practice-auto' ? (
-                                        <span className="font-semibold text-clinical-700">Reweighted 0%</span>
-                                      ) : parsed.piSectionPresent && piResult ? (
-                                        <span className="font-mono font-semibold text-ink-900 tabular-nums">
-                                          {fmtNumber(effectiveOptions.piScore, 1)}/100
-                                        </span>
-                                      ) : (
-                                        <span className="text-ink-500">
-                                          {parsed.piSectionPresent ? 'Unscored' : 'Not in file'}
-                                        </span>
-                                      )}
-                                      {piWhatIfApplied.hasChanges &&
-                                      piManualOverride === null &&
-                                      simulation.score.piReweightReason !== 'small-practice-auto' ? (
-                                        <span
-                                          role="img"
-                                          className="h-1.5 w-1.5 rounded-full bg-clinical-700"
-                                          title="PI what-if preview active"
-                                          aria-label="Simulated"
-                                        />
-                                      ) : null}
-                                    </a>
-                                    <a
-                                      href="#ia-section"
-                                      onClick={(event) => {
-                                        event.preventDefault()
-                                        scrollToSection('ia-section')
-                                      }}
-                                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-                                    >
-                                      <span className="h-1.5 w-1.5 rounded-full bg-care-600" aria-hidden="true" />
-                                      <span>IA</span>
-                                      {parsed.iaSectionPresent && iaResult ? (
-                                        <span className="font-mono font-semibold text-ink-900 tabular-nums">
-                                          {fmtNumber(effectiveOptions.iaScore, 1)}/100
-                                        </span>
-                                      ) : (
-                                        <span className="text-ink-500">
-                                          {parsed.iaSectionPresent ? 'Unscored' : 'Not in file'}
-                                        </span>
-                                      )}
-                                      {iaWhatIfApplied.hasChanges && iaManualOverride === null ? (
-                                        <span
-                                          role="img"
-                                          className="h-1.5 w-1.5 rounded-full bg-clinical-700"
-                                          title="IA what-if preview active"
-                                          aria-label="Simulated"
-                                        />
-                                      ) : null}
-                                    </a>
+                                    {(['pi', 'ia'] as const).map((key) => {
+                                      const category = simulation.score.categories[key]
+                                      const target = sources[key] === 'estimate' ? 'scoring-assumptions' : `${key}-section`
+                                      const value = Number.isInteger(category.score) ? category.score : fmtNumber(category.score, 1)
+                                      return (
+                                        <a
+                                          key={key}
+                                          href={`#${target}`}
+                                          onClick={(event) => {
+                                            event.preventDefault()
+                                            scrollToSection(target)
+                                          }}
+                                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                                        >
+                                          <span className={`h-1.5 w-1.5 rounded-full ${key === 'pi' ? 'bg-[#1F7A8C]' : 'bg-care-600'}`} aria-hidden="true" />
+                                          <span>{key.toUpperCase()}</span>
+                                          <span className="text-ink-600 tabular-nums">
+                                            {category.weight === 0
+                                              ? key === 'pi' && simulation.score.piReweighted ? 'Reweighted 0%' : '0% weight'
+                                              : `${sourceLabels[sources[key]]} ${value}%`}
+                                          </span>
+                                        </a>
+                                      )
+                                    })}
                                   </nav>
 
                                   {qSel.totalSubmitted > 0 ? (
@@ -1437,11 +1409,7 @@ export default function App() {
                             meta={meta}
                             score={simulation.score}
                             piResult={piResult}
-                            iaResult={iaResult}
-                            piManualOverride={piManualOverride}
-                            iaManualOverride={iaManualOverride}
-                            piHasWhatIf={piWhatIfApplied.hasChanges}
-                            iaHasWhatIf={iaWhatIfApplied.hasChanges}
+                            sources={sources}
                             hasCustomWeights={customWeights !== null}
                             onChange={handleOptionsChange}
                             onPiChange={handlePiChange}

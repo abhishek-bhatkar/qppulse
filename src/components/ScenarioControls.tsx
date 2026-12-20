@@ -2,12 +2,12 @@ import { useState, type CSSProperties } from 'react'
 import { ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import type {
   EcqmMeta,
-  IaScoreResult,
   PiScoreResult,
   ScoreResult,
   ScoringOptions,
   ScoringWeights,
 } from '../core/types'
+import { sourceLabels, type ScoreSource, type ScoreSources } from '../lib/scoreSources'
 import { fmtNumber } from '../lib/format'
 
 interface ScenarioControlsProps {
@@ -15,11 +15,7 @@ interface ScenarioControlsProps {
   meta: EcqmMeta
   score: ScoreResult
   piResult: PiScoreResult | null
-  iaResult: IaScoreResult | null
-  piManualOverride: number | null
-  iaManualOverride: number | null
-  piHasWhatIf?: boolean
-  iaHasWhatIf?: boolean
+  sources: ScoreSources
   hasCustomWeights: boolean
   onChange: (patch: Partial<ScoringOptions>) => void
   onPiChange: (value: number) => void
@@ -57,7 +53,7 @@ function RangeRow({
   step?: number
   suffix?: string
   accentClass: string
-  statusLabel?: 'from-file' | 'edited' | 'simulated' | 'estimate' | 'reweighted'
+  statusLabel?: ScoreSource | 'reweighted'
   disabled?: boolean
   tickValue?: number
   onResetOverride?: () => void
@@ -82,11 +78,11 @@ function RangeRow({
             </span>
           ) : statusLabel === 'from-file' ? (
             <span className="rounded bg-care-50 px-1.5 py-0.5 text-[11px] font-semibold text-care-800">
-              From file
+              {sourceLabels[statusLabel]}
             </span>
           ) : statusLabel === 'simulated' ? (
             <span className="inline-flex min-h-6 items-center gap-1 rounded bg-clinical-50 px-1.5 text-[11px] font-semibold text-clinical-700">
-              Simulated
+              {sourceLabels[statusLabel]}
               {onResetOverride ? (
                 <>
                   <span aria-hidden="true">·</span>
@@ -101,9 +97,9 @@ function RangeRow({
                 </>
               ) : null}
             </span>
-          ) : statusLabel === 'edited' ? (
+          ) : statusLabel === 'override' ? (
             <span className="inline-flex min-h-6 items-center gap-1 rounded bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-900">
-              Edited
+              {sourceLabels[statusLabel]}
               {onResetOverride ? (
                 <>
                   <span aria-hidden="true">·</span>
@@ -120,16 +116,16 @@ function RangeRow({
             </span>
           ) : statusLabel === 'estimate' ? (
             <span className="rounded bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600">
-              Estimate
+              {sourceLabels[statusLabel]}
             </span>
           ) : null}
-          <span className="font-mono text-[11.5px] font-semibold text-ink-900 tabular-nums">
+          <span hidden={statusLabel === 'reweighted'} className="font-mono text-[11.5px] font-semibold text-ink-900 tabular-nums">
             {displayValue}
             {suffix}
           </span>
         </div>
       </div>
-      <div className="relative mt-0.5">
+      <div hidden={statusLabel === 'reweighted'} className="relative mt-0.5">
         <input
           id={id}
           type="range"
@@ -159,11 +155,7 @@ export function ScenarioControls({
   meta,
   score,
   piResult,
-  iaResult,
-  piManualOverride,
-  iaManualOverride,
-  piHasWhatIf = false,
-  iaHasWhatIf = false,
+  sources,
   hasCustomWeights,
   onChange,
   onPiChange,
@@ -181,22 +173,8 @@ export function ScenarioControls({
   const completenessLow = options.completenessPercent < meta.dataCompletenessThreshold
   const piAutoReweighted = score.piReweightReason === 'small-practice-auto'
   const piSubmittedSmallPractice = score.piReweightReason === 'small-practice-pi-submitted'
-  const piStatus = piAutoReweighted
-    ? 'reweighted'
-    : piResult
-      ? piManualOverride !== null
-        ? 'edited'
-        : piHasWhatIf
-          ? 'simulated'
-          : 'from-file'
-      : 'estimate'
-  const iaStatus = iaResult
-    ? iaManualOverride !== null
-      ? 'edited'
-      : iaHasWhatIf
-        ? 'simulated'
-        : 'from-file'
-    : 'estimate'
+  const piStatus = piAutoReweighted ? 'reweighted' : sources.pi
+  const iaStatus = sources.ia
   const piRawBeforeCheck = piResult
     ? Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints)
     : 0
@@ -206,11 +184,11 @@ export function ScenarioControls({
   }
 
   return (
-    <section className="no-print card min-w-0 p-3" aria-labelledby="scenario-heading">
+    <section id="scoring-assumptions" className="no-print card min-w-0 scroll-mt-20 p-3" aria-labelledby="scenario-heading">
       <div className="flex items-center justify-between gap-2">
         <h2 id="scenario-heading" className="card-title text-[12.5px]">
           <SlidersHorizontal className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
-          Other scores
+          Scoring assumptions
         </h2>
         <button type="button" className="btn-ghost min-h-6 px-2 py-0.5 text-[11px]" onClick={onReset}>
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -218,32 +196,7 @@ export function ScenarioControls({
         </button>
       </div>
 
-      {/* Derived Quality readout */}
-      <div className="mt-2 border-y border-rule py-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-500">
-          From file
-        </p>
-        <div className="mt-1 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11.5px] font-semibold leading-tight text-ink-900">Quality score</p>
-            <p className="mt-0.5 text-[11px] leading-tight text-ink-600">
-              {score.smallPracticeBonus > 0
-                ? `From uploaded file (+${score.smallPracticeBonus} small-practice bonus)`
-                : 'From uploaded file (top 6)'}
-            </p>
-          </div>
-          <span className="font-mono text-[17px] font-bold leading-none text-clinical-700 tabular-nums">
-            {fmtNumber(score.qualityCategoryScore, 1)}
-            <span className="text-[11px] font-medium text-ink-500"> / 100</span>
-          </span>
-        </div>
-      </div>
-
-      {/* Non-quality category sliders */}
-      <div className="mt-2 space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-500">
-          Assumptions
-        </p>
+      <div className="mt-2 space-y-2 border-t border-rule pt-2">
         <div>
           <RangeRow
             id="scenario-pi"
@@ -256,13 +209,7 @@ export function ScenarioControls({
             statusLabel={piStatus}
             disabled={piAutoReweighted}
             onResetOverride={
-              !piAutoReweighted && piResult
-                ? piManualOverride !== null
-                  ? onResetPiOverride
-                  : piHasWhatIf
-                    ? onResetPiWhatIf
-                    : undefined
-                : undefined
+              piStatus === 'override' ? onResetPiOverride : piStatus === 'simulated' ? onResetPiWhatIf : undefined
             }
             onChange={onPiChange}
           />
@@ -275,7 +222,7 @@ export function ScenarioControls({
               PI data is in this file, so CMS keeps PI at 25%. Omit PI to auto-reweight to 40 / 0 / 30 / 30.
             </p>
           ) : null}
-          {!piAutoReweighted && piResult?.zeroScoreRisk && piManualOverride === null ? (
+          {!piAutoReweighted && piResult?.zeroScoreRisk && piStatus !== 'override' ? (
             <p className="mt-1 rounded-md bg-alert-50 px-2 py-1 text-[11px] leading-snug text-alert-800 tabular-nums">
               Required check missing or not met — CMS scores 0 ({fmtNumber(piRawBeforeCheck, 1)} pts earned before check).
             </p>
@@ -291,13 +238,7 @@ export function ScenarioControls({
           accentClass="accent-care"
           statusLabel={iaStatus}
           onResetOverride={
-            iaResult
-              ? iaManualOverride !== null
-                ? onResetIaOverride
-                : iaHasWhatIf
-                  ? onResetIaWhatIf
-                  : undefined
-              : undefined
+            iaStatus === 'override' ? onResetIaOverride : iaStatus === 'simulated' ? onResetIaWhatIf : undefined
           }
           onChange={onIaChange}
         />
@@ -308,7 +249,7 @@ export function ScenarioControls({
           min={0}
           max={100}
           accentClass="accent-slate"
-          statusLabel="estimate"
+          statusLabel={sources.cost}
           onChange={(value) => onChange({ costScore: value })}
         />
       </div>
