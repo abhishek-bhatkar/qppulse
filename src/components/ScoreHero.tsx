@@ -338,9 +338,14 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
           </div>
         </div>
       </div>
-      <div className="mt-3 border-t border-rule-soft pt-3">
-        <CategoryChart score={score} />
-      </div>
+      <details className="mt-2 border-t border-rule-soft pt-2">
+        <summary className="cursor-pointer text-[11px] font-semibold text-clinical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-clinical-500">
+          View category scores
+        </summary>
+        <div className="mt-2">
+          <CategoryChart score={score} />
+        </div>
+      </details>
     </section>
   )
 }
