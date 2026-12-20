@@ -174,7 +174,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
           {/* Open hairline metric ledger */}
           <div className="mt-2 grid grid-cols-3 divide-x divide-rule border-y border-rule">
             <div className="min-w-0 py-1.5 pl-0 pr-2.5">
-              <span className="block text-[11px] font-medium leading-tight text-ink-600">Quality</span>
+              <span className="block text-[11px] font-medium leading-tight text-ink-600">Quality points</span>
               <span className="mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] text-ink-900 tabular-nums">
                 {fmtPoints(rawAnimated)}
                 <span className="ml-0.5 text-[11px] font-medium tracking-normal text-ink-500">

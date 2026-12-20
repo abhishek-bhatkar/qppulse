@@ -480,28 +480,18 @@ function MeasureRow({
           id={drawerId}
           className="border-t border-rule-soft bg-ink-50/70 px-3 py-2.5 sm:px-4"
         >
-          <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-900">
-            {measure.title}
-          </p>
+          {measure.title.length > 60 ? (
+            <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-900">
+              {measure.title}
+            </p>
+          ) : null}
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-snug text-ink-600 tabular-nums">
-            <span>{selection.full}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono">{measure.measureId ?? 'Unknown UUID'}</span>
-            {measure.cmsId ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono">{measure.cmsId}</span>
-              </>
-            ) : null}
             {measure.benchmarkYear !== null ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>Benchmark {measure.benchmarkYear}</span>
-              </>
+              <span>Benchmark {measure.benchmarkYear}</span>
             ) : null}
             {baselineChanged ? (
               <>
-                <span aria-hidden="true">·</span>
+                {measure.benchmarkYear !== null ? <span aria-hidden="true">·</span> : null}
                 <span className="text-care-700">
                   Baseline {fmtRate(baseRate)} ({baseNumer ?? '—'}/{baseline.eligible ?? '—'})
                 </span>

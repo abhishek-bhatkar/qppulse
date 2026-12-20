@@ -225,7 +225,7 @@ export function ScenarioControls({
         </p>
         <div className="mt-1 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11.5px] font-semibold leading-tight text-ink-900">Quality</p>
+            <p className="text-[11.5px] font-semibold leading-tight text-ink-900">Quality score</p>
             <p className="mt-0.5 text-[11px] leading-tight text-ink-600">
               {score.smallPracticeBonus > 0
                 ? `From uploaded file (+${score.smallPracticeBonus} small-practice bonus)`
@@ -234,6 +234,7 @@ export function ScenarioControls({
           </div>
           <span className="font-mono text-[17px] font-bold leading-none text-clinical-700 tabular-nums">
             {fmtNumber(score.qualityCategoryScore, 1)}
+            <span className="text-[11px] font-medium text-ink-500"> / 100</span>
           </span>
         </div>
       </div>
