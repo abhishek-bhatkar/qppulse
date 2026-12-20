@@ -379,7 +379,7 @@ export function PreCheckInspector({
           <div className="mt-4 flex items-center gap-2 rounded-lg bg-care-50 px-3.5 py-2.5 text-[12px] text-care-900">
             <CircleCheck className="h-4 w-4 shrink-0 text-care-600" aria-hidden="true" />
             <span>
-              <strong className="font-semibold">No blocking issues found.</strong> Review any warnings before uploading.
+              <strong className="font-semibold">No blocking issues found.</strong>{summary.warn > 0 ? ' Review warnings before uploading.' : ' No warnings to review.'}
             </span>
           </div>
         )}

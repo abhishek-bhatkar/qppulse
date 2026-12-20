@@ -867,9 +867,9 @@ export default function App() {
       {/* Compact single-row sticky workspace header */}
       <header className="no-print sticky top-0 z-40 border-b border-rule bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex min-h-12 w-full max-w-[1380px] flex-nowrap items-center justify-between gap-1.5 px-3 py-1.5 sm:min-h-[52px] sm:gap-3 sm:px-6 lg:px-10">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <QppulseMark />
-            <h1 className="truncate text-[16px] font-bold leading-none tracking-[-0.03em] text-ink-900 sm:text-[17px]">
+            <h1 className="max-[379px]:sr-only text-[16px] font-bold leading-none tracking-[-0.03em] text-ink-900 sm:text-[17px]">
               QPPulse
             </h1>
             {meta ? (
@@ -893,7 +893,7 @@ export default function App() {
                   loading={readingUpload}
                   onRequestUpload={() => setUploadDialogOpen(true)}
                   shortLabel="Upload"
-                  className="btn-primary min-h-8 whitespace-nowrap px-2 text-[11px] sm:px-3 sm:text-[12px]"
+                  className="btn-primary min-h-10 whitespace-nowrap px-2 text-[11px] sm:min-h-8 sm:px-3 sm:text-[12px]"
                   iconClassName="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5"
                 />
               </>
@@ -1095,7 +1095,7 @@ export default function App() {
 
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-600">
                 {activeSampleId !== null ? (
-                  <span className="sr-only">Sample file loaded</span>
+                  <span className="text-[12px] font-medium text-ink-600 sm:hidden">Sample: {SAMPLE_FILES.find((sample) => sample.id === activeSampleId)?.label}</span>
                 ) : (
                   <>
                     <span
@@ -1108,15 +1108,6 @@ export default function App() {
                     >
                       {source.name}
                     </span>
-                    <UploadTrigger
-                      disabled={busy}
-                      loading={readingUpload}
-                      onRequestUpload={() => setUploadDialogOpen(true)}
-                      label="Replace file"
-                      title="Replace with another QRDA-III XML export from your EHR"
-                      className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 transition-colors hover:text-clinical-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
-                      iconClassName="h-3 w-3 shrink-0"
-                    />
                   </>
                 )}
                 {parsed.ok && parsed.programName ? (
@@ -1226,7 +1217,7 @@ export default function App() {
                         </div>
                       </div>
                     ) : (
-                      <section className="card p-4" aria-labelledby="composite-heading">
+                      <section id="score-summary" tabIndex={-1} className="card scroll-mt-20 p-4" aria-labelledby="composite-heading">
                         <h2 id="composite-heading" className="card-title">MIPS Score · Incomplete</h2>
                         {hasQuality && (
                           <p className="mt-1 text-sm">
@@ -1243,8 +1234,16 @@ export default function App() {
                           <div className="mt-3 flex flex-wrap items-center gap-2">
                             <button
                               type="button"
-                              className="btn-primary no-print"
-                              onClick={() => setEstimatesAdded([...estimatesAdded, ...missing])}
+                              className="btn-primary no-print min-h-10 sm:min-h-8"
+                              onClick={() => {
+                                const first = missing[0]
+                                setEstimatesAdded([...estimatesAdded, ...missing])
+                                requestAnimationFrame(() => {
+                                  const slider = document.getElementById(`scenario-${first}`)
+                                  slider?.focus({ preventScroll: true })
+                                  slider?.scrollIntoView({ block: 'center', behavior: 'instant' })
+                                })
+                              }}
                             >
                               Add estimates
                             </button>
@@ -1284,21 +1283,6 @@ export default function App() {
                                     aria-label="Jump to category"
                                     className="flex flex-wrap items-center gap-1.5"
                                   >
-                                    <a
-                                      href="#quality-section"
-                                      onClick={(event) => {
-                                        event.preventDefault()
-                                        scrollToSection('quality-section')
-                                      }}
-                                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-                                    >
-                                      <span className="h-1.5 w-1.5 rounded-full bg-clinical-700" aria-hidden="true" />
-                                      <span>Quality</span>
-                                      <span className="font-mono font-semibold text-ink-900 tabular-nums">
-                                        {fmtNumber(simulation.score.qualityTotalWithBonus, 1)}/
-                                        {simulation.score.qualityMaxPoints}
-                                      </span>
-                                    </a>
                                     {(['pi', 'ia'] as const).map((key) => {
                                       const category = simulation.score.categories[key]
                                       const target = sources[key] === 'estimate' || sources[key] === 'missing' ? 'scoring-assumptions' : `${key}-section`
@@ -1311,7 +1295,7 @@ export default function App() {
                                             event.preventDefault()
                                             scrollToSection(target)
                                           }}
-                                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                                          className="inline-flex min-h-10 sm:min-h-6 items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-white px-2 py-0.5 font-medium text-ink-800 transition-colors hover:border-clinical-300 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
                                         >
                                           <span className={`h-1.5 w-1.5 rounded-full ${key === 'pi' ? 'bg-[#1F7A8C]' : 'bg-care-600'}`} aria-hidden="true" />
                                           <span>{key.toUpperCase()}</span>

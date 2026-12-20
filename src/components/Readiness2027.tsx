@@ -209,19 +209,7 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
               <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-clinical-700" aria-hidden="true" />
               {friendlyReadinessSummary(report)}
             </p>
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-              <span className="inline-flex items-center rounded-full bg-clinical-100/70 px-2 py-0.5 text-clinical-700">
-                {idUpdatesInSample} ID update{idUpdatesInSample === 1 ? '' : 's'}
-              </span>
-              <span className="inline-flex items-center rounded-full bg-amber-100/70 px-2 py-0.5 text-amber-900">
-                {notListedInSample} not listed
-              </span>
-              {coreInSample > 0 ? (
-                <span className="inline-flex items-center rounded-full bg-care-100/70 px-2 py-0.5 text-care-800">
-                  {coreInSample} core
-                </span>
-              ) : null}
-            </div>
+
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 border-y border-rule sm:gap-x-6 lg:grid-cols-4 lg:gap-x-0 lg:divide-x lg:divide-rule">
@@ -255,7 +243,7 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
             <div className="min-w-0 py-3.5 lg:px-4 lg:last:pr-0">
               <span className="stat-label block">{report.nextYear} benchmarks</span>
               <span
-                className={`stat-value mt-1 block ${report.hasNextYearBenchmarks ? 'text-care-700' : 'text-amber-700'}`}
+                className={`mt-1 block text-base font-semibold sm:text-xl ${report.hasNextYearBenchmarks ? 'text-care-700' : 'text-amber-700'}`}
               >
                 {report.hasNextYearBenchmarks ? 'Available' : 'Not published yet'}
               </span>

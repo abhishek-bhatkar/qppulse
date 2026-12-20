@@ -1,8 +1,6 @@
-import type { ReactNode } from 'react'
 import { ArrowRight, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp } from 'lucide-react'
 import type { ScoreResult, SimulationResult } from '../core/types'
 import { fmtComposite, fmtNumber, fmtPoints, fmtSignedPercent, fmtSignedPoints } from '../lib/format'
-import { useAnimatedNumber } from '../lib/useAnimatedNumber'
 import type { ScoreSources } from '../lib/scoreSources'
 import { CompositeGauge } from './CompositeGauge'
 import CategoryChart from './CategoryChart'
@@ -28,13 +26,8 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
   const delta = score.compositeScore - baseline.compositeScore
   const threshold = score.threshold
   const gap = Math.abs(score.gapToThreshold)
-  const crossedCliff = !baseline.aboveThreshold && score.aboveThreshold
-  const lostCliff = baseline.aboveThreshold && !score.aboveThreshold
   const hasSimulation = Math.abs(delta) > 1e-6
 
-  const rawAnimated = useAnimatedNumber(score.qualityTotalWithBonus)
-  const gapAnimated = useAnimatedNumber(gap)
-  const adjustAnimated = useAnimatedNumber(score.paymentAdjustmentPercent)
   const qualityBonusCapped =
     score.smallPracticeBonus > 0 &&
     score.qualityRawPoints + score.smallPracticeBonus > score.qualityMaxPoints
@@ -60,28 +53,6 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
     return { ...seg, extent, start }
   })
 
-  const headline: ReactNode = crossedCliff ? (
-    <>
-      Crossed <span className="font-semibold tabular-nums">{threshold.toFixed(1)}</span>. Penalty
-      avoided.
-    </>
-  ) : lostCliff ? (
-    <>
-      Dropped below <span className="font-semibold tabular-nums">{threshold.toFixed(1)}</span>.
-      Penalty applies.
-    </>
-  ) : score.aboveThreshold ? (
-    <>
-      <span className="font-semibold tabular-nums">{fmtNumber(gap, 1)} pts</span> above the{' '}
-      {threshold.toFixed(1)} threshold.
-    </>
-  ) : (
-    <>
-      <span className="font-semibold tabular-nums">{fmtNumber(gap, 1)} pts</span> below the{' '}
-      {threshold.toFixed(1)} threshold.
-    </>
-  )
-
   const stateRule = score.aboveThreshold
     ? 'bg-care-600'
     : score.compositeScore >= 60
@@ -90,7 +61,9 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
 
   return (
     <section
-      className="card stage-in relative min-w-0 overflow-hidden p-3 sm:p-3.5"
+      id="score-summary"
+      tabIndex={-1}
+      className="card stage-in relative min-w-0 scroll-mt-20 overflow-hidden p-3 sm:p-3.5"
       aria-labelledby="composite-heading"
     >
       <div className={`absolute inset-x-0 top-0 h-[3px] ${stateRule}`} aria-hidden="true" />
@@ -130,11 +103,7 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
               {fmtSignedPoints(delta, 1)}
             </span>
           </div>
-        ) : (
-          <span className="inline-flex items-center rounded-full bg-ink-100/70 px-2.5 py-0.5 text-[11px] font-medium leading-tight text-ink-600">
-            Baseline
-          </span>
-        )}
+        ) : null}
       </div>
 
       <div className="mt-2 grid grid-cols-1 items-center gap-2.5 md:grid-cols-[minmax(0,185px)_minmax(0,1fr)] xl:gap-4">
@@ -161,24 +130,13 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
               ) : (
                 <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              {score.aboveThreshold ? 'SAFE' : 'AT RISK'}
+              {score.aboveThreshold ? 'MEETS THRESHOLD' : 'AT RISK'}
             </span>
-            {crossedCliff ? (
-              <span className="inline-flex items-center whitespace-nowrap rounded-full bg-care-50 px-2 py-0.5 text-[11px] font-semibold leading-tight text-care-800">
-                Penalty avoided
-              </span>
-            ) : null}
           </div>
 
           <h3 className="mt-1 text-pretty font-display text-[24px] font-medium leading-[1.08] tracking-[-0.02em] text-ink-900 tabular-nums sm:text-[26px]">
-            {headline}
+            {gap === 0 ? 'At' : `${fmtNumber(gap, 1)} pts ${score.aboveThreshold ? 'above' : 'below'}`} the {threshold.toFixed(1)} threshold.
           </h3>
-          <p className="mt-0.5 max-w-[46ch] text-pretty text-[11.5px] leading-snug text-ink-600">
-            {score.aboveThreshold
-              ? 'Above the Medicare penalty threshold.'
-              : 'Close the top gap below to avoid a penalty.'}
-          </p>
-
           {assumptions.length > 0 ? (
             <p className="mt-1 text-[11.5px] leading-snug text-ink-600">
               Estimates included: {assumptions.join(', ')}.
@@ -190,7 +148,7 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
             <div className="min-w-0 py-1.5 pl-0 pr-2.5">
               <span className="block text-[11px] font-medium leading-tight text-ink-600">Quality points</span>
               <span className="mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] text-ink-900 tabular-nums">
-                {fmtPoints(rawAnimated)}
+                {fmtPoints(score.qualityTotalWithBonus)}
                 <span className="ml-0.5 text-[11px] font-medium tracking-normal text-ink-500">
                   /{score.qualityMaxPoints}
                 </span>
@@ -217,15 +175,15 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
             </div>
             <div className="min-w-0 px-2.5 py-1.5">
               <span className="block text-[11px] font-medium leading-tight text-ink-600">
-                To {threshold.toFixed(1)}
+                {score.aboveThreshold ? 'Above' : 'To'} {threshold.toFixed(1)}
               </span>
               <span
                 className={`mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
                   score.aboveThreshold ? 'text-care-700' : 'text-alert-700'
                 }`}
               >
-                {score.aboveThreshold ? '+' : '−'}
-                {fmtNumber(gapAnimated, 1)}
+                {score.aboveThreshold ? '+' : ''}
+                {fmtNumber(gap, 1)}
               </span>
               <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">
                 {score.aboveThreshold ? 'pts above' : 'pts needed'}
@@ -238,7 +196,7 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
                   score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'
                 }`}
               >
-                {fmtSignedPercent(adjustAnimated, 2)}
+                {fmtSignedPercent(score.paymentAdjustmentPercent, 2)}
               </span>
               <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">Medicare Part B</span>
             </div>
@@ -247,7 +205,7 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
           {/* 4-category ruler bar */}
           <div className="mt-2">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
-              <span className="font-semibold text-ink-700">Score breakdown</span>
+              <span className="font-semibold text-ink-700">Weighted points</span>
               <span
                 className="font-mono text-[11px] text-ink-600 tabular-nums"
                 title={
@@ -258,7 +216,7 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
                       : undefined
                 }
               >
-                {cats.quality.weight} / {cats.pi.weight} / {cats.ia.weight} / {cats.cost.weight}%
+                Weights: {cats.quality.weight} / {cats.pi.weight} / {cats.ia.weight} / {cats.cost.weight}%
                 {score.piReweighted ? (
                   <span className="ml-1.5 font-sans text-[11px] font-medium text-clinical-700">
                     · PI reweighted

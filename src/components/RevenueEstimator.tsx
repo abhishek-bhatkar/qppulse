@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { CircleDollarSign } from 'lucide-react'
 import type { ScoreResult } from '../core/types'
 import { fmtSignedPercent, fmtSignedUsd, fmtUsd } from '../lib/format'
-import { useAnimatedNumber } from '../lib/useAnimatedNumber'
 
 interface RevenueEstimatorProps {
   score: ScoreResult
@@ -40,7 +39,6 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
   }
   const adjustment = score.paymentAdjustmentPercent
   const annualImpact = (partBRevenue * adjustment) / 100
-  const animatedImpact = useAnimatedNumber(annualImpact)
   const clamped = Math.max(-9, Math.min(9, adjustment))
   const position = 50 + (clamped / 9) * 50
   const barWidth = Math.abs(position - 50)
@@ -91,7 +89,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
                 positive ? 'text-care-700' : 'text-alert-700'
               }`}
             >
-              {fmtSignedUsd(animatedImpact)}
+              {fmtSignedUsd(annualImpact)}
             </p>
             <span
               className={`status-transition font-mono text-[11px] font-bold tabular-nums ${

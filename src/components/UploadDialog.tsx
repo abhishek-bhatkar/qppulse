@@ -230,13 +230,13 @@ export function UploadDialog({
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-rule bg-ink-50/40 px-5 py-3 sm:px-6">
-          <button type="button" className="btn-ghost" onClick={closeDialog}>
+          <button type="button" className="btn-ghost min-h-10 sm:min-h-8" onClick={closeDialog}>
             Cancel
           </button>
           <button
             ref={chooseButtonRef}
             type="button"
-            className="btn-primary"
+            className="btn-primary min-h-10 sm:min-h-8"
             disabled={busy}
             aria-busy={busy || undefined}
             onClick={() => inputRef.current?.click()}

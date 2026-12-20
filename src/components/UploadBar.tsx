@@ -209,7 +209,7 @@ export function SampleSwitcher({
         }
         onClick={handleTriggerClick}
         onKeyDown={handleTriggerKeyDown}
-        className="inline-flex min-h-8 min-w-0 items-center gap-1 whitespace-nowrap rounded-lg bg-ink-100/70 px-1.5 py-1 text-[11.5px] font-semibold text-ink-800 transition-colors hover:bg-ink-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-60 sm:gap-1.5 sm:px-2"
+        className="inline-flex min-h-10 min-w-0 items-center gap-1 whitespace-nowrap rounded-lg sm:min-h-8 bg-ink-100/70 px-1.5 py-1 text-[11.5px] font-semibold text-ink-800 transition-colors hover:bg-ink-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-60 sm:gap-1.5 sm:px-2"
       >
         {isBusy ? (
           <LoaderCircle
@@ -546,7 +546,7 @@ export function ExportMenu({
       <button
         ref={triggerRef}
         type="button"
-        className="btn-ghost no-print min-h-8 whitespace-nowrap px-1.5 sm:px-2.5"
+        className="btn-ghost no-print min-h-10 sm:min-h-8 whitespace-nowrap px-1.5 sm:px-2.5"
         disabled={!canExport}
         aria-haspopup="menu"
         aria-expanded={open}

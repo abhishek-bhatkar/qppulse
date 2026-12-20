@@ -144,7 +144,7 @@ function RangeRow({
           disabled={disabled}
           onChange={(event) => onChange(Number(event.target.value))}
           style={{ '--range-pct': `${pct}%` } as CSSProperties}
-          className={`range-input range-input-compact block w-full ${accentClass} ${disabled ? 'cursor-not-allowed' : ''}`}
+          className={`range-input range-input-compact block min-h-10 w-full sm:min-h-0 ${accentClass} ${disabled ? 'cursor-not-allowed' : ''}`}
         />
         {tickPct !== null ? (
           <span
@@ -204,6 +204,9 @@ export function ScenarioControls({
         </button>
       </div>
 
+      <a href="#score-summary" className="mt-2 inline-flex min-h-10 items-center text-xs font-semibold text-clinical-700 underline xl:hidden">
+        Return to score
+      </a>
       <div className="mt-2 space-y-2 border-t border-rule pt-2">
         <div>
           <RangeRow

@@ -120,7 +120,7 @@ export function RoiCallout({
           <span className="sr-only"> to </span>
           <ArrowRight className="h-3 w-3" aria-hidden="true" />
           {fmtComposite(preview)}
-          {crossesCliff ? <span>· Penalty avoided</span> : null}
+          {crossesCliff ? <span>· Threshold reached</span> : null}
         </span>
         <span className="font-mono text-[11px] font-semibold text-ink-700 tabular-nums">
           {fmtSignedPoints(delta, 1)} pts
@@ -137,7 +137,7 @@ export function RoiCallout({
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className={`no-print group inline-flex min-h-8 items-center justify-center sm:min-h-7 ${
+          className={`no-print group inline-flex min-h-10 items-center justify-center sm:min-h-7 ${
             crossesCliff ? 'btn-emerald' : 'btn-primary'
           } px-2.5 py-1 text-[11.5px]`}
           onClick={() => onApply(best.scoreKey, closures)}

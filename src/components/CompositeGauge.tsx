@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { fmtComposite, fmtNumber } from '../lib/format'
-import { useAnimatedNumber } from '../lib/useAnimatedNumber'
 
 interface CompositeGaugeProps {
   score: number
@@ -35,7 +34,6 @@ const DEGREE_TICKS = Array.from({ length: 21 }, (_, index) => index)
 
 export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold }: CompositeGaugeProps) {
   const safeScore = Math.max(0, Math.min(100, score))
-  const animatedScore = Math.max(0, Math.min(100, useAnimatedNumber(safeScore)))
   const thresholdT = Math.max(0, Math.min(1, threshold / 100))
 
   const [rippleKey, setRippleKey] = useState(0)
@@ -76,7 +74,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`MIPS score ${fmtComposite(safeScore)} out of 100 against a ${threshold.toFixed(1)} Medicare threshold. Status: ${aboveThreshold ? 'SAFE' : 'AT RISK'}.`}
+        aria-label={`MIPS score ${fmtComposite(safeScore)} out of 100 against a ${threshold.toFixed(1)} Medicare threshold. Status: ${aboveThreshold ? 'MEETS THRESHOLD' : 'AT RISK'}.`}
         className="h-auto w-full overflow-visible"
       >
         {/* Base track */}
@@ -149,8 +147,8 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
           stroke={arcColor}
           strokeWidth="14"
           strokeLinecap="round"
-          strokeDasharray={`${animatedScore} 100`}
-          strokeOpacity={animatedScore > 0.1 ? 1 : 0}
+          strokeDasharray={`${safeScore} 100`}
+          strokeOpacity={safeScore > 0.1 ? 1 : 0}
           className="gauge-arc"
         />
 
@@ -195,7 +193,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
         ) : null}
 
         {/* Current value knob */}
-        {animatedScore > 0.1 ? (
+        {safeScore > 0.1 ? (
           <circle
             cx={currentKnob.x}
             cy={currentKnob.y}
@@ -250,7 +248,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
           fill="#0D1418"
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
-          {fmtComposite(animatedScore)}
+          {fmtComposite(safeScore)}
         </text>
         <text
           x={CX}
@@ -288,14 +286,8 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-3 rounded-full bg-care-600" aria-hidden="true" />
-          {threshold.toFixed(1)}+ safe
+          At least {threshold.toFixed(1)}
         </span>
-        {hasSimulation ? (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-0 border-l-2 border-dashed border-ink-500" aria-hidden="true" />
-            baseline {fmtComposite(baseline ?? safeScore)}
-          </span>
-        ) : null}
       </div>
     </div>
   )

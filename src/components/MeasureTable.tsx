@@ -418,7 +418,7 @@ function MeasureRow({
               <div className="inline-flex items-center gap-1">
                 <button
                   type="button"
-                  className="btn-stepper h-8 w-8 sm:h-6 sm:w-6"
+                  className="btn-stepper h-10 w-10 sm:h-6 sm:w-6"
                   disabled={sliderValue <= 0}
                   onClick={() => onClosuresChange(measure.scoreKey, Math.max(0, sliderValue - 1))}
                   aria-label={`Reduce simulated patients for Measure ${measureRef}`}
@@ -433,7 +433,7 @@ function MeasureRow({
                 </span>
                 <button
                   type="button"
-                  className="btn-stepper h-8 w-8 sm:h-6 sm:w-6"
+                  className="btn-stepper h-10 w-10 sm:h-6 sm:w-6"
                   disabled={sliderValue >= maxClosures}
                   onClick={() =>
                     onClosuresChange(measure.scoreKey, Math.min(maxClosures, sliderValue + 1))
@@ -458,7 +458,7 @@ function MeasureRow({
           <div className="no-print flex items-center justify-end md:justify-self-end">
             <button
               type="button"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100/70 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 md:h-6 md:w-6"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100/70 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 md:h-6 md:w-6"
               aria-expanded={open}
               aria-controls={drawerId}
               aria-label={
@@ -519,7 +519,7 @@ function MeasureRow({
                     <button
                       type="button"
                       onClick={() => onClosuresChange(measure.scoreKey, 0)}
-                      className="inline-flex min-h-8 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 transition-colors hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 sm:min-h-6"
+                      className="inline-flex min-h-10 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 transition-colors hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 sm:min-h-6"
                       aria-label={`Reset simulated patients for Measure ${measureRef}`}
                     >
                       <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
@@ -538,7 +538,7 @@ function MeasureRow({
                     onClosuresChange(measure.scoreKey, Number(event.target.value))
                   }
                   style={{ '--range-pct': `${sliderPct}%` } as CSSProperties}
-                  className={`range-input mt-1 min-h-8 w-full sm:min-h-6 ${isBestRoi ? 'accent-care' : 'accent-clinical'}`}
+                  className={`range-input mt-1 min-h-10 w-full sm:min-h-6 ${isBestRoi ? 'accent-care' : 'accent-clinical'}`}
                   aria-label={`${isInverse ? 'Patients to reduce' : 'Patients to close'} for Measure ${measureRef}`}
                   aria-valuetext={`${sliderValue} of ${maxClosures} patient gaps simulated; ${fmtPoints(measure.points)} points`}
                 />
@@ -606,7 +606,7 @@ export function MeasureTable({
             className="flex items-center gap-1.5 text-[12.5px] font-semibold leading-tight text-ink-900"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-ink-900" aria-hidden="true" />
-            Top 6 counted
+            Counted measures
             <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-ink-600 tabular-nums">
               {selection.missingOutcomeOrHighPriority
                 ? `${measures.length} + 0 slot`
