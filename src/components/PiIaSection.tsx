@@ -64,6 +64,15 @@ interface PiIaSectionProps {
 
 const MAX_EXTRA_IA = 2
 const MANDATORY_SET = new Set<string>(PI_MANDATORY_ATTESTATION_IDS)
+const TOGGLEABLE_BOOLEAN_IDS = new Set<string>([
+  'PI_EP_2',
+  'PI_PHCDRR_1',
+  'PI_PHCDRR_1_PRE',
+  'PI_PHCDRR_1_PROD',
+  'PI_PHCDRR_3',
+  'PI_PHCDRR_3_PRE',
+  'PI_PHCDRR_3_PROD',
+])
 
 function piStatusBadgeClass(status: PiMeasureScoreItem['status']): string {
   switch (status) {
@@ -399,12 +408,18 @@ export function PiIaSection({
                 Earned {fmtNumber(piRawTotal, 1)} pts before check.
                 {piResult.failedRequiredIds.length > 0 ? (
                   <span className="block text-alert-800">
-                    Not met: <span className="font-mono">{piResult.failedRequiredIds.join(', ')}</span>
+                    Not met:{' '}
+                    {piResult.failedRequiredIds
+                      .map((id) => piIaData?.piMeasures[id]?.title ?? id)
+                      .join(', ')}
                   </span>
                 ) : null}
                 {piResult.missingRequiredIds.length > 0 ? (
                   <span className="block text-alert-800">
-                    Missing: <span className="font-mono">{piResult.missingRequiredIds.join(', ')}</span>
+                    Missing:{' '}
+                    {piResult.missingRequiredIds
+                      .map((id) => piIaData?.piMeasures[id]?.title ?? id)
+                      .join(', ')}
                   </span>
                 ) : null}
               </div>
@@ -420,7 +435,7 @@ export function PiIaSection({
           ) : null}
 
           <div className="mt-4 border-t border-rule">
-            <div className="hidden grid-cols-[minmax(0,1fr)_168px_108px_96px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 sm:grid">
+            <div className="hidden grid-cols-[minmax(0,1fr)_168px_108px_96px] gap-3 border-b border-rule-soft py-2 text-[10.5px] font-semibold text-ink-500 md:grid">
               <span>Measure</span>
               <span>Result / What-if</span>
               <span>Status</span>
@@ -442,22 +457,27 @@ export function PiIaSection({
                       ? [primaryExclId]
                       : []
                 const isSimulated = piSimulatedSet.has(item.measureId)
+                const hasEngagementBadge = activeEngagementLevelFor(item.measureId) !== null
+                const displayTitle = hasEngagementBadge
+                  ? item.title.replace(/\s+Active Engagement Level [12]$/, '')
+                  : item.title
 
                 const canToggleBoolean =
                   !isExclusionRow &&
-                  (isMandatoryGate || (item.measureId === 'PI_EP_2' && parsedItem?.kind === 'boolean'))
+                  (isMandatoryGate ||
+                    (TOGGLEABLE_BOOLEAN_IDS.has(item.measureId) && parsedItem?.kind === 'boolean'))
 
                 return (
                   <li
                     key={item.measureId}
-                    className={`py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_168px_108px_96px] sm:items-start sm:gap-3 ${
+                    className={`py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_168px_108px_96px] md:items-start md:gap-3 ${
                       isSimulated ? 'bg-clinical-50/40 -mx-2 px-2 rounded-lg' : ''
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-[12.5px] font-medium leading-snug text-ink-900">
-                          {item.title}
+                          {displayTitle}
                         </span>
                         <span className="font-mono text-[10.5px] text-ink-500">
                           {item.measureId}
@@ -485,8 +505,8 @@ export function PiIaSection({
                       ) : null}
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] tabular-nums sm:mt-0 sm:contents">
-                      <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-start sm:gap-1">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] tabular-nums md:mt-0 md:contents">
+                      <div className="flex flex-wrap items-center gap-2 md:flex-col md:items-start md:gap-1">
                         {isExclusionRow ? (
                           <YesNoToggle
                             label={`${item.title} (${item.measureId}) what-if`}
@@ -508,6 +528,7 @@ export function PiIaSection({
                         {primaryExclId ? (
                           <button
                             type="button"
+                            aria-label={`${item.isExcluded ? 'Include' : 'Exclude'} ${item.title} (${item.measureId})`}
                             onClick={() =>
                               item.isExcluded
                                 ? onTogglePiExclusion(primaryExclId, false, allRelatedExclIds)
@@ -520,12 +541,12 @@ export function PiIaSection({
                         ) : null}
                       </div>
 
-                      <span className="sm:self-start">
+                      <span className="md:self-start">
                         <span className={`badge ${piStatusBadgeClass(item.status)}`}>
                           {piMeasureStatusLabel(item.status)}
                         </span>
                       </span>
-                      <span className="min-w-[80px] whitespace-nowrap font-mono text-[11.5px] font-semibold text-ink-900 sm:self-start sm:text-right">
+                      <span className="min-w-[80px] whitespace-nowrap font-mono text-[11.5px] font-semibold text-ink-900 md:self-start md:text-right">
                         {formatPiPoints(item)}
                       </span>
                     </div>
@@ -540,7 +561,7 @@ export function PiIaSection({
                 return (
                   <li
                     key={`missing-${measureId}`}
-                    className="py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_168px_108px_96px] sm:items-start sm:gap-3"
+                    className="py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_168px_108px_96px] md:items-start md:gap-3"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -556,18 +577,18 @@ export function PiIaSection({
                       </p>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] tabular-nums sm:mt-0 sm:contents">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] tabular-nums md:mt-0 md:contents">
                       <YesNoToggle
                         label={`${title} (${measureId}) what-if`}
                         value={null}
                         onChange={(next) => onTogglePiAttestation(measureId, next)}
                       />
-                      <span className="sm:self-start">
+                      <span className="md:self-start">
                         <span className={`badge ${piStatusBadgeClass('missing-value')}`}>
                           {piMeasureStatusLabel('missing-value')}
                         </span>
                       </span>
-                      <span className="min-w-[80px] whitespace-nowrap font-mono text-[11.5px] font-semibold text-ink-500 sm:self-start sm:text-right">
+                      <span className="min-w-[80px] whitespace-nowrap font-mono text-[11.5px] font-semibold text-ink-500 md:self-start md:text-right">
                         —
                       </span>
                     </div>

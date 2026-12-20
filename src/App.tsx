@@ -82,7 +82,12 @@ function emptyIaWhatIf(): IaWhatIfOverrides {
 }
 
 function scrollToSection(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  document
+    .getElementById(id)
+    ?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })
 }
 
 const TABS: Array<{ id: TabId; label: string; icon: typeof ChartBar }> = [
@@ -1054,12 +1059,15 @@ export default function App() {
                                 {fmtNumber(effectiveOptions.piScore, 1)}/100
                               </span>
                             ) : (
-                              <span className="text-ink-500">Not in file</span>
+                              <span className="text-ink-500">
+                                {parsed.piSectionPresent ? 'Unscored' : 'Not in file'}
+                              </span>
                             )}
                             {piWhatIfApplied.hasChanges &&
                             piManualOverride === null &&
                             simulation.score.piReweightReason !== 'small-practice-auto' ? (
                               <span
+                                role="img"
                                 className="h-1.5 w-1.5 rounded-full bg-clinical-700"
                                 title="PI what-if preview active"
                                 aria-label="Simulated"
@@ -1079,16 +1087,16 @@ export default function App() {
                             <span className="text-ink-400" aria-hidden="true">·</span>
                             {parsed.iaSectionPresent && iaResult ? (
                               <span className="font-mono font-semibold text-ink-900 tabular-nums">
-                                {Number.isInteger(effectiveOptions.iaScore)
-                                  ? effectiveOptions.iaScore
-                                  : fmtNumber(effectiveOptions.iaScore, 1)}
-                                /100
+                                {fmtNumber(effectiveOptions.iaScore, 1)}/100
                               </span>
                             ) : (
-                              <span className="text-ink-500">Not in file</span>
+                              <span className="text-ink-500">
+                                {parsed.iaSectionPresent ? 'Unscored' : 'Not in file'}
+                              </span>
                             )}
                             {iaWhatIfApplied.hasChanges && iaManualOverride === null ? (
                               <span
+                                role="img"
                                 className="h-1.5 w-1.5 rounded-full bg-clinical-700"
                                 title="IA what-if preview active"
                                 aria-label="Simulated"

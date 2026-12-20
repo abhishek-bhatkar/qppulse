@@ -287,7 +287,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     for (const item of piResult.items) {
       const raw = parsedPiById.get(item.measureId)
       const level = activeEngagementLabel(activeEngagementLevelFor(item.measureId))
-      const measureTitle = `${item.title.replaceAll('|', '/')}${level ? ` (${level.label})` : ''}`
+      const measureTitle = `${item.title.replaceAll('|', '/')}${level && !item.title.includes(level.label) ? ` (${level.label})` : ''}`
       const resultText =
         raw?.kind === 'proportion' && raw.numerator !== undefined && raw.denominator !== undefined
           ? `${raw.numerator} of ${raw.denominator}${item.ratePercent !== null ? ` (${fmtNumber(item.ratePercent, 1)}%)` : ''}`

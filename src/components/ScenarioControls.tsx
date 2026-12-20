@@ -88,7 +88,7 @@ function RangeRow({
                     type="button"
                     onClick={onResetOverride}
                     aria-label={`Reset ${label} what-if changes to file value`}
-                    className="underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-clinical-500"
+                    className="underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
                   >
                     Reset
                   </button>
@@ -105,7 +105,7 @@ function RangeRow({
                     type="button"
                     onClick={onResetOverride}
                     aria-label={`Reset ${label} to file value`}
-                    className="underline decoration-amber-400 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-clinical-500"
+                    className="underline decoration-amber-400 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
                   >
                     Reset
                   </button>
@@ -253,7 +253,7 @@ export function ScenarioControls({
           ) : null}
           {!piAutoReweighted && piResult?.zeroScoreRisk && piManualOverride === null ? (
             <p className="mt-1 rounded-md bg-alert-50 px-2 py-1 text-[10.5px] leading-snug text-alert-800 tabular-nums">
-              Missing required check — CMS scores 0 ({fmtNumber(piRawBeforeCheck, 1)} pts earned before check).
+              Required check missing or not met — CMS scores 0 ({fmtNumber(piRawBeforeCheck, 1)} pts earned before check).
             </p>
           ) : null}
         </div>
@@ -385,7 +385,7 @@ export function ScenarioControls({
                   <button
                     type="button"
                     onClick={onResetWeights}
-                    className="font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-clinical-500"
+                    className="font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
                   >
                     Reset
                   </button>
