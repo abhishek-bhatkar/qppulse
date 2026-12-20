@@ -932,13 +932,24 @@ export default function App() {
                         </span>
                       ) : null
                   } else if (tab.id === 'readiness' && readiness) {
+                    const count =
+                      readiness.removedInSample.length > 0
+                        ? readiness.removedInSample.length
+                        : readiness.sampleImpact.length
+                    const badgeTitle = `${count} measure${count === 1 ? '' : 's'} with ${readiness.nextYear} updates in this file`
                     badge =
                       readiness.removedInSample.length > 0 ? (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
+                        <span
+                          title={badgeTitle}
+                          className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 font-mono text-[10px] font-bold text-white tabular-nums"
+                        >
                           {readiness.removedInSample.length}
                         </span>
                       ) : (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-clinical-100 px-1 font-mono text-[10px] font-bold text-clinical-700 tabular-nums">
+                        <span
+                          title={badgeTitle}
+                          className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-clinical-100 px-1 font-mono text-[10px] font-bold text-clinical-700 tabular-nums"
+                        >
                           {readiness.sampleImpact.length}
                         </span>
                       )

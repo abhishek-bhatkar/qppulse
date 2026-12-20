@@ -13,9 +13,13 @@ export function DataFooter({ meta }: DataFooterProps) {
   const commitUrl = meta.commitSha ? `${meta.sourceRepo}/commit/${meta.commitSha}` : null
   const shortSha = meta.commitSha ? meta.commitSha.slice(0, 7) : 'unknown'
 
+  const benchmarkYears = Array.isArray(meta.benchmarkYear)
+    ? meta.benchmarkYear.join(', ')
+    : String(meta.benchmarkYear)
+
   const files: Array<{ label: string; path: string | null }> = [
     { label: `${meta.measureYear} measures`, path: meta.sourceFiles.measures },
-    { label: `${String(meta.benchmarkYear)} benchmarks`, path: meta.sourceFiles.benchmarks },
+    { label: `${meta.measureYear} benchmark file (${benchmarkYears} data)`, path: meta.sourceFiles.benchmarks },
     { label: `${meta.comparisonYear} measures`, path: meta.sourceFiles.comparisonMeasures },
     { label: `${meta.comparisonYear} benchmarks`, path: meta.sourceFiles.comparisonBenchmarks },
     { label: `${meta.nextMeasureYear} measures`, path: meta.sourceFiles.nextMeasures },

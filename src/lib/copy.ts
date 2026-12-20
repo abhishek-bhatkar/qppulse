@@ -647,8 +647,8 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
       const chosenLabel = chosen ? hiePathwayLabel(chosen) : 'one option'
       return clear(
         'More than one HIE option reported',
-        `Multiple mutually exclusive health information exchange options are in this file. Only ${chosenLabel} is scored to avoid double-counting.`,
-        'Submit only one HIE option: referral loops (PI_HIE_1 + PI_HIE_4), bi-directional HIE (PI_HIE_5), or TEFCA (PI_HIE_6).',
+        `Multiple mutually exclusive health information exchange options are in this file: Referral Loops HIE, Bi-Directional HIE, and TEFCA. Only ${chosenLabel} is scored to avoid double-counting.`,
+        'Submit only one HIE option: Referral Loops HIE (PI_HIE_1 + PI_HIE_4), Bi-Directional HIE (PI_HIE_5), or TEFCA (PI_HIE_6).',
       )
     }
     case 'PI_REQUIRED_MEASURE_FAILED': {

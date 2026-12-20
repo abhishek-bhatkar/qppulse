@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ArrowRight, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp } from 'lucide-react'
 import type { ScoreResult, SimulationResult } from '../core/types'
-import { fmtComposite, fmtNumber, fmtPoints, fmtSignedPercent } from '../lib/format'
+import { fmtComposite, fmtNumber, fmtPoints, fmtSignedPercent, fmtSignedPoints } from '../lib/format'
 import { useAnimatedNumber } from '../lib/useAnimatedNumber'
 import { CompositeGauge } from './CompositeGauge'
 
@@ -118,8 +118,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               ) : (
                 <TrendingDown className="h-3 w-3" aria-hidden="true" />
               )}
-              {delta > 0 ? '+' : ''}
-              {fmtNumber(delta, 1)}
+              {fmtSignedPoints(delta, 1)}
             </span>
           </div>
         ) : (

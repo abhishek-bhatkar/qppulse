@@ -155,7 +155,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push(
     `- Threshold ${fmtNumber(threshold, 1)}: ${score.aboveThreshold ? `${fmtNumber(Math.abs(score.gapToThreshold), 1)} points above` : `${fmtNumber(Math.abs(score.gapToThreshold), 1)} points below`}`,
   )
-  lines.push(`- Estimated Medicare payment adjustment: **${fmtSignedPercent(score.paymentAdjustmentPercent, 3)}**`)
+  lines.push(`- Estimated Medicare payment adjustment: **${fmtSignedPercent(score.paymentAdjustmentPercent, 2)}**`)
   lines.push(
     `- Illustrative Part B impact on ${partBRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}: **${fmtSignedUsd(revenueImpact)} / year**`,
   )

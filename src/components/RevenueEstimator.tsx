@@ -41,7 +41,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
             positive ? 'text-care-700' : 'text-alert-700'
           }`}
         >
-          {fmtSignedPercent(adjustment, 3)}
+          {fmtSignedPercent(adjustment, 2)}
         </span>
       </div>
 

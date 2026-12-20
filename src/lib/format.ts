@@ -17,21 +17,26 @@ export function fmtPoints(value: number): string {
   return (Math.round(value * 10) / 10).toFixed(1)
 }
 
+/** Typographic minus for display text. Exports and inputs keep ASCII "-". */
+const MINUS = '\u2212'
+
 export function fmtRate(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—'
-  return `${value.toFixed(2)}%`
+  return `${value.toFixed(1)}%`
 }
 
 export function fmtSignedPoints(value: number, digits = 1): string {
   if (!Number.isFinite(value)) return '—'
-  const sign = value > 0 ? '+' : ''
-  return `${sign}${value.toFixed(digits)}`
+  if (value > 0) return `+${value.toFixed(digits)}`
+  if (value < 0) return `${MINUS}${Math.abs(value).toFixed(digits)}`
+  return value.toFixed(digits)
 }
 
 export function fmtSignedPercent(value: number, digits = 2): string {
   if (!Number.isFinite(value)) return '—'
-  const sign = value > 0 ? '+' : ''
-  return `${sign}${value.toFixed(digits)}%`
+  if (value > 0) return `+${value.toFixed(digits)}%`
+  if (value < 0) return `${MINUS}${Math.abs(value).toFixed(digits)}%`
+  return `${value.toFixed(digits)}%`
 }
 
 export function fmtUsd(value: number, options: { cents?: boolean } = {}): string {

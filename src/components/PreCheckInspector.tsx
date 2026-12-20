@@ -309,7 +309,6 @@ export function PreCheckInspector({
             <div className="py-2.5">
               <dt className="text-[10.5px] font-medium text-ink-600">File</dt>
               <dd className="mt-0.5 break-all font-mono font-semibold text-ink-900">{sourceName}</dd>
-              <dd className="text-[10.5px] text-ink-600 tabular-nums">{fmtBytes(parsed.sourceLength)}</dd>
             </div>
             <div className="py-2.5">
               <dt className="text-[10.5px] font-medium text-ink-600">Reporting period</dt>
@@ -387,6 +386,12 @@ export function PreCheckInspector({
                 <dt className="text-[10px] font-medium text-ink-500">Root element</dt>
                 <dd className="break-all font-mono font-semibold text-ink-800">
                   {parsed.rootLocalName ? `<${parsed.rootLocalName}>` : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-medium text-ink-500">Source file size</dt>
+                <dd className="font-mono font-semibold text-ink-800 tabular-nums">
+                  {fmtBytes(parsed.sourceLength)}
                 </dd>
               </div>
               <div>

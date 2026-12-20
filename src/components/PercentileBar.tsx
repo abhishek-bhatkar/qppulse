@@ -51,7 +51,6 @@ export function PercentileBar({
   const minDom = rawMin - pad <= 4 ? 0 : Math.floor(rawMin - pad)
   const maxDom = rawMax + pad >= 96 ? 100 : Math.ceil(rawMax + pad)
   const domSpan = Math.max(1, maxDom - minDom)
-  const isZoomed = minDom > 0 || maxDom < 100
 
   const toPct = (v: number) => Math.max(0, Math.min(100, ((v - minDom) / domSpan) * 100))
 
@@ -89,6 +88,7 @@ export function PercentileBar({
         className="relative -mx-2 h-5 overflow-hidden px-2"
         role="img"
         aria-label={`Benchmark range ${fmtShortPct(minDom)} to ${fmtShortPct(maxDom)}. 10th percentile ${fmtShortPct(p10)}, median ${p50 !== null ? fmtShortPct(p50) : 'not available'}, 90th percentile ${fmtShortPct(p90)}. Current rate ${safeCurrentRate !== null ? `${safeCurrentRate.toFixed(2)}%` : 'unavailable'}.`}
+        title={`Scale view: ${minDom}–${maxDom}%`}
       >
         <div className="relative h-full w-full">
           {/* Track base */}
@@ -187,11 +187,6 @@ export function PercentileBar({
           <span>
             <span className="font-semibold text-ink-600">90th</span> {fmtShortPct(p90)}
           </span>
-          {isZoomed ? (
-            <span className="rounded bg-ink-100 px-1 py-px font-mono text-[9.5px] text-ink-600">
-              {minDom}–{maxDom}% view
-            </span>
-          ) : null}
         </div>
         <span className="text-[9.5px] font-medium text-ink-500">
           {isInverse ? 'lower is better' : 'higher is better'}

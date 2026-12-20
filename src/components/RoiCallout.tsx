@@ -1,6 +1,6 @@
 import { ArrowRight, CheckCircle2, Sparkles } from 'lucide-react'
 import type { RoiEntry, RoiSummary, ScoreResult, SimulationResult } from '../core/types'
-import { fmtComposite, fmtNumber, fmtPoints } from '../lib/format'
+import { fmtComposite, fmtNumber, fmtPoints, fmtSignedPoints } from '../lib/format'
 
 interface RoiCalloutProps {
   roi: RoiSummary
@@ -120,7 +120,7 @@ export function RoiCallout({
           {crossesCliff ? <span>· Penalty avoided</span> : null}
         </span>
         <span className="font-mono text-[11px] font-semibold text-ink-700 tabular-nums">
-          +{fmtNumber(delta, 1)} pts
+          {fmtSignedPoints(delta, 1)} pts
         </span>
       </div>
 
@@ -169,8 +169,8 @@ export function RoiCallout({
           </span>
           <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-ink-700 tabular-nums">
             {actionFor(runnerUp).closures ?? '—'} patient
-            {(actionFor(runnerUp).closures ?? 0) === 1 ? '' : 's'} · +
-            {fmtNumber(actionFor(runnerUp).delta ?? 0, 2)}
+            {(actionFor(runnerUp).closures ?? 0) === 1 ? '' : 's'} ·{' '}
+            {fmtSignedPoints(actionFor(runnerUp).delta ?? 0, 2)} pts
           </span>
         </p>
       ) : null}

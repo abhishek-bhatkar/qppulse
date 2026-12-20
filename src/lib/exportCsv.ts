@@ -192,7 +192,13 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
       `${score.aboveThreshold ? 'Above' : 'Below'} threshold by ${fmtNumber(Math.abs(score.gapToThreshold), 1)} points`,
     ]),
   )
-  rows.push(csvRow(['Payment Adj.', fmtSignedPercent(score.paymentAdjustmentPercent, 3)]))
+  rows.push(
+    csvRow([
+      'Payment Adj.',
+      // CSV keeps ASCII "-" so spreadsheet cells stay parseable.
+      fmtSignedPercent(score.paymentAdjustmentPercent, 3).replaceAll('\u2212', '-'),
+    ]),
+  )
   rows.push(
     csvRow([
       'Category Weights',
