@@ -65,6 +65,7 @@ export function UploadDialog({
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
+        setDragActive(false)
         onCloseRef.current()
         return
       }
@@ -94,6 +95,7 @@ export function UploadDialog({
     return () => {
       document.removeEventListener('keydown', handleKeyDown, true)
       document.body.style.overflow = previousOverflow
+      setDragActive(false)
       previouslyFocused?.focus()
     }
   }, [open])

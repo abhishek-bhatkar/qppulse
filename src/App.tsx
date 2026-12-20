@@ -25,8 +25,6 @@ import { Banner } from './components/Banner'
 import { DataFooter } from './components/DataFooter'
 import { MeasureCard } from './components/MeasureCard'
 import { PiIaSection } from './components/PiIaSection'
-import { PreCheckInspector } from './components/PreCheckInspector'
-import { Readiness2027 } from './components/Readiness2027'
 import { RevenueEstimator } from './components/RevenueEstimator'
 import { RoiCallout } from './components/RoiCallout'
 import { ScenarioControls } from './components/ScenarioControls'
@@ -60,6 +58,12 @@ import { buildActionPlanCsv } from './lib/exportCsv'
 import { fmtDateTime, fmtNumber, fmtPoints } from './lib/format'
 
 const CategoryChart = lazy(() => import('./components/CategoryChart'))
+const PreCheckInspector = lazy(() =>
+  import('./components/PreCheckInspector').then((m) => ({ default: m.PreCheckInspector })),
+)
+const Readiness2027 = lazy(() =>
+  import('./components/Readiness2027').then((m) => ({ default: m.Readiness2027 })),
+)
 
 type TabId = 'overview' | 'precheck' | 'readiness'
 
@@ -153,6 +157,26 @@ function ChartSkeleton() {
         <div className="h-4 rounded bg-ink-100" />
         <div className="h-4 rounded bg-ink-100" />
         <div className="h-4 rounded bg-ink-100" />
+      </div>
+    </div>
+  )
+}
+
+function TabPanelSkeleton() {
+  return (
+    <div className="card animate-pulse space-y-4 p-5 sm:p-6" aria-hidden="true">
+      <div className="flex items-center justify-between gap-3">
+        <div className="h-5 w-48 rounded bg-ink-200" />
+        <div className="h-6 w-24 rounded-full bg-ink-100" />
+      </div>
+      <div className="space-y-2.5">
+        <div className="h-3.5 w-3/4 rounded bg-ink-100" />
+        <div className="h-3.5 w-2/3 rounded bg-ink-100" />
+      </div>
+      <div className="space-y-2 border-t border-rule-soft pt-4">
+        <div className="h-10 rounded-lg bg-ink-100" />
+        <div className="h-10 rounded-lg bg-ink-100" />
+        <div className="h-10 rounded-lg bg-ink-100" />
       </div>
     </div>
   )
@@ -683,6 +707,8 @@ export default function App() {
       partBRevenue,
       piResult,
       iaResult,
+      piBaselineResult,
+      iaBaselineResult,
       piManualOverride,
       iaManualOverride,
       piWhatIfActive: piWhatIfApplied.hasChanges,
@@ -702,6 +728,8 @@ export default function App() {
     partBRevenue,
     piResult,
     iaResult,
+    piBaselineResult,
+    iaBaselineResult,
     piManualOverride,
     iaManualOverride,
     piWhatIfApplied,
@@ -1455,16 +1483,20 @@ export default function App() {
                   </div>
                 ) : null
               ) : activeTab === 'precheck' ? (
-                <PreCheckInspector
-                  findings={findings}
-                  parsed={parsed}
-                  sourceName={source.name}
-                  data={data}
-                  adjustments={adjustments}
-                  hasPiIaWhatIf={piWhatIfApplied.hasChanges || iaWhatIfApplied.hasChanges}
-                />
+                <Suspense fallback={<TabPanelSkeleton />}>
+                  <PreCheckInspector
+                    findings={findings}
+                    parsed={parsed}
+                    sourceName={source.name}
+                    data={data}
+                    adjustments={adjustments}
+                    hasPiIaWhatIf={piWhatIfApplied.hasChanges || iaWhatIfApplied.hasChanges}
+                  />
+                </Suspense>
               ) : readiness ? (
-                <Readiness2027 report={readiness} data={data} />
+                <Suspense fallback={<TabPanelSkeleton />}>
+                  <Readiness2027 report={readiness} data={data} />
+                </Suspense>
               ) : (
                 <section className="card p-5">
                   <h2 className="font-display text-[22px] font-medium tracking-[-0.015em] text-ink-900">

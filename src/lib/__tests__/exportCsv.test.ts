@@ -60,25 +60,41 @@ function buildInput(fileName: string, opts: BuildOptions = {}): ActionPlanInput 
     ambiguous: m.ambiguous,
   }))
 
-  const piApplied = opts.piWhatIf
-    ? applyPiWhatIf(parsed.piMeasures, opts.piWhatIf)
-    : { measures: parsed.piMeasures, simulatedIds: [], hasChanges: false }
-  const piResult = parsed.piSectionPresent
-    ? scorePi(piApplied.measures, piIaData, {
+  const piBaselineResult = parsed.piSectionPresent
+    ? scorePi(parsed.piMeasures, piIaData, {
         sectionPresent: parsed.piSectionPresent,
         reportingPeriod: parsed.piReportingPeriod,
       })
     : null
+  const piApplied = opts.piWhatIf
+    ? applyPiWhatIf(parsed.piMeasures, opts.piWhatIf)
+    : { measures: parsed.piMeasures, simulatedIds: [], hasChanges: false }
+  const piResult = parsed.piSectionPresent
+    ? piApplied.hasChanges
+      ? scorePi(piApplied.measures, piIaData, {
+          sectionPresent: parsed.piSectionPresent,
+          reportingPeriod: parsed.piReportingPeriod,
+        })
+      : piBaselineResult
+    : null
 
+  const iaBaselineResult = parsed.iaSectionPresent
+    ? scoreIa(parsed.iaMeasures, piIaData, {
+        sectionPresent: parsed.iaSectionPresent,
+        reportingPeriod: parsed.iaReportingPeriod,
+      })
+    : null
   const iaApplied = opts.iaWhatIf
     ? applyIaWhatIf(parsed.iaMeasures, opts.iaWhatIf)
     : { measures: parsed.iaMeasures, simulatedIds: [], extraCount: 0, hasChanges: false }
   const iaResult = parsed.iaSectionPresent
-    ? scoreIa(iaApplied.measures, piIaData, {
-        sectionPresent: parsed.iaSectionPresent,
-        reportingPeriod: parsed.iaReportingPeriod,
-        extraAttestedCount: iaApplied.extraCount,
-      })
+    ? iaApplied.hasChanges
+      ? scoreIa(iaApplied.measures, piIaData, {
+          sectionPresent: parsed.iaSectionPresent,
+          reportingPeriod: parsed.iaReportingPeriod,
+          extraAttestedCount: iaApplied.extraCount,
+        })
+      : iaBaselineResult
     : null
 
   const options: ScoringOptions = {
@@ -115,6 +131,8 @@ function buildInput(fileName: string, opts: BuildOptions = {}): ActionPlanInput 
     partBRevenue: 500_000,
     piResult,
     iaResult,
+    piBaselineResult,
+    iaBaselineResult,
     piWhatIfActive: piApplied.hasChanges,
     iaWhatIfActive: iaApplied.hasChanges,
     piWhatIfMeasures: piApplied.hasChanges ? piApplied.measures : undefined,
@@ -215,6 +233,8 @@ describe('sanitizeCsvCell', () => {
     expect(sanitizeCsvCell('@foo')).toBe("'@foo")
     expect(sanitizeCsvCell('\t=1')).toBe("'\t=1")
     expect(sanitizeCsvCell('\r=1')).toBe(`"'\r=1"`)
+    expect(sanitizeCsvCell(' =SUM(A1)')).toBe("' =SUM(A1)")
+    expect(sanitizeCsvCell('  +cmd')).toBe("'  +cmd")
   })
 
   it('quotes commas, quotes, and newlines per RFC 4180', () => {
@@ -434,5 +454,48 @@ describe('buildActionPlanCsv', () => {
     expect(col(extra!, 'Current Result')).toBe('2 extra simulated activities')
     expect(col(extra!, 'Simulated Change')).toBe('What-if simulated')
     expect(col(extra!, 'Action / Notes')).toContain('not in file or CMS JSON export')
+  })
+
+  it('marks Data Source as simulated when Quality gap closures are active without PI/IA what-if', () => {
+    const baseInput = buildInput('complete-with-pi-ia.xml')
+    const targetMeasure = baseInput.simulation.measures.find(
+      (m) => m.inTopSix && m.status === 'scored' && m.eligible !== null && m.eligible > 0,
+    )
+    expect(targetMeasure).toBeDefined()
+    const input = buildInput('complete-with-pi-ia.xml', {
+      adjustments: { [targetMeasure!.scoreKey]: 1 },
+    })
+    expect(input.piWhatIfActive).toBe(false)
+    expect(input.iaWhatIfActive).toBe(false)
+    expect(input.simulation.measures.some((m) => m.appliedClosures > 0)).toBe(true)
+
+    const csv = buildActionPlanCsv(input)
+    const { meta } = tableParts(csv)
+    expect(meta.get('Data Source')).toBe(
+      'Includes what-if simulations — not official EHR/CMS submission data',
+    )
+  })
+
+  it('preserves baseline Current Pts vs simulated Simulated Pts when SRA is toggled Y → N', () => {
+    const csv = buildActionPlanCsv(
+      buildInput('complete-with-pi-ia.xml', {
+        piWhatIf: { attestations: { PI_PPHI_1: false }, exclusions: {} },
+      }),
+    )
+    const { byCategory, col } = tableParts(csv)
+    const pi = byCategory('PI')
+    const sra = pi.find((r) => col(r, 'Measure ID') === 'PI_PPHI_1')
+    const total = pi.find((r) => col(r, 'Title') === 'PI Total')
+
+    expect(sra).toBeDefined()
+    expect(col(sra!, 'Status')).toBe('Not met')
+    expect(col(sra!, 'Current Result')).toBe('No')
+    expect(col(sra!, 'Simulated Change')).toBe('What-if simulated')
+
+    expect(total).toBeDefined()
+    expect(col(total!, 'Status')).toBe('Zero-score risk')
+    expect(col(total!, 'Current Pts')).toBe('96')
+    expect(col(total!, 'Simulated Change')).toBe('What-if simulated')
+    expect(col(total!, 'Simulated Pts')).toBe('0')
   })
 })

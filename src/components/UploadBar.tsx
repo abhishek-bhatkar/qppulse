@@ -293,6 +293,7 @@ export function ExportMenu({
       event.stopPropagation()
       closeMenu(true)
     } else if (event.key === 'Tab') {
+      triggerRef.current?.focus()
       setOpen(false)
     }
   }
@@ -329,6 +330,9 @@ export function ExportMenu({
           aria-hidden="true"
         />
       </button>
+      <span className="sr-only" aria-live="polite">
+        {savedVisible ? 'Action plan saved' : ''}
+      </span>
 
       {open && typeof document !== 'undefined'
         ? createPortal(

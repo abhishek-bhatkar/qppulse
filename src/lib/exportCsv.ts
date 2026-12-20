@@ -63,7 +63,7 @@ export function sanitizeCsvCell(value: CsvCell): string {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
 
   let text = value
-  if (/^[=+\-@\t\r]/.test(text)) {
+  if (/^[\s]*[=+\-@]|^[\t\r]/.test(text)) {
     text = `'${text}`
   }
   if (/[",\n\r]/.test(text)) {
@@ -153,6 +153,8 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
     options,
     piResult = null,
     iaResult = null,
+    piBaselineResult = null,
+    iaBaselineResult = null,
     piWhatIfActive = false,
     iaWhatIfActive = false,
     piWhatIfMeasures,
@@ -161,7 +163,8 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
   const meta = data._meta
   const threshold = score.threshold
   const delta = score.compositeScore - baseline.compositeScore
-  const whatIfActive = piWhatIfActive || iaWhatIfActive
+  const hasQualityClosures = simulation.measures.some((m) => m.appliedClosures > 0)
+  const whatIfActive = piWhatIfActive || iaWhatIfActive || hasQualityClosures
   const rows: string[] = []
 
   /* --------------------------- Top metadata block -------------------------- */
@@ -329,15 +332,18 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
     const piSource = piWhatIfActive && piWhatIfMeasures ? piWhatIfMeasures : parsed.piMeasures
     const currentById = new Map(piSource.map((m) => [m.measureId, m]))
     const baselineById = new Map(parsed.piMeasures.map((m) => [m.measureId, m]))
+    const baselinePiItemById = new Map((piBaselineResult?.items ?? []).map((i) => [i.measureId, i]))
 
     for (const item of piResult.items) {
       const raw = currentById.get(item.measureId)
       const baseRaw = baselineById.get(item.measureId)
+      const baseItem = baselinePiItemById.get(item.measureId)
       const level = activeEngagementLabel(activeEngagementLevelFor(item.measureId))
       const title =
         level && !item.title.includes(level.label) ? `${item.title} (${level.label})` : item.title
       const changed = piWhatIfActive && piRawChanged(raw, baseRaw)
-      const earnedPoints = roundNumber(item.earnedPoints, 2)
+      const currentPoints = roundNumber(baseItem ? baseItem.earnedPoints : item.earnedPoints, 2)
+      const simulatedPoints = roundNumber(item.earnedPoints, 2)
 
       rows.push(
         csvRow([
@@ -349,10 +355,10 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
           piMeasureStatusLabel(item.status),
           piResultText(raw, item),
           '',
-          earnedPoints,
+          currentPoints,
           roundNumber(item.maxPoints, 2),
           changed ? 'What-if simulated' : '',
-          changed ? earnedPoints : '',
+          changed ? simulatedPoints : '',
           '',
           item.note ?? '',
         ]),
@@ -375,6 +381,12 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
       )
     }
 
+    const baselinePiScore = roundNumber(
+      piBaselineResult ? piBaselineResult.effectiveScore : piResult.effectiveScore,
+      2,
+    )
+    const simulatedPiScore = roundNumber(piResult.effectiveScore, 2)
+
     rows.push(
       csvRow([
         'PI',
@@ -385,10 +397,10 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
         piResult.zeroScoreRisk ? 'Zero-score risk' : 'Summary',
         `${fmtNumber(piResult.effectiveScore, 1)} / 100`,
         '',
-        roundNumber(piResult.effectiveScore, 2),
+        baselinePiScore,
         roundNumber(piResult.maxPoints, 2),
         piWhatIfActive ? 'What-if simulated' : '',
-        piWhatIfActive ? roundNumber(piResult.effectiveScore, 2) : '',
+        piWhatIfActive ? simulatedPiScore : '',
         '',
         totalNotes.join(' · '),
       ]),
@@ -430,6 +442,12 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
     const knownAttested = iaResult.items.filter((i) => !i.isUnknown && i.attested === true).length
     const extraIaCount = Math.max(0, iaResult.attestedCount - knownAttested)
 
+    const baselineIaScore = roundNumber(
+      iaBaselineResult ? iaBaselineResult.score : iaResult.score,
+      2,
+    )
+    const simulatedIaScore = roundNumber(iaResult.score, 2)
+
     rows.push(
       csvRow([
         'IA',
@@ -440,10 +458,10 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
         iaResult.meetsRequirement ? 'Requirement met' : 'More activities needed',
         `${iaResult.attestedCount} of ${iaResult.requiredCount} required`,
         `${iaResult.requiredCount} required`,
-        roundNumber(iaResult.score, 2),
+        baselineIaScore,
         100,
         iaWhatIfActive ? 'What-if simulated' : '',
-        iaWhatIfActive ? roundNumber(iaResult.score, 2) : '',
+        iaWhatIfActive ? simulatedIaScore : '',
         '',
         iaResult.meetsRequirement
           ? `Score ${fmtNumber(iaResult.score, 1)} / 100`

@@ -356,7 +356,7 @@ details[open] > summary .details-chevron {
     display: none !important;
   }
 
-  details > summary {
+  details:not([open]) {
     display: none !important;
   }
 

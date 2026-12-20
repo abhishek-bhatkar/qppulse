@@ -45,6 +45,8 @@ export interface ActionPlanInput {
   partBRevenue: number
   piResult?: PiScoreResult | null
   iaResult?: IaScoreResult | null
+  piBaselineResult?: PiScoreResult | null
+  iaBaselineResult?: IaScoreResult | null
   piManualOverride?: number | null
   iaManualOverride?: number | null
   piWhatIfActive?: boolean
