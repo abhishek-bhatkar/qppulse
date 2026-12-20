@@ -32,6 +32,7 @@ import { RoiCallout } from './components/RoiCallout'
 import { ScenarioControls } from './components/ScenarioControls'
 import { ScoreHero } from './components/ScoreHero'
 import { ExportMenu, SampleSwitcher, UploadTrigger, WorkspaceDropOverlay } from './components/UploadBar'
+import { UploadDialog } from './components/UploadDialog'
 import { applyIaWhatIf, applyPiWhatIf, scoreIa, scorePi } from './core/piIaScorer'
 import { parseQrda } from './core/qrdaParser'
 import { buildReadinessReport } from './core/readiness2027'
@@ -176,6 +177,7 @@ export default function App() {
   const [readingUpload, setReadingUpload] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [draggingFile, setDraggingFile] = useState(false)
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
 
   const [activeTab, setActiveTab] = useState<TabId>('overview')
   const [adjustments, setAdjustments] = useState<SimulationAdjustment>({})
@@ -312,6 +314,7 @@ export default function App() {
   const handleFileSelected = useCallback(
     async (file: File) => {
       const token = ++requestRef.current
+      setUploadDialogOpen(false)
       setReadingUpload(true)
       setUploadError(null)
       try {
@@ -654,6 +657,14 @@ export default function App() {
     setIaWhatIf(emptyIaWhatIf())
   }, [])
 
+  const closeUploadDialog = useCallback(() => setUploadDialogOpen(false), [])
+  const handleDialogFileSelected = useCallback(
+    (file: File) => {
+      void handleFileSelected(file)
+    },
+    [handleFileSelected],
+  )
+
   const canExport = Boolean(data && parsed?.ok && simulation && roi && source)
 
   const buildPlanInput = useCallback((): ActionPlanInput | null => {
@@ -737,6 +748,12 @@ export default function App() {
       onDrop={handleDrop}
     >
       <WorkspaceDropOverlay visible={draggingFile} />
+      <UploadDialog
+        open={uploadDialogOpen}
+        onClose={closeUploadDialog}
+        onFileSelected={handleDialogFileSelected}
+        busy={readingUpload}
+      />
       <Banner />
 
       {/* Compact sticky workspace header */}
@@ -768,7 +785,7 @@ export default function App() {
                 <UploadTrigger
                   disabled={busy}
                   loading={readingUpload}
-                  onFileSelected={(file) => void handleFileSelected(file)}
+                  onRequestUpload={() => setUploadDialogOpen(true)}
                 />
               </>
             ) : null}
@@ -943,9 +960,8 @@ export default function App() {
                   <UploadTrigger
                     disabled={busy}
                     loading={readingUpload}
-                    onFileSelected={(file) => void handleFileSelected(file)}
+                    onRequestUpload={() => setUploadDialogOpen(true)}
                     label="Sample · Upload your EHR XML"
-                    inputLabel="Upload a QRDA-III XML file from the file-status strip"
                     title="Sample file loaded — upload your own QRDA-III XML export from your EHR"
                     className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-clinical-200 bg-clinical-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-clinical-700 transition-colors hover:border-clinical-300 hover:bg-clinical-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
                     iconClassName="h-3 w-3 shrink-0"
@@ -965,9 +981,8 @@ export default function App() {
                     <UploadTrigger
                       disabled={busy}
                       loading={readingUpload}
-                      onFileSelected={(file) => void handleFileSelected(file)}
+                      onRequestUpload={() => setUploadDialogOpen(true)}
                       label="Replace file"
-                      inputLabel="Replace the current QRDA-III XML file"
                       title="Replace with another QRDA-III XML export from your EHR"
                       className="inline-flex items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 text-[10.5px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 transition-colors hover:text-clinical-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
                       iconClassName="h-3 w-3 shrink-0"

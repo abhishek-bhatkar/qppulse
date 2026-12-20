@@ -5,7 +5,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -86,62 +85,38 @@ export function SampleSwitcher({
 interface UploadTriggerProps {
   disabled?: boolean
   loading?: boolean
-  onFileSelected: (file: File) => void
+  onRequestUpload: () => void
   label?: string
   title?: string
   className?: string
   iconClassName?: string
-  inputLabel?: string
 }
 
 export function UploadTrigger({
   disabled = false,
   loading = false,
-  onFileSelected,
+  onRequestUpload,
   label = 'Upload file',
   title = 'Upload a QRDA-III XML export from your EHR (or drag and drop anywhere on the page)',
   className = 'btn-primary whitespace-nowrap',
   iconClassName = 'h-3.5 w-3.5 shrink-0',
-  inputLabel = 'Choose a QRDA-III XML file',
 }: UploadTriggerProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (file) onFileSelected(file)
-    event.target.value = ''
-  }
-
   return (
-    <>
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".xml,application/xml,text/xml"
-        className="sr-only"
-        tabIndex={-1}
-        onChange={handleChange}
-        aria-label={inputLabel}
-      />
-      <button
-        type="button"
-        disabled={disabled || loading}
-        onClick={() => inputRef.current?.click()}
-        title={title}
-        aria-busy={loading || undefined}
-        className={className}
-      >
-        {loading ? (
-          <LoaderCircle
-            className={`${iconClassName} animate-spin`}
-            aria-hidden="true"
-          />
-        ) : (
-          <Upload className={iconClassName} aria-hidden="true" />
-        )}
-        <span>{label}</span>
-      </button>
-    </>
+    <button
+      type="button"
+      disabled={disabled || loading}
+      onClick={onRequestUpload}
+      title={title}
+      aria-busy={loading || undefined}
+      className={className}
+    >
+      {loading ? (
+        <LoaderCircle className={`${iconClassName} animate-spin`} aria-hidden="true" />
+      ) : (
+        <Upload className={iconClassName} aria-hidden="true" />
+      )}
+      <span>{label}</span>
+    </button>
   )
 }
 
