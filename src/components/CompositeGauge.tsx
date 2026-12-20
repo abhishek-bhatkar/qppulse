@@ -61,8 +61,8 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
   const thresholdOuter = polar(thresholdT, R + 27)
   const thresholdDot = polar(thresholdT, R + 22)
   const thresholdInner = polar(thresholdT, R + 13)
-  const flagWidth = 44
-  const flagHeight = 17
+  const flagWidth = 50
+  const flagHeight = 20
   const flagX = thresholdOuter.x + 4
   const flagY = thresholdOuter.y - flagHeight / 2
 
@@ -72,7 +72,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
   const currentKnob = polar(currentT, R)
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[340px]">
+    <div className="mx-auto w-full min-w-0 max-w-[210px]">
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
@@ -109,7 +109,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
           y={CY + 28}
           textAnchor="middle"
           className="font-mono"
-          fontSize="10.5"
+          fontSize="13"
           fontWeight="600"
           fill="#525E63"
           style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -121,7 +121,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
           y={CY - R - 34}
           textAnchor="middle"
           className="font-mono"
-          fontSize="10.5"
+          fontSize="13"
           fontWeight="600"
           fill="#525E63"
           style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -133,7 +133,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
           y={CY + 28}
           textAnchor="middle"
           className="font-mono"
-          fontSize="10.5"
+          fontSize="13"
           fontWeight="600"
           fill="#525E63"
           style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -227,10 +227,10 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
         />
         <text
           x={flagX + flagWidth / 2}
-          y={flagY + 11.9}
+          y={flagY + 13.8}
           textAnchor="middle"
           className="font-mono"
-          fontSize="10.5"
+          fontSize="13"
           fontWeight="700"
           fill="#F5E9CE"
           style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -244,7 +244,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
           y={CY - 44}
           textAnchor="middle"
           className="font-mono"
-          fontSize="48"
+          fontSize="50"
           fontWeight="700"
           letterSpacing="-1.8"
           fill="#0D1418"
@@ -257,7 +257,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
           y={CY - 21}
           textAnchor="middle"
           className="font-mono"
-          fontSize="10.5"
+          fontSize="13"
           fontWeight="600"
           letterSpacing="1.1"
           fill="#525E63"
@@ -270,7 +270,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
             y={CY - 7}
             textAnchor="middle"
             className="font-mono"
-            fontSize="9.5"
+            fontSize="11"
             fontWeight="600"
             fill={delta > 0 ? '#086349' : '#A83224'}
             style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -281,7 +281,7 @@ export function CompositeGauge({ score, baselineScore, threshold, aboveThreshold
         ) : null}
       </svg>
 
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10.5px] font-medium text-ink-600">
+      <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[10px] font-medium text-ink-600">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-3 rounded-full bg-alert-200 ring-1 ring-alert-300" aria-hidden="true" />
           Below {threshold.toFixed(1)}

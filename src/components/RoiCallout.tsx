@@ -29,14 +29,14 @@ export function RoiCallout({
   if (!best) {
     return (
       <section
-        className="card stage-in relative min-w-0 overflow-hidden p-4 sm:p-5"
+        className="card stage-in relative min-w-0 overflow-hidden p-3"
         style={{ animationDelay: '60ms' }}
         aria-labelledby="roi-heading"
       >
         <div className="absolute inset-x-0 top-0 h-[3px] bg-clinical-700" aria-hidden="true" />
-        <div className="flex items-start gap-3 pt-1">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-care-50 text-care-700">
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+        <div className="flex items-start gap-2.5 pt-0.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-care-50 text-care-700">
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <span className="pill-clinical">
@@ -45,11 +45,11 @@ export function RoiCallout({
             </span>
             <h2
               id="roi-heading"
-              className="mt-2 font-display text-[20px] font-medium leading-snug tracking-[-0.015em] text-ink-900"
+              className="mt-1.5 font-display text-[19px] font-medium leading-snug tracking-[-0.015em] text-ink-900"
             >
               No remaining gap changes the score
             </h2>
-            <p className="mt-1 text-[12px] leading-relaxed text-ink-600">
+            <p className="mt-0.5 text-[11.5px] leading-snug text-ink-600">
               Every remaining patient gap would leave the total score unchanged.
             </p>
           </div>
@@ -77,7 +77,7 @@ export function RoiCallout({
 
   return (
     <section
-      className="card stage-in relative min-w-0 overflow-hidden p-4 sm:p-5"
+      className="card stage-in relative min-w-0 overflow-hidden p-3"
       style={{ animationDelay: '60ms' }}
       aria-labelledby="roi-heading"
     >
@@ -86,13 +86,13 @@ export function RoiCallout({
         aria-hidden="true"
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className={crossesCliff ? 'pill-care' : 'pill-clinical'}>
           <Sparkles className="h-3 w-3" aria-hidden="true" />
           Best next step
         </span>
         {best.compositePerClosure !== null ? (
-          <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
+          <span className="font-mono text-[10.5px] font-semibold text-ink-600 tabular-nums">
             +{fmtNumber(best.compositePerClosure, 1)} pts / patient
           </span>
         ) : null}
@@ -100,13 +100,13 @@ export function RoiCallout({
 
       <h2
         id="roi-heading"
-        className="mt-3 font-display text-[21px] font-medium leading-[1.15] tracking-[-0.015em] text-ink-900 tabular-nums sm:text-[23px]"
+        className="mt-1 font-display text-[20px] font-medium leading-[1.15] tracking-[-0.015em] text-ink-900 tabular-nums sm:text-[22px]"
       >
         {closures} patient{closures === 1 ? '' : 's'} · Measure{' '}
         <span className="font-semibold">{best.measureId ?? '—'}</span>
       </h2>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span
           className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums ${
             crossesCliff
@@ -119,22 +119,22 @@ export function RoiCallout({
           {fmtComposite(preview)}
           {crossesCliff ? <span>· Penalty avoided</span> : null}
         </span>
-        <span className="font-mono text-[11px] font-semibold text-ink-700 tabular-nums">
+        <span className="font-mono text-[10.5px] font-semibold text-ink-700 tabular-nums">
           {fmtSignedPoints(delta, 1)} pts
         </span>
       </div>
 
-      <p className="mt-2 text-[11.5px] leading-snug text-ink-600 text-pretty" title={best.title}>
+      <p className="mt-0.5 text-[11px] leading-snug text-ink-600 text-pretty" title={best.title}>
         {best.title} ·{' '}
         <span className="whitespace-nowrap tabular-nums">
           {fmtPoints(best.basePoints)} → {fmtPoints(best.maxPoints)} pts
         </span>
       </p>
 
-      <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className={`no-print group ${crossesCliff ? 'btn-emerald' : 'btn-primary'} px-3.5 py-2 text-[12.5px]`}
+          className={`no-print group ${crossesCliff ? 'btn-emerald' : 'btn-primary'} px-3 py-1 text-[12px]`}
           onClick={() => onApply(best.scoreKey, closures)}
           onMouseEnter={() => onHighlightMeasure?.(best.scoreKey)}
           onMouseLeave={() => onHighlightMeasure?.(null)}
@@ -151,14 +151,14 @@ export function RoiCallout({
           />
         </button>
         {currentApplied > 0 ? (
-          <span className="text-[11px] font-medium text-ink-500 tabular-nums">
+          <span className="text-[10.5px] font-medium text-ink-500 tabular-nums">
             {currentApplied} already simulated
           </span>
         ) : null}
       </div>
 
       {runnerUp ? (
-        <p className="mt-3.5 flex items-center justify-between gap-2 border-t border-rule-soft pt-2.5 text-[11px] text-ink-600">
+        <p className="mt-1.5 flex items-center justify-between gap-2 border-t border-rule-soft pt-1.5 text-[10.5px] text-ink-600">
           <span
             className="min-w-0 truncate"
             title={`Next: ${runnerUp.measureId ?? '—'} ${runnerUp.title}`}

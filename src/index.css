@@ -378,6 +378,25 @@ details[open] > summary .details-chevron {
     max-width: none !important;
   }
 
+  main .measure-table-row {
+    grid-template-columns: minmax(0, 1fr) 78px 52px !important;
+    gap: 0 6px !important;
+    padding: 3px 8px !important;
+  }
+
+  main .measure-table-head {
+    display: none !important;
+  }
+
+  main .measure-table-row .measure-meta {
+    display: contents !important;
+  }
+
+  main .measure-table-row .measure-col-score {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+  }
+
   main aside {
     position: static !important;
     top: auto !important;

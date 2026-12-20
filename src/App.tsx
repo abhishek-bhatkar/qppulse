@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { Banner } from './components/Banner'
 import { DataFooter } from './components/DataFooter'
-import { MeasureCard } from './components/MeasureCard'
+import { MeasureTable } from './components/MeasureTable'
 import { PiIaSection } from './components/PiIaSection'
 import { RevenueEstimator } from './components/RevenueEstimator'
 import { RoiCallout } from './components/RoiCallout'
@@ -55,7 +55,7 @@ import { buildActionPlanMarkdown, type ActionPlanInput } from './lib/actionPlan'
 import { SAMPLE_FILES } from './lib/constants'
 import { programNameLabel } from './lib/copy'
 import { buildActionPlanCsv } from './lib/exportCsv'
-import { fmtDateTime, fmtNumber, fmtPoints } from './lib/format'
+import { fmtDateTime, fmtNumber } from './lib/format'
 
 const CategoryChart = lazy(() => import('./components/CategoryChart'))
 const PreCheckInspector = lazy(() =>
@@ -827,7 +827,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-5 px-4 py-5 sm:px-6 lg:px-10">
+      <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-4 px-4 py-4 sm:px-6 lg:px-10">
         {source ? (
           <section className="print-only hidden print:block mb-5 border-b border-ink-300 pb-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -1100,7 +1100,7 @@ export default function App() {
                     </div>
                   </section>
                 ) : simulation && roi ? (
-                  <div className="space-y-5">
+                  <div className="space-y-4">
                     {parsed.measures.length === 0 ? (
                       <div
                         className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-900"
@@ -1112,14 +1112,14 @@ export default function App() {
                     ) : null}
 
                     {/* Hero Strip: Composite Gauge + ROI Action + Part B Revenue */}
-                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-stretch print:grid-cols-1">
+                    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-start print:grid-cols-1">
                       <ScoreHero
                         score={simulation.score}
                         baseline={simulation.baseline}
                         simulation={simulation}
                         measureYear={meta.measureYear}
                       />
-                      <div className="flex min-w-0 flex-col gap-4">
+                      <div className="flex min-w-0 flex-col gap-3">
                         <RoiCallout
                           roi={roi}
                           score={simulation.score}
@@ -1137,11 +1137,11 @@ export default function App() {
 
                     {/* Main 2-column Simulator Body: Measures (~68%) + Sticky Right Rail (~32%) */}
                     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start print:grid-cols-1">
-                      <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-5">
+                      <section aria-labelledby="measure-grid-heading" className="min-w-0 space-y-3.5">
                         {/* Above-the-fold category jump strip */}
                         <nav
                           aria-label="Jump to category"
-                          className="no-print flex flex-wrap items-center gap-2 border-b border-rule pb-2.5 text-[12px]"
+                          className="no-print flex flex-wrap items-center gap-2 border-b border-rule pb-2 text-[12px]"
                         >
                           <a
                             href="#quality-section"
@@ -1277,7 +1277,7 @@ export default function App() {
                             ? requiredMeasure.measureId ?? requiredMeasure.cmsId ?? 'measure'
                             : null
                           return (
-                            <div className="border-y border-rule py-2.5 text-[12px] text-ink-700">
+                            <div className="border-y border-rule py-2 text-[12px] text-ink-700">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="tabular-nums">
                                   <span className="font-semibold text-ink-900">
@@ -1338,97 +1338,20 @@ export default function App() {
                           )
                         })()}
 
-                        {/* Top 6 Scoring Measures */}
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2 border-b border-rule pb-2">
-                            <h3 className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-800">
-                              <span className="h-1.5 w-1.5 rounded-full bg-ink-900" aria-hidden="true" />
-                              Top 6 counted
-                              <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
-                                {simulation.score.qualitySelection.missingOutcomeOrHighPriority
-                                  ? `${topSixMeasures.length} + 0 slot`
-                                  : topSixMeasures.length}
-                              </span>
-                            </h3>
-                            <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">
-                              {fmtPoints(simulation.score.qualityRawPoints)} / {simulation.score.qualityMaxPoints} pts
-                              {simulation.score.smallPracticeBonus > 0 ? (
-                                <span className="ml-1.5 font-sans text-[10.5px] font-medium text-clinical-700">
-                                  (+{simulation.score.smallPracticeBonus} bonus → {fmtPoints(simulation.score.qualityTotalWithBonus)})
-                                </span>
-                              ) : null}
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 print:grid-cols-1">
-                            {topSixMeasures.map((measure) => (
-                              <MeasureCard
-                                key={measure.scoreKey}
-                                measure={measure}
-                                baseline={baselineByKey.get(measure.scoreKey) ?? measure}
-                                roiEntry={roiByKey.get(measure.scoreKey)}
-                                isBestRoi={roi.best?.scoreKey === measure.scoreKey}
-                                highlighted={highlightedMeasure === measure.scoreKey}
-                                percentiles={getPercentiles(measure.uuid)}
-                                measureYear={meta.measureYear}
-                                completenessThreshold={meta.dataCompletenessThreshold}
-                                onClosuresChange={handleClosuresChange}
-                              />
-                            ))}
-                            {simulation.score.qualitySelection.missingOutcomeOrHighPriority ? (
-                              <div className="flex min-w-0 flex-col justify-between rounded-xl border border-dashed border-alert-200 bg-alert-50/45 p-4 sm:p-5">
-                                <div>
-                                  <span className="badge border-alert-200 bg-white text-alert-800">
-                                    Empty required slot
-                                  </span>
-                                  <h4 className="mt-2.5 text-[13.5px] font-semibold leading-snug text-ink-900">
-                                    Missing required outcome / high-priority slot · 0.0 / 10 pts
-                                  </h4>
-                                  <p className="mt-1.5 text-[12px] leading-relaxed text-ink-600">
-                                    None of the measures in this file is an outcome or high-priority measure. Add one to unlock this 10-point slot.
-                                  </p>
-                                </div>
-                                <div className="mt-4 border-t border-alert-200/70 pt-3 text-right font-mono text-[22px] font-bold leading-none text-alert-700 tabular-nums">
-                                  0.0
-                                  <span className="ml-0.5 text-[11px] font-medium text-ink-500">/10</span>
-                                </div>
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        {/* Backup / Outside top 6 */}
-                        {excludedMeasures.length > 0 ? (
-                          <div className="space-y-3 pt-1">
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-ink-300 pb-2">
-                              <h3 className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-600">
-                                <span className="h-1.5 w-1.5 rounded-full bg-ink-300" aria-hidden="true" />
-                                Backup measures
-                                <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 tabular-nums">
-                                  {excludedMeasures.length}
-                                </span>
-                              </h3>
-                              <span className="text-[11px] text-ink-500">
-                                Can move into the top 6 when its score improves
-                              </span>
-                            </div>
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 print:grid-cols-1">
-                              {excludedMeasures.map((measure) => (
-                                <MeasureCard
-                                  key={measure.scoreKey}
-                                  measure={measure}
-                                  baseline={baselineByKey.get(measure.scoreKey) ?? measure}
-                                  roiEntry={roiByKey.get(measure.scoreKey)}
-                                  isBestRoi={roi.best?.scoreKey === measure.scoreKey}
-                                  highlighted={highlightedMeasure === measure.scoreKey}
-                                  percentiles={getPercentiles(measure.uuid)}
-                                  measureYear={meta.measureYear}
-                                  completenessThreshold={meta.dataCompletenessThreshold}
-                                  onClosuresChange={handleClosuresChange}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        ) : null}
+                        {/* Top 6 + Backup scoring measures (single compact table) */}
+                        <MeasureTable
+                          score={simulation.score}
+                          measures={topSixMeasures}
+                          backups={excludedMeasures}
+                          baselineByKey={baselineByKey}
+                          roiByKey={roiByKey}
+                          bestRoiKey={roi.best?.scoreKey ?? null}
+                          highlightedMeasure={highlightedMeasure}
+                          getPercentiles={getPercentiles}
+                          measureYear={meta.measureYear}
+                          completenessThreshold={meta.dataCompletenessThreshold}
+                          onClosuresChange={handleClosuresChange}
+                        />
 
                         {/* PI & IA Breakdown */}
                         <PiIaSection

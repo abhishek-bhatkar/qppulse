@@ -6,6 +6,10 @@ interface PercentileBarProps {
   baselineRate: number | null
   isInverse: boolean
   isCapped?: boolean
+  /** Slim bar without top margin (for table cells). */
+  compact?: boolean
+  /** Hide the 10th / Median / 90th legend (compact table cells show a decile label instead). */
+  hideLegend?: boolean
 }
 
 const DECILE_KEYS = [10, 20, 30, 40, 50, 60, 70, 80, 90] as const
@@ -27,6 +31,8 @@ export function PercentileBar({
   baselineRate,
   isInverse,
   isCapped = false,
+  compact = false,
+  hideLegend = false,
 }: PercentileBarProps) {
   const p1 = val(percentiles, 1) ?? 0
   const p10 = val(percentiles, 10)
@@ -83,7 +89,7 @@ export function PercentileBar({
       : '#0A4650'
 
   return (
-    <div className="mt-2.5 min-w-0">
+    <div className={compact ? 'min-w-0' : 'mt-2.5 min-w-0'}>
       <div
         className="relative -mx-2 h-5 overflow-hidden px-2"
         role="img"
@@ -174,6 +180,7 @@ export function PercentileBar({
       </div>
 
       {/* Clean non-overlapping benchmark legend */}
+      {hideLegend ? null : (
       <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] text-ink-500 tabular-nums">
         <div className="flex flex-wrap items-center gap-x-2">
           <span>
@@ -192,6 +199,7 @@ export function PercentileBar({
           {isInverse ? 'lower is better' : 'higher is better'}
         </span>
       </div>
+      )}
     </div>
   )
 }
