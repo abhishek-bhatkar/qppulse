@@ -196,7 +196,7 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
     csvRow([
       'Payment Adj.',
       // CSV keeps ASCII "-" so spreadsheet cells stay parseable.
-      fmtSignedPercent(score.paymentAdjustmentPercent, 3).replaceAll('\u2212', '-'),
+      fmtSignedPercent(score.paymentAdjustmentPercent, 2).replaceAll('\u2212', '-'),
     ]),
   )
   rows.push(

@@ -117,7 +117,19 @@
   }
 
   .btn-stepper {
-    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-rule bg-white text-ink-700 transition-[background-color,border-color,color,transform] duration-100 hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-not-allowed disabled:opacity-35 disabled:active:scale-100 disabled:hover:border-rule disabled:hover:bg-white;
+    @apply inline-flex h-6 min-h-6 w-6 min-w-6 shrink-0 items-center justify-center rounded-md border border-rule bg-white text-ink-700 transition-[background-color,border-color,color,transform] duration-100 hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-not-allowed disabled:opacity-35 disabled:active:scale-100 disabled:hover:border-rule disabled:hover:bg-white;
+  }
+
+  @media (pointer: coarse) {
+    .btn-stepper {
+      min-height: 28px;
+      min-width: 28px;
+    }
+  }
+
+  .hit-target-min {
+    min-height: 24px;
+    min-width: 24px;
   }
 
   .input-field {

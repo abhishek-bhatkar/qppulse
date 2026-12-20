@@ -269,7 +269,7 @@ describe('buildActionPlanCsv', () => {
     expect(meta.get('Composite Score')).toContain('baseline 81.7')
     expect(meta.get('Threshold')).toBe('75.0')
     expect(meta.get('Status')).toBe('Above threshold by 6.7 points')
-    expect(meta.get('Payment Adj.')).toBe("'+2.412%")
+    expect(meta.get('Payment Adj.')).toBe("'+2.41%")
     expect(meta.get('Category Weights')).toBe('Quality 30% · PI 25% · IA 15% · Cost 30%')
     expect(meta.get('Small Practice')).toBe('Off')
     expect(meta.get('Data Source')).toBe('Original file')

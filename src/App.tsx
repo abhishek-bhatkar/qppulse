@@ -71,6 +71,24 @@ const PI_IA_DATA_URL = `${import.meta.env.BASE_URL}data/pi-ia-compact.json`
 const sampleUrl = (sampleId: string) => `${import.meta.env.BASE_URL}samples/${sampleId}`
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 const DEFAULT_PART_B_REVENUE = 500_000
+const UNDO_WINDOW_MS = 5000
+
+type ResetSnapshot =
+  | {
+      kind: 'simulation'
+      label: string
+      adjustments: SimulationAdjustment
+    }
+  | {
+      kind: 'scenario'
+      label: string
+      options: ScoringOptions
+      customWeights: ScoringWeights | null
+      piManualOverride: number | null
+      iaManualOverride: number | null
+      piWhatIf: PiWhatIfOverrides
+      iaWhatIf: IaWhatIfOverrides
+    }
 
 function defaultOptions(): ScoringOptions {
   return { ...DEFAULT_SCORING_OPTIONS, weights: { ...DEFAULT_WEIGHTS } }
@@ -110,10 +128,10 @@ function scrollToSection(id: string) {
     ?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })
 }
 
-const TABS: Array<{ id: TabId; label: string; icon: typeof ChartBar }> = [
-  { id: 'overview', label: 'Score & Simulator', icon: ChartBar },
-  { id: 'precheck', label: 'File Check', icon: FileSearch },
-  { id: 'readiness', label: '2027 Preview', icon: GitCompareArrows },
+const TABS: Array<{ id: TabId; label: string; shortLabel: string; icon: typeof ChartBar }> = [
+  { id: 'overview', label: 'Score & Simulator', shortLabel: 'Score', icon: ChartBar },
+  { id: 'precheck', label: 'File Check', shortLabel: 'Check', icon: FileSearch },
+  { id: 'readiness', label: '2027 Preview', shortLabel: '2027', icon: GitCompareArrows },
 ]
 
 function QppulseMark() {
@@ -122,7 +140,7 @@ function QppulseMark() {
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 32 32"
       fill="none"
-      className="h-8 w-8 shrink-0"
+      className="h-7 w-7 shrink-0 sm:h-8 sm:w-8"
       aria-hidden="true"
     >
       <rect width="32" height="32" rx="8" fill="#0A4650" />
@@ -213,14 +231,22 @@ export default function App() {
   const [partBRevenue, setPartBRevenue] = useState(DEFAULT_PART_B_REVENUE)
   const [highlightedMeasure, setHighlightedMeasure] = useState<string | null>(null)
   const [printedAt, setPrintedAt] = useState<string>(() => new Date().toISOString())
+  const [undoSnapshot, setUndoSnapshot] = useState<ResetSnapshot | null>(null)
 
   const requestRef = useRef(0)
   const dragDepthRef = useRef(0)
+  const undoTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     const markPrintTime = () => setPrintedAt(new Date().toISOString())
     window.addEventListener('beforeprint', markPrintTime)
     return () => window.removeEventListener('beforeprint', markPrintTime)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
+    }
   }, [])
 
   /* ----------------------------- Initial load ----------------------------- */
@@ -299,7 +325,46 @@ export default function App() {
 
   /* ------------------------------ New sources ------------------------------ */
 
+  const dismissUndo = useCallback(() => {
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
+    undoTimerRef.current = null
+    setUndoSnapshot(null)
+  }, [])
+
+  const showUndo = useCallback((snapshot: ResetSnapshot) => {
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
+    setUndoSnapshot(snapshot)
+    undoTimerRef.current = window.setTimeout(() => {
+      undoTimerRef.current = null
+      setUndoSnapshot(null)
+    }, UNDO_WINDOW_MS)
+  }, [])
+
+  const captureSimulationReset = useCallback(
+    (): ResetSnapshot => ({
+      kind: 'simulation',
+      label: 'Simulation reset',
+      adjustments,
+    }),
+    [adjustments],
+  )
+
+  const captureScenarioReset = useCallback(
+    (): ResetSnapshot => ({
+      kind: 'scenario',
+      label: 'Other scores reset',
+      options,
+      customWeights,
+      piManualOverride,
+      iaManualOverride,
+      piWhatIf,
+      iaWhatIf,
+    }),
+    [options, customWeights, piManualOverride, iaManualOverride, piWhatIf, iaWhatIf],
+  )
+
   const resetForSource = useCallback(() => {
+    dismissUndo()
     setAdjustments({})
     setOptions(defaultOptions())
     setCustomWeights(null)
@@ -309,7 +374,7 @@ export default function App() {
     setIaWhatIf(emptyIaWhatIf())
     setPartBRevenue(DEFAULT_PART_B_REVENUE)
     setUploadError(null)
-  }, [])
+  }, [dismissUndo])
 
   const handleSampleSelected = useCallback(
     async (sampleId: string) => {
@@ -582,7 +647,10 @@ export default function App() {
     setAdjustments((prev) => ({ ...prev, [scoreKey]: (prev[scoreKey] ?? 0) + extra }))
   }, [])
 
-  const handleResetAdjustments = useCallback(() => setAdjustments({}), [])
+  const handleResetAdjustments = useCallback(() => {
+    showUndo(captureSimulationReset())
+    setAdjustments({})
+  }, [captureSimulationReset, showUndo])
 
   const handleHighlightMeasure = useCallback((scoreKey: string | null) => {
     setHighlightedMeasure(scoreKey)
@@ -672,13 +740,29 @@ export default function App() {
   }, [])
 
   const handleResetScenario = useCallback(() => {
+    showUndo(captureScenarioReset())
     setOptions(defaultOptions())
     setCustomWeights(null)
     setPiManualOverride(null)
     setIaManualOverride(null)
     setPiWhatIf(emptyPiWhatIf())
     setIaWhatIf(emptyIaWhatIf())
-  }, [])
+  }, [captureScenarioReset, showUndo])
+
+  const handleUndoReset = useCallback(() => {
+    if (!undoSnapshot) return
+    if (undoSnapshot.kind === 'simulation') {
+      setAdjustments(undoSnapshot.adjustments)
+    } else {
+      setOptions(undoSnapshot.options)
+      setCustomWeights(undoSnapshot.customWeights)
+      setPiManualOverride(undoSnapshot.piManualOverride)
+      setIaManualOverride(undoSnapshot.iaManualOverride)
+      setPiWhatIf(undoSnapshot.piWhatIf)
+      setIaWhatIf(undoSnapshot.iaWhatIf)
+    }
+    dismissUndo()
+  }, [undoSnapshot, dismissUndo])
 
   const closeUploadDialog = useCallback(() => setUploadDialogOpen(false), [])
   const handleDialogFileSelected = useCallback(
@@ -765,6 +849,7 @@ export default function App() {
   /* -------------------------------- Render --------------------------------- */
 
   const busy = busySampleId !== null || readingUpload
+  const readinessYear = readiness?.nextYear ?? meta?.nextMeasureYear ?? 2027
 
   return (
     <div
@@ -783,24 +868,22 @@ export default function App() {
       />
       <Banner />
 
-      {/* Compact sticky workspace header */}
+      {/* Compact single-row sticky workspace header */}
       <header className="no-print sticky top-0 z-40 border-b border-rule bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-1.5 sm:px-6 lg:px-10">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex min-h-12 w-full max-w-[1380px] flex-nowrap items-center justify-between gap-1.5 px-3 py-1.5 sm:min-h-[52px] sm:gap-3 sm:px-6 lg:px-10">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <QppulseMark />
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-[17px] font-bold leading-none tracking-[-0.03em] text-ink-900">
-                QPPulse
-              </h1>
-              {meta ? (
-                <span className="hidden rounded-md border border-rule bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-600 sm:inline">
-                  {meta.measureYear}
-                </span>
-              ) : null}
-            </div>
+            <h1 className="truncate text-[16px] font-bold leading-none tracking-[-0.03em] text-ink-900 sm:text-[17px]">
+              QPPulse
+            </h1>
+            {meta ? (
+              <span className="hidden rounded-md bg-ink-100/70 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-600 sm:inline">
+                {meta.measureYear}
+              </span>
+            ) : null}
           </div>
 
-          <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {!loading && data ? (
               <>
                 <SampleSwitcher
@@ -813,6 +896,9 @@ export default function App() {
                   disabled={busy}
                   loading={readingUpload}
                   onRequestUpload={() => setUploadDialogOpen(true)}
+                  shortLabel="Upload"
+                  className="btn-primary min-h-8 whitespace-nowrap px-2 text-[11px] sm:px-3 sm:text-[12px]"
+                  iconClassName="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5"
                 />
               </>
             ) : null}
@@ -912,46 +998,60 @@ export default function App() {
               <div
                 role="tablist"
                 aria-label="QPPulse views"
-                className="inline-flex w-full flex-wrap gap-0.5 rounded-lg border border-rule bg-ink-50/80 p-0.5 sm:w-fit sm:flex-nowrap"
+                className="inline-flex w-full items-center gap-0.5 rounded-lg bg-ink-100/80 p-0.5 sm:w-fit"
               >
                 {TABS.map((tab) => {
                   const active = activeTab === tab.id
                   const Icon = tab.icon
-                  const label = tab.label
+                  const fullLabel =
+                    tab.id === 'readiness' ? `${readinessYear} Preview` : tab.label
+                  const compactLabel =
+                    tab.id === 'readiness' ? String(readinessYear) : tab.shortLabel
                   let badge: ReactNode = null
                   if (tab.id === 'precheck') {
                     badge =
                       findingSummary.fail > 0 ? (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-alert-600 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
+                        <span className="ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-alert-600 px-1 font-mono text-[11px] font-bold text-white tabular-nums">
                           {findingSummary.fail}
                         </span>
                       ) : findingSummary.warn > 0 ? (
-                        <span className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
+                        <span className="ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-700 px-1 font-mono text-[11px] font-bold text-white tabular-nums">
                           {findingSummary.warn}
                         </span>
                       ) : null
                   } else if (tab.id === 'readiness' && readiness) {
-                    const count =
-                      readiness.removedInSample.length > 0
-                        ? readiness.removedInSample.length
-                        : readiness.sampleImpact.length
-                    const badgeTitle = `${count} measure${count === 1 ? '' : 's'} with ${readiness.nextYear} updates in this file`
-                    badge =
-                      readiness.removedInSample.length > 0 ? (
+                    const removedCount = readiness.removedInSample.length
+                    const updatedCount = readiness.versionChangedInSample.length
+                    const year = readiness.nextYear
+                    if (removedCount > 0) {
+                      const badgeTitle = `${removedCount} not in ${year} list${
+                        updatedCount > 0
+                          ? ` · ${updatedCount} ID update${updatedCount === 1 ? '' : 's'}`
+                          : ''
+                      }`
+                      badge = (
                         <span
                           title={badgeTitle}
-                          className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-amber-700 px-1 font-mono text-[10px] font-bold text-white tabular-nums"
+                          aria-label={badgeTitle}
+                          className="ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-700 px-1 font-mono text-[11px] font-bold text-white tabular-nums"
                         >
-                          {readiness.removedInSample.length}
-                        </span>
-                      ) : (
-                        <span
-                          title={badgeTitle}
-                          className="ml-1 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-clinical-100 px-1 font-mono text-[10px] font-bold text-clinical-700 tabular-nums"
-                        >
-                          {readiness.sampleImpact.length}
+                          {removedCount}
                         </span>
                       )
+                    } else if (updatedCount > 0) {
+                      const badgeTitle = `${updatedCount} ID update${
+                        updatedCount === 1 ? '' : 's'
+                      } in ${year}`
+                      badge = (
+                        <span
+                          title={badgeTitle}
+                          aria-label={badgeTitle}
+                          className="ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-clinical-100 px-1 font-mono text-[11px] font-bold text-clinical-700 tabular-nums"
+                        >
+                          {updatedCount}
+                        </span>
+                      )
+                    }
                   }
                   return (
                     <button
@@ -960,6 +1060,7 @@ export default function App() {
                       role="tab"
                       id={`tab-${tab.id}`}
                       aria-selected={active}
+                      aria-label={fullLabel}
                       aria-controls={`panel-${tab.id}`}
                       tabIndex={active ? 0 : -1}
                       onClick={() => setActiveTab(tab.id)}
@@ -976,17 +1077,20 @@ export default function App() {
                         setActiveTab(next.id)
                         document.getElementById(`tab-${next.id}`)?.focus()
                       }}
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+                      className={`inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[11.5px] font-medium transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 sm:flex-none sm:px-2.5 ${
                         active
-                          ? 'bg-white font-semibold text-ink-900 ring-1 ring-rule'
+                          ? 'bg-white font-semibold text-ink-900 shadow-sm'
                           : 'text-ink-600 hover:bg-white/60 hover:text-ink-900'
                       }`}
                     >
                       <Icon
-                        className={`h-3.5 w-3.5 ${active ? 'text-clinical-700' : 'text-ink-500'}`}
+                        className={`hidden h-3.5 w-3.5 sm:block ${
+                          active ? 'text-clinical-700' : 'text-ink-500'
+                        }`}
                         aria-hidden="true"
                       />
-                      <span>{label}</span>
+                      <span className="sm:hidden">{compactLabel}</span>
+                      <span className="hidden sm:inline">{fullLabel}</span>
                       {badge}
                     </button>
                   )
@@ -1001,7 +1105,7 @@ export default function App() {
                     onRequestUpload={() => setUploadDialogOpen(true)}
                     label="Sample · Upload your EHR XML"
                     title="Sample file loaded — upload your own QRDA-III XML export from your EHR"
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-clinical-200 bg-clinical-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-clinical-700 transition-colors hover:border-clinical-300 hover:bg-clinical-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
+                    className="inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-clinical-50 px-2.5 text-[11px] font-semibold text-clinical-700 transition-colors hover:bg-clinical-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
                     iconClassName="h-3 w-3 shrink-0"
                   />
                 ) : (
@@ -1011,7 +1115,7 @@ export default function App() {
                       aria-hidden="true"
                     />
                     <span
-                      className="max-w-[160px] truncate font-mono text-[10.5px] text-ink-500 sm:max-w-[240px]"
+                      className="max-w-[160px] truncate font-mono text-[11px] text-ink-500 sm:max-w-[240px]"
                       title={source.name}
                     >
                       {source.name}
@@ -1022,18 +1126,17 @@ export default function App() {
                       onRequestUpload={() => setUploadDialogOpen(true)}
                       label="Replace file"
                       title="Replace with another QRDA-III XML export from your EHR"
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 text-[10.5px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 transition-colors hover:text-clinical-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
+                      className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 transition-colors hover:text-clinical-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:cursor-wait disabled:opacity-50"
                       iconClassName="h-3 w-3 shrink-0"
                     />
                   </>
                 )}
                 {parsed.ok && parsed.programName ? (
-                  <span className="whitespace-nowrap rounded-md border border-rule bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-ink-700">
+                  <span className="whitespace-nowrap rounded-md bg-ink-100/70 px-1.5 py-0.5 text-[11px] font-medium text-ink-700">
                     {programNameLabel(parsed.programName)}
                   </span>
                 ) : null}
-                <span className="text-ink-400" aria-hidden="true">·</span>
-                <span className="tabular-nums">
+                <span className="inline-flex min-h-6 items-center whitespace-nowrap rounded-md bg-ink-100/70 px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-600">
                   {parsed.ok
                     ? `${parsed.measures.length} measure${parsed.measures.length === 1 ? '' : 's'} · stays in browser`
                     : 'could not read file'}
@@ -1066,7 +1169,7 @@ export default function App() {
                             <summary className="cursor-pointer text-[11px] font-semibold text-alert-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-alert-500">
                               Technical details (for EHR vendor)
                             </summary>
-                            <p className="mt-2 font-mono text-[10.5px] font-semibold text-alert-700">
+                            <p className="mt-2 font-mono text-[11px] font-semibold text-alert-700">
                               {parsed.error.code}
                             </p>
                             <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-alert-800">
@@ -1240,12 +1343,12 @@ export default function App() {
 
                                   {qSel.totalSubmitted > 0 ? (
                                     qSel.missingOutcomeOrHighPriority ? (
-                                      <span className="inline-flex items-center gap-1 rounded-md border border-alert-200 bg-alert-50 px-2 py-0.5 text-[10.5px] font-semibold text-alert-800">
+                                      <span className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-alert-200 bg-alert-50 px-2 py-0.5 text-[11px] font-semibold text-alert-800">
                                         Missing outcome/HP · 0 slot
                                       </span>
                                     ) : qSel.usedHighPriorityFallback ? (
                                       <span
-                                        className="inline-flex items-center gap-1 rounded-md border border-clinical-200 bg-clinical-50 px-2 py-0.5 text-[10.5px] font-semibold text-clinical-700"
+                                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-clinical-200 bg-clinical-50 px-2 py-0.5 text-[11px] font-semibold text-clinical-700"
                                         title="High-priority measure included as fallback (no outcome measure in file)"
                                       >
                                         HP included
@@ -1254,7 +1357,7 @@ export default function App() {
                                         ) : null}
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 rounded-md border border-care-200 bg-care-50 px-2 py-0.5 text-[10.5px] font-semibold text-care-800">
+                                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-care-200 bg-care-50 px-2 py-0.5 text-[11px] font-semibold text-care-800">
                                         Outcome included
                                         {reqTag ? (
                                           <span className="font-mono font-semibold">· {reqTag}</span>
@@ -1266,7 +1369,7 @@ export default function App() {
 
                                 <div className="flex flex-wrap items-center gap-2">
                                   {activeClosures > 0 ? (
-                                    <span className="pill-care py-0.5 text-[10px] tabular-nums">
+                                    <span className="pill-care min-h-6 whitespace-nowrap py-0.5 text-[11px] tabular-nums">
                                       {activeClosures} patient{activeClosures === 1 ? '' : 's'} simulated
                                     </span>
                                   ) : null}
@@ -1276,14 +1379,14 @@ export default function App() {
                                       type="button"
                                       onClick={() => void handleSampleSelected('complete-with-pi-ia.xml')}
                                       disabled={busy}
-                                      className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:opacity-50"
+                                      className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 disabled:opacity-50"
                                     >
                                       Load Full (PI + IA)
                                     </button>
                                   ) : null}
                                   <button
                                     type="button"
-                                    className="btn-ghost px-2 py-0.5 text-[11px]"
+                                    className="btn-ghost min-h-6 px-2 py-0.5 text-[11px]"
                                     onClick={handleResetAdjustments}
                                     disabled={Object.keys(adjustments).length === 0}
                                   >
@@ -1359,7 +1462,7 @@ export default function App() {
                       </section>
 
                       {/* Sticky right rail: Scenario Controls + Lazy-loaded CategoryChart */}
-                      <aside className="min-w-0 space-y-2.5 xl:sticky xl:top-[58px] xl:max-h-[calc(100vh-70px)] xl:overflow-y-auto xl:pr-1">
+                      <aside className="min-w-0 space-y-2.5 xl:sticky xl:top-[57px] xl:max-h-[calc(100vh-69px)] xl:overflow-y-auto xl:pr-1">
                         <div className="no-print">
                           <ScenarioControls
                             options={effectiveOptions}
@@ -1421,6 +1524,23 @@ export default function App() {
           </>
         )}
       </main>
+
+      {undoSnapshot ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-ink-900 px-3.5 py-2 text-[12px] font-medium text-white shadow-xl sm:bottom-5 sm:left-auto sm:right-5 sm:translate-x-0"
+        >
+          <span>{undoSnapshot.label}</span>
+          <button
+            type="button"
+            onClick={handleUndoReset}
+            className="inline-flex min-h-7 items-center rounded-md bg-white/15 px-2.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-300"
+          >
+            Undo
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }
