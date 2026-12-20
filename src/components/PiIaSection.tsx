@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowRight,
-  ChevronRight,
   CircleCheck,
   ClipboardList,
+  Info,
   Minus,
   MonitorCheck,
   Plus,
@@ -193,31 +194,194 @@ function EngagementBadge({ measureId }: { measureId: string }) {
   )
 }
 
-function ExpandChevron({
-  open,
-  drawerId,
-  measureId,
-  onToggle,
-}: {
-  open: boolean
-  drawerId: string
+const TOOLTIP_MAX_WIDTH = 300
+const TOOLTIP_VIEWPORT_MARGIN = 8
+const TOOLTIP_GAP = 6
+const TOOLTIP_HOVER_CLOSE_MS = 100
+
+interface InfoTooltipProps {
   measureId: string
-  onToggle: () => void
-}) {
+  title?: string
+  description?: string
+  note?: string
+}
+
+function InfoTooltip({ measureId, title, description, note }: InfoTooltipProps) {
+  const [pinned, setPinned] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [position, setPosition] = useState({ top: 0, left: 0, maxWidth: TOOLTIP_MAX_WIDTH })
+  const open = pinned || hovered || focused
+
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const tooltipRef = useRef<HTMLDivElement>(null)
+  const hoverTimerRef = useRef<number | null>(null)
+  const tooltipId = useId()
+
+  const trimmedTitle = title?.trim() || undefined
+  const trimmedDesc = description?.trim() || undefined
+  const trimmedNote = note?.trim() || undefined
+
+  const clearHoverTimer = useCallback(() => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
+    }
+  }, [])
+
+  const closeAll = useCallback(() => {
+    clearHoverTimer()
+    setPinned(false)
+    setHovered(false)
+    setFocused(false)
+  }, [clearHoverTimer])
+
+  const updatePosition = useCallback(() => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const viewportWidth =
+      window.innerWidth || document.documentElement.clientWidth || TOOLTIP_MAX_WIDTH + 16
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 600
+    const maxWidth = Math.min(
+      TOOLTIP_MAX_WIDTH,
+      Math.max(200, viewportWidth - TOOLTIP_VIEWPORT_MARGIN * 2),
+    )
+    const tipWidth = Math.min(tooltipRef.current?.offsetWidth || maxWidth, maxWidth)
+    const tipHeight = tooltipRef.current?.offsetHeight || 96
+    const maxLeft = Math.max(
+      TOOLTIP_VIEWPORT_MARGIN,
+      viewportWidth - tipWidth - TOOLTIP_VIEWPORT_MARGIN,
+    )
+    const left = Math.min(Math.max(TOOLTIP_VIEWPORT_MARGIN, rect.left), maxLeft)
+    const below = rect.bottom + TOOLTIP_GAP
+    const above = rect.top - tipHeight - TOOLTIP_GAP
+    const top =
+      below + tipHeight <= viewportHeight - TOOLTIP_VIEWPORT_MARGIN || above < TOOLTIP_VIEWPORT_MARGIN
+        ? Math.min(
+            below,
+            Math.max(TOOLTIP_VIEWPORT_MARGIN, viewportHeight - tipHeight - TOOLTIP_VIEWPORT_MARGIN),
+          )
+        : above
+    setPosition({ top, left, maxWidth })
+  }, [])
+
+  useEffect(() => clearHoverTimer, [clearHoverTimer])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    updatePosition()
+  }, [open, updatePosition, trimmedTitle, trimmedDesc, trimmedNote])
+
+  useEffect(() => {
+    if (!open) return
+    const handleOutsidePointer = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (triggerRef.current?.contains(target) || tooltipRef.current?.contains(target)) return
+      closeAll()
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeAll()
+      }
+    }
+    document.addEventListener('mousedown', handleOutsidePointer)
+    document.addEventListener('touchstart', handleOutsidePointer)
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsidePointer)
+      document.removeEventListener('touchstart', handleOutsidePointer)
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [open, closeAll, updatePosition])
+
+  const handleMouseEnter = () => {
+    clearHoverTimer()
+    setHovered(true)
+  }
+
+  const handleMouseLeave = () => {
+    clearHoverTimer()
+    hoverTimerRef.current = window.setTimeout(() => {
+      setHovered(false)
+      hoverTimerRef.current = null
+    }, TOOLTIP_HOVER_CLOSE_MS)
+  }
+
+  const handleClick = () => {
+    if (pinned) {
+      closeAll()
+    } else {
+      clearHoverTimer()
+      setPinned(true)
+    }
+  }
+
   return (
-    <button
-      type="button"
-      className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100/70 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-      aria-expanded={open}
-      aria-controls={drawerId}
-      aria-label={open ? `Hide details for ${measureId}` : `Show details for ${measureId}`}
-      onClick={onToggle}
-    >
-      <ChevronRight
-        className={`details-chevron h-3.5 w-3.5 ${open ? 'rotate-90' : ''}`}
-        aria-hidden="true"
-      />
-    </button>
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={`Details for ${measureId}`}
+        aria-expanded={open}
+        aria-describedby={open ? tooltipId : undefined}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onClick={handleClick}
+        className="no-print inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm text-ink-400 transition-colors hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+      >
+        <Info className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={tooltipRef}
+              id={tooltipId}
+              role="tooltip"
+              onMouseEnter={handleMouseEnter}
+              onMouseLeave={handleMouseLeave}
+              style={{
+                position: 'fixed',
+                top: position.top,
+                left: position.left,
+                maxWidth: position.maxWidth,
+                zIndex: 60,
+              }}
+              className="no-print max-h-[min(320px,calc(100vh-16px))] max-w-[300px] overflow-y-auto rounded-lg border border-rule bg-white p-2.5 text-left shadow-lg"
+            >
+              {trimmedTitle ? (
+                <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-900">
+                  {trimmedTitle}
+                </p>
+              ) : null}
+              {trimmedDesc ? (
+                <p
+                  className={`${trimmedTitle ? 'mt-1 ' : ''}whitespace-pre-line text-[11.5px] leading-relaxed text-ink-700`}
+                >
+                  {trimmedDesc}
+                </p>
+              ) : null}
+              {trimmedNote ? (
+                <p
+                  className={`${trimmedTitle || trimmedDesc ? 'mt-1.5 ' : ''}text-[11px] font-medium leading-snug text-ink-600`}
+                >
+                  {trimmedNote}
+                </p>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   )
 }
 
@@ -264,7 +428,6 @@ function PiRow({
   onTogglePiAttestation,
   onTogglePiExclusion,
 }: PiRowProps) {
-  const [open, setOpen] = useState(false)
   const record = piIaData?.piMeasures[item.measureId]
   const desc = record?.description
   const isMandatoryGate = MANDATORY_SET.has(item.measureId)
@@ -286,7 +449,7 @@ function PiRow({
     !isExclusionRow &&
     (isMandatoryGate ||
       (TOGGLEABLE_BOOLEAN_IDS.has(item.measureId) && parsedItem?.kind === 'boolean'))
-  const drawerId = `pi-details-${item.measureId.replace(/[^a-zA-Z0-9_-]/g, '-')}`
+  const showTooltip = Boolean(desc || item.note || fullTitle.length > 42)
 
   return (
     <li
@@ -294,15 +457,23 @@ function PiRow({
         isSimulated ? 'bg-clinical-50/40' : 'bg-white hover:bg-ink-50/50'
       }`}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:px-3.5 md:grid-cols-[minmax(0,1fr)_204px_102px_74px_22px] md:gap-x-3 print:grid-cols-[minmax(0,1fr)_120px_96px_74px]">
+      <div className="grid grid-cols-1 items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:px-3.5 md:grid-cols-[minmax(0,1fr)_204px_102px_74px] md:gap-x-3 print:grid-cols-[minmax(0,1fr)_120px_96px_74px]">
         {/* Measure */}
-        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5 md:col-start-1 md:row-start-1">
           <span
             className="min-w-0 truncate text-[12.5px] font-medium leading-tight text-ink-900"
             title={displayTitle}
           >
             {displayTitle}
           </span>
+          {showTooltip ? (
+            <InfoTooltip
+              measureId={item.measureId}
+              title={fullTitle.length > 42 ? fullTitle : undefined}
+              description={desc}
+              note={item.note ?? undefined}
+            />
+          ) : null}
           <EngagementBadge measureId={item.measureId} />
           <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] leading-none text-ink-500">
             {item.measureId}
@@ -314,18 +485,8 @@ function PiRow({
           ) : null}
         </div>
 
-        {/* Chevron (top-right on mobile, col 5 on desktop) */}
-        <div className="no-print col-start-2 row-start-1 flex items-center justify-end md:col-start-5 md:justify-self-end">
-          <ExpandChevron
-            open={open}
-            drawerId={drawerId}
-            measureId={item.measureId}
-            onToggle={() => setOpen((value) => !value)}
-          />
-        </div>
-
         {/* Result / What-if · Status · Points */}
-        <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] tabular-nums md:contents print:contents">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] tabular-nums md:contents print:contents">
           <div className="flex items-center gap-1.5 whitespace-nowrap md:col-start-2 md:row-start-1">
             {isExclusionRow ? (
               <YesNoToggle
@@ -382,35 +543,6 @@ function PiRow({
           </div>
         </div>
       </div>
-
-      {open ? (
-        <div id={drawerId} className="bg-ink-50/70 px-3.5 py-2 text-[11px] leading-snug text-ink-600">
-          <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-900">
-            {fullTitle}
-          </p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-ink-500">
-            <span className="font-mono font-semibold text-ink-600">{item.measureId}</span>
-            {activeEngagementLevelFor(item.measureId) ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{activeEngagementLabel(activeEngagementLevelFor(item.measureId))?.title}</span>
-              </>
-            ) : null}
-            <span aria-hidden="true">·</span>
-            <span>{piMeasureStatusLabel(item.status)}</span>
-            {item.maxPoints > 0 ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums">{formatPiPoints(item)} pts</span>
-              </>
-            ) : null}
-          </p>
-          {item.note ? <p className="mt-1 text-ink-700">{item.note}</p> : null}
-          {desc ? (
-            <p className="mt-1 max-w-[74ch] whitespace-pre-line text-ink-600">{desc}</p>
-          ) : null}
-        </div>
-      ) : null}
     </li>
   )
 }
@@ -422,20 +554,19 @@ interface MissingPiRowProps {
 }
 
 function MissingPiRow({ measureId, piIaData, onTogglePiAttestation }: MissingPiRowProps) {
-  const [open, setOpen] = useState(false)
   const record = piIaData?.piMeasures[measureId]
   const title = normalizeTitle(record?.title ?? measureId)
   const desc = record?.description
   const isMandatory = MANDATORY_SET.has(measureId)
-  const drawerId = `pi-missing-details-${measureId.replace(/[^a-zA-Z0-9_-]/g, '-')}`
   const missingNote = isMandatory
     ? 'Missing from file — CMS assigns 0 points to PI if omitted.'
     : 'Missing from file — attest Yes or claim an exclusion.'
+  const showTooltip = Boolean(desc || title.length > 42)
 
   return (
     <li className="border-b border-rule-soft last:border-b-0 bg-alert-50/25">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:px-3.5 md:grid-cols-[minmax(0,1fr)_204px_102px_74px_22px] md:gap-x-3 print:grid-cols-[minmax(0,1fr)_120px_96px_74px]">
-        <div className="col-start-1 row-start-1 min-w-0">
+      <div className="grid grid-cols-1 items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:px-3.5 md:grid-cols-[minmax(0,1fr)_204px_102px_74px] md:gap-x-3 print:grid-cols-[minmax(0,1fr)_120px_96px_74px]">
+        <div className="min-w-0 md:col-start-1 md:row-start-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <span
               className="min-w-0 truncate text-[12.5px] font-medium leading-tight text-ink-900"
@@ -443,6 +574,13 @@ function MissingPiRow({ measureId, piIaData, onTogglePiAttestation }: MissingPiR
             >
               {title}
             </span>
+            {showTooltip ? (
+              <InfoTooltip
+                measureId={measureId}
+                title={title.length > 42 ? title : undefined}
+                description={desc}
+              />
+            ) : null}
             <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] leading-none text-ink-500">
               {measureId}
             </span>
@@ -452,16 +590,7 @@ function MissingPiRow({ measureId, piIaData, onTogglePiAttestation }: MissingPiR
           </p>
         </div>
 
-        <div className="no-print col-start-2 row-start-1 flex items-center justify-end md:col-start-5 md:justify-self-end">
-          <ExpandChevron
-            open={open}
-            drawerId={drawerId}
-            measureId={measureId}
-            onToggle={() => setOpen((value) => !value)}
-          />
-        </div>
-
-        <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] tabular-nums md:contents print:contents">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] tabular-nums md:contents print:contents">
           <div className="flex items-center gap-1.5 whitespace-nowrap md:col-start-2 md:row-start-1">
             <YesNoToggle
               label={`${title} (${measureId}) what-if`}
@@ -485,19 +614,6 @@ function MissingPiRow({ measureId, piIaData, onTogglePiAttestation }: MissingPiR
           </div>
         </div>
       </div>
-
-      {open ? (
-        <div id={drawerId} className="bg-ink-50/70 px-3.5 py-2 text-[11px] leading-snug text-ink-600">
-          <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-900">
-            {title}
-          </p>
-          <p className="mt-0.5 font-mono text-[10.5px] font-semibold text-ink-600">{measureId}</p>
-          <p className="mt-1 text-alert-800">{missingNote}</p>
-          {desc ? (
-            <p className="mt-1 max-w-[74ch] whitespace-pre-line text-ink-600">{desc}</p>
-          ) : null}
-        </div>
-      ) : null}
     </li>
   )
 }
@@ -511,10 +627,9 @@ interface IaRowProps {
 }
 
 function IaRow({ item, parsedItem, piIaData, isSimulated, onToggleIaActivity }: IaRowProps) {
-  const [open, setOpen] = useState(false)
   const desc = piIaData?.iaMeasures[item.measureId]?.description
   const fullTitle = normalizeTitle(item.title)
-  const drawerId = `ia-details-${item.measureId.replace(/[^a-zA-Z0-9_-]/g, '-')}`
+  const showTooltip = Boolean(desc || fullTitle.length > 42)
 
   return (
     <li
@@ -522,14 +637,21 @@ function IaRow({ item, parsedItem, piIaData, isSimulated, onToggleIaActivity }: 
         isSimulated ? 'bg-clinical-50/40' : 'bg-white hover:bg-ink-50/50'
       }`}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:grid-cols-[minmax(0,1fr)_96px_102px_22px] sm:gap-x-3 sm:px-3.5 print:grid-cols-[minmax(0,1fr)_80px_102px]">
-        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5">
+      <div className="grid grid-cols-1 items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:grid-cols-[minmax(0,1fr)_96px_102px] sm:gap-x-3 sm:px-3.5 print:grid-cols-[minmax(0,1fr)_80px_102px]">
+        <div className="flex min-w-0 items-center gap-1.5 sm:col-start-1 sm:row-start-1">
           <span
             className="min-w-0 truncate text-[12.5px] font-medium leading-tight text-ink-900"
             title={fullTitle}
           >
             {fullTitle}
           </span>
+          {showTooltip ? (
+            <InfoTooltip
+              measureId={item.measureId}
+              title={fullTitle.length > 42 ? fullTitle : undefined}
+              description={desc}
+            />
+          ) : null}
           <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] leading-none text-ink-500">
             {item.measureId}
           </span>
@@ -540,16 +662,7 @@ function IaRow({ item, parsedItem, piIaData, isSimulated, onToggleIaActivity }: 
           ) : null}
         </div>
 
-        <div className="no-print col-start-2 row-start-1 flex items-center justify-end sm:col-start-4 sm:justify-self-end">
-          <ExpandChevron
-            open={open}
-            drawerId={drawerId}
-            measureId={item.measureId}
-            onToggle={() => setOpen((value) => !value)}
-          />
-        </div>
-
-        <div className="col-span-2 row-start-2 flex items-center justify-between gap-2 text-[11.5px] sm:contents print:contents">
+        <div className="flex items-center justify-between gap-2 text-[11.5px] sm:contents print:contents">
           <div className="flex items-center sm:col-start-2 sm:row-start-1">
             <YesNoToggle
               label={`${item.title} (${item.measureId}) what-if`}
@@ -571,22 +684,6 @@ function IaRow({ item, parsedItem, piIaData, isSimulated, onToggleIaActivity }: 
           </span>
         </div>
       </div>
-
-      {open ? (
-        <div id={drawerId} className="bg-ink-50/70 px-3.5 py-2 text-[11px] leading-snug text-ink-600">
-          <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-900">
-            {fullTitle}
-          </p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-ink-500">
-            <span className="font-mono font-semibold text-ink-600">{item.measureId}</span>
-            <span aria-hidden="true">·</span>
-            <span>{iaMeasureStatusLabel(item.status)}</span>
-          </p>
-          {desc ? (
-            <p className="mt-1 max-w-[74ch] whitespace-pre-line text-ink-600">{desc}</p>
-          ) : null}
-        </div>
-      ) : null}
     </li>
   )
 }
@@ -809,12 +906,11 @@ export function PiIaSection({
           ) : null}
 
           {/* Column header */}
-          <div className="hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[10px] font-semibold text-ink-500 sm:px-3.5 md:grid md:grid-cols-[minmax(0,1fr)_204px_102px_74px_22px] md:items-center md:gap-x-3">
+          <div className="hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[10px] font-semibold text-ink-500 sm:px-3.5 md:grid md:grid-cols-[minmax(0,1fr)_204px_102px_74px] md:items-center md:gap-x-3">
             <span>Measure</span>
             <span>Result / What-if</span>
             <span>Status</span>
             <span className="whitespace-nowrap text-right">Points</span>
-            <span className="sr-only">Details</span>
           </div>
 
           <ul>
@@ -912,11 +1008,10 @@ export function PiIaSection({
           ) : null}
 
           {/* Column header */}
-          <div className="hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[10px] font-semibold text-ink-500 sm:grid sm:grid-cols-[minmax(0,1fr)_96px_102px_22px] sm:items-center sm:gap-x-3 sm:px-3.5">
+          <div className="hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[10px] font-semibold text-ink-500 sm:grid sm:grid-cols-[minmax(0,1fr)_96px_102px] sm:items-center sm:gap-x-3 sm:px-3.5">
             <span>Activity</span>
             <span>What-if</span>
             <span className="text-right">Status</span>
-            <span className="sr-only">Details</span>
           </div>
 
           <ul>
