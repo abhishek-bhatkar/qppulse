@@ -80,37 +80,52 @@ function normalizeTitle(title: string): string {
   return title.replace(/\s+/g, ' ').trim()
 }
 
+const SHORT_PI_TITLES: Record<string, string> = {
+  PI_PPHI_2: 'SAFER Guide (High Priority Practices)',
+}
+
+function shortPiTitleFor(measureId: string): string | null {
+  return (
+    SHORT_PI_TITLES[measureId] ??
+    SHORT_PI_TITLES[measureId.replace(/_(PRE|PROD)$/, '')] ??
+    null
+  )
+}
+
+const TONAL_BADGE =
+  'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none'
+
 function piStatusBadgeClass(status: PiMeasureScoreItem['status']): string {
   switch (status) {
     case 'scored':
     case 'attested-yes':
     case 'bonus-earned':
-      return 'border-care-200 bg-care-50 text-care-800'
+      return 'bg-care-50 text-care-800'
     case 'attested-no':
     case 'missing-value':
     case 'zero-denominator':
-      return 'border-alert-200 bg-alert-50 text-alert-800'
+      return 'bg-alert-50 text-alert-800'
     case 'unknown-measure':
-      return 'border-amber-200 bg-amber-50 text-amber-900'
+      return 'bg-amber-50 text-amber-900'
     case 'excluded':
     case 'bonus-capped':
     case 'bonus-not-earned':
     case 'not-selected-pathway':
     default:
-      return 'border-rule bg-ink-50 text-ink-600'
+      return 'bg-ink-100/70 text-ink-600'
   }
 }
 
 function iaStatusBadgeClass(status: IaMeasureScoreItem['status']): string {
   switch (status) {
     case 'attested-yes':
-      return 'border-care-200 bg-care-50 text-care-800'
+      return 'bg-care-50 text-care-800'
     case 'attested-no':
     case 'missing-value':
-      return 'border-alert-200 bg-alert-50 text-alert-800'
+      return 'bg-alert-50 text-alert-800'
     case 'unknown-measure':
     default:
-      return 'border-amber-200 bg-amber-50 text-amber-900'
+      return 'bg-amber-50 text-amber-900'
   }
 }
 
@@ -146,13 +161,13 @@ function YesNoToggle({
     <div
       role="group"
       aria-label={label}
-      className="no-print inline-flex shrink-0 rounded-md border border-rule bg-ink-50 p-0.5"
+      className="no-print inline-flex shrink-0 rounded-md bg-ink-100/70 p-0.5"
     >
       <button
         type="button"
         aria-pressed={value === true}
         onClick={() => onChange(true)}
-        className={`rounded px-2 py-0.5 text-[11px] font-semibold leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+        className={`inline-flex min-h-8 items-center justify-center rounded px-2.5 text-[11px] font-semibold leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 md:min-h-6 ${
           value === true
             ? 'bg-care-700 text-white'
             : 'text-ink-600 hover:bg-white hover:text-ink-900'
@@ -164,7 +179,7 @@ function YesNoToggle({
         type="button"
         aria-pressed={value === false}
         onClick={() => onChange(false)}
-        className={`rounded px-2 py-0.5 text-[11px] font-semibold leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+        className={`inline-flex min-h-8 items-center justify-center rounded px-2.5 text-[11px] font-semibold leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 md:min-h-6 ${
           value === false
             ? 'bg-alert-700 text-white'
             : 'text-ink-600 hover:bg-white hover:text-ink-900'
@@ -183,10 +198,8 @@ function EngagementBadge({ measureId }: { measureId: string }) {
   return (
     <span
       title={info.title}
-      className={`badge shrink-0 py-[2px] text-[10px] ${
-        isLevel2
-          ? 'border-care-200 bg-care-50 text-care-800'
-          : 'border-amber-200 bg-amber-50 text-amber-900'
+      className={`${TONAL_BADGE} shrink-0 ${
+        isLevel2 ? 'bg-care-50 text-care-800' : 'bg-amber-50 text-amber-900'
       }`}
     >
       {info.label}
@@ -218,9 +231,9 @@ function InfoTooltip({ measureId, title, description, note }: InfoTooltipProps) 
   const hoverTimerRef = useRef<number | null>(null)
   const tooltipId = useId()
 
-  const trimmedTitle = title?.trim() || undefined
-  const trimmedDesc = description?.trim() || undefined
-  const trimmedNote = note?.trim() || undefined
+  const trimmedTitle = title ? normalizeTitle(title) : undefined
+  const trimmedDesc = description ? normalizeTitle(description) : undefined
+  const trimmedNote = note ? normalizeTitle(note) : undefined
 
   const clearHoverTimer = useCallback(() => {
     if (hoverTimerRef.current !== null) {
@@ -241,8 +254,11 @@ function InfoTooltip({ measureId, title, description, note }: InfoTooltipProps) 
     if (!trigger) return
     const rect = trigger.getBoundingClientRect()
     const viewportWidth =
-      window.innerWidth || document.documentElement.clientWidth || TOOLTIP_MAX_WIDTH + 16
-    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 600
+      document.documentElement.clientWidth ||
+      window.innerWidth ||
+      TOOLTIP_MAX_WIDTH + TOOLTIP_VIEWPORT_MARGIN * 2
+    const viewportHeight =
+      document.documentElement.clientHeight || window.innerHeight || 600
     const maxWidth = Math.min(
       TOOLTIP_MAX_WIDTH,
       Math.max(200, viewportWidth - TOOLTIP_VIEWPORT_MARGIN * 2),
@@ -336,7 +352,7 @@ function InfoTooltip({ measureId, title, description, note }: InfoTooltipProps) 
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onClick={handleClick}
-        className="no-print inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm text-ink-400 transition-colors hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+        className="no-print -my-1.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-400 transition-colors hover:bg-ink-100/70 hover:text-clinical-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
       >
         <Info className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -356,23 +372,23 @@ function InfoTooltip({ measureId, title, description, note }: InfoTooltipProps) 
                 maxWidth: position.maxWidth,
                 zIndex: 60,
               }}
-              className="no-print max-h-[min(320px,calc(100vh-16px))] max-w-[300px] overflow-y-auto rounded-lg border border-rule bg-white p-2.5 text-left shadow-lg"
+              className="no-print max-h-[min(320px,calc(100vh-16px))] max-w-[300px] overflow-y-auto rounded-lg bg-ink-900 p-2.5 text-left text-ink-50 shadow-xl ring-1 ring-white/10"
             >
               {trimmedTitle ? (
-                <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-900">
+                <p className="text-pretty text-[12px] font-semibold leading-snug text-ink-50">
                   {trimmedTitle}
                 </p>
               ) : null}
               {trimmedDesc ? (
                 <p
-                  className={`${trimmedTitle ? 'mt-1 ' : ''}whitespace-pre-line text-[11.5px] leading-relaxed text-ink-700`}
+                  className={`${trimmedTitle ? 'mt-1 ' : ''}text-[11.5px] leading-relaxed text-ink-200`}
                 >
                   {trimmedDesc}
                 </p>
               ) : null}
               {trimmedNote ? (
                 <p
-                  className={`${trimmedTitle || trimmedDesc ? 'mt-1.5 ' : ''}text-[11px] font-medium leading-snug text-ink-600`}
+                  className={`${trimmedTitle || trimmedDesc ? 'mt-1.5 ' : ''}text-[11px] font-medium leading-snug text-ink-300`}
                 >
                   {trimmedNote}
                 </p>
@@ -394,14 +410,16 @@ function SectionWhatIfControls({
 }) {
   return (
     <>
-      <span className="text-ink-300" aria-hidden="true">·</span>
+      <span className="hidden text-ink-300 sm:inline" aria-hidden="true">·</span>
       <span className="inline-flex shrink-0 items-center gap-1.5">
-        <span className="pill-clinical py-0 text-[10px]">Simulated</span>
+        <span className="inline-flex items-center rounded-full bg-clinical-50 px-2 py-0.5 text-[11px] font-semibold leading-none text-clinical-700">
+          Simulated
+        </span>
         <button
           type="button"
           onClick={onReset}
           aria-label={`Reset ${sectionLabel} what-if changes to file`}
-          className="no-print inline-flex items-center gap-1 whitespace-nowrap font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+          className="no-print inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded px-0.5 font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
           Reset to file
@@ -442,14 +460,20 @@ function PiRow({
         : []
   const fullTitle = normalizeTitle(item.title)
   const hasEngagementBadge = activeEngagementLevelFor(item.measureId) !== null
-  const displayTitle = hasEngagementBadge
-    ? fullTitle.replace(/\s+Active Engagement Level [12]$/, '')
-    : fullTitle
+  const shortTitle = shortPiTitleFor(item.measureId)
+  const displayTitle =
+    shortTitle ??
+    (hasEngagementBadge
+      ? fullTitle.replace(/\s+Active Engagement Level [12]$/, '')
+      : fullTitle)
   const canToggleBoolean =
     !isExclusionRow &&
     (isMandatoryGate ||
       (TOGGLEABLE_BOOLEAN_IDS.has(item.measureId) && parsedItem?.kind === 'boolean'))
-  const showTooltip = Boolean(desc || item.note || fullTitle.length > 42)
+  const showFullTitle = Boolean(shortTitle) || fullTitle.length > 42
+  const showTooltip = Boolean(desc || item.note || showFullTitle)
+  const statusLabel =
+    isExclusionRow && item.status === 'attested-yes' ? 'Claimed' : piMeasureStatusLabel(item.status)
 
   return (
     <li
@@ -459,30 +483,34 @@ function PiRow({
     >
       <div className="grid grid-cols-1 items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:px-3.5 md:grid-cols-[minmax(0,1fr)_204px_102px_74px] md:gap-x-3 print:grid-cols-[minmax(0,1fr)_120px_96px_74px]">
         {/* Measure */}
-        <div className="flex min-w-0 items-center gap-1.5 md:col-start-1 md:row-start-1">
+        <div className="flex min-w-0 flex-col items-start gap-x-1.5 gap-y-0.5 sm:flex-row sm:items-center md:col-start-1 md:row-start-1">
           <span
-            className="min-w-0 truncate text-[12.5px] font-medium leading-tight text-ink-900"
+            className="min-w-0 max-w-full truncate text-[12.5px] font-medium leading-tight text-ink-900"
             title={displayTitle}
           >
             {displayTitle}
           </span>
-          {showTooltip ? (
-            <InfoTooltip
-              measureId={item.measureId}
-              title={fullTitle.length > 42 ? fullTitle : undefined}
-              description={desc}
-              note={item.note ?? undefined}
-            />
-          ) : null}
-          <EngagementBadge measureId={item.measureId} />
-          <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] leading-none text-ink-500">
-            {item.measureId}
-          </span>
-          {isSimulated ? (
-            <span className="badge shrink-0 border-clinical-200 bg-clinical-50 py-[2px] text-[10px] text-clinical-700">
-              Simulated
+          <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:shrink-0 sm:flex-nowrap">
+            {hasEngagementBadge ? <EngagementBadge measureId={item.measureId} /> : null}
+            <span className="flex shrink-0 items-center gap-0.5">
+              <span className="whitespace-nowrap font-mono text-[11px] leading-none text-ink-500">
+                {item.measureId}
+              </span>
+              {showTooltip ? (
+                <InfoTooltip
+                  measureId={item.measureId}
+                  title={showFullTitle ? fullTitle : undefined}
+                  description={desc}
+                  note={item.note ?? undefined}
+                />
+              ) : null}
             </span>
-          ) : null}
+            {isSimulated ? (
+              <span className={`${TONAL_BADGE} shrink-0 bg-clinical-50 text-clinical-700`}>
+                Simulated
+              </span>
+            ) : null}
+          </span>
         </div>
 
         {/* Result / What-if · Status · Points */}
@@ -524,7 +552,7 @@ function PiRow({
                     ? onTogglePiExclusion(primaryExclId, false, allRelatedExclIds)
                     : onTogglePiExclusion(primaryExclId, true)
                 }
-                className="no-print inline-flex shrink-0 items-center whitespace-nowrap rounded border border-rule bg-white px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-clinical-700 transition-colors hover:border-clinical-300 hover:bg-clinical-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                className="no-print inline-flex min-h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-clinical-50 px-2 text-[11px] font-semibold leading-none text-clinical-700 transition-colors hover:bg-clinical-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 md:min-h-6"
               >
                 {item.isExcluded ? 'Include' : 'Exclude'}
               </button>
@@ -533,8 +561,8 @@ function PiRow({
 
           <div className="flex items-center gap-2 md:contents print:contents">
             <span className="flex items-center md:col-start-3 md:row-start-1">
-              <span className={`badge py-[3px] text-[10px] ${piStatusBadgeClass(item.status)}`}>
-                {piMeasureStatusLabel(item.status)}
+              <span className={`${TONAL_BADGE} ${piStatusBadgeClass(item.status)}`}>
+                {statusLabel}
               </span>
             </span>
             <span className="min-w-[66px] whitespace-nowrap text-right font-mono text-[11.5px] font-semibold text-ink-900 md:col-start-4 md:row-start-1">
@@ -567,25 +595,27 @@ function MissingPiRow({ measureId, piIaData, onTogglePiAttestation }: MissingPiR
     <li className="border-b border-rule-soft last:border-b-0 bg-alert-50/25">
       <div className="grid grid-cols-1 items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:px-3.5 md:grid-cols-[minmax(0,1fr)_204px_102px_74px] md:gap-x-3 print:grid-cols-[minmax(0,1fr)_120px_96px_74px]">
         <div className="min-w-0 md:col-start-1 md:row-start-1">
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex min-w-0 flex-col items-start gap-x-1.5 gap-y-0.5 sm:flex-row sm:items-center">
             <span
-              className="min-w-0 truncate text-[12.5px] font-medium leading-tight text-ink-900"
+              className="min-w-0 max-w-full truncate text-[12.5px] font-medium leading-tight text-ink-900"
               title={title}
             >
               {title}
             </span>
-            {showTooltip ? (
-              <InfoTooltip
-                measureId={measureId}
-                title={title.length > 42 ? title : undefined}
-                description={desc}
-              />
-            ) : null}
-            <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] leading-none text-ink-500">
-              {measureId}
+            <span className="flex shrink-0 items-center gap-0.5">
+              <span className="whitespace-nowrap font-mono text-[11px] leading-none text-ink-500">
+                {measureId}
+              </span>
+              {showTooltip ? (
+                <InfoTooltip
+                  measureId={measureId}
+                  title={title.length > 42 ? title : undefined}
+                  description={desc}
+                />
+              ) : null}
             </span>
           </div>
-          <p className="mt-0.5 truncate text-[10.5px] leading-tight text-alert-800" title={missingNote}>
+          <p className="mt-0.5 truncate text-[11px] leading-tight text-alert-800" title={missingNote}>
             {missingNote}
           </p>
         </div>
@@ -604,7 +634,7 @@ function MissingPiRow({ measureId, piIaData, onTogglePiAttestation }: MissingPiR
 
           <div className="flex items-center gap-2 md:contents print:contents">
             <span className="flex items-center md:col-start-3 md:row-start-1">
-              <span className={`badge py-[3px] text-[10px] ${piStatusBadgeClass('missing-value')}`}>
+              <span className={`${TONAL_BADGE} ${piStatusBadgeClass('missing-value')}`}>
                 {piMeasureStatusLabel('missing-value')}
               </span>
             </span>
@@ -638,28 +668,32 @@ function IaRow({ item, parsedItem, piIaData, isSimulated, onToggleIaActivity }: 
       }`}
     >
       <div className="grid grid-cols-1 items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:grid-cols-[minmax(0,1fr)_96px_102px] sm:gap-x-3 sm:px-3.5 print:grid-cols-[minmax(0,1fr)_80px_102px]">
-        <div className="flex min-w-0 items-center gap-1.5 sm:col-start-1 sm:row-start-1">
+        <div className="flex min-w-0 flex-col items-start gap-x-1.5 gap-y-0.5 sm:col-start-1 sm:row-start-1 sm:flex-row sm:items-center">
           <span
-            className="min-w-0 truncate text-[12.5px] font-medium leading-tight text-ink-900"
+            className="min-w-0 max-w-full truncate text-[12.5px] font-medium leading-tight text-ink-900"
             title={fullTitle}
           >
             {fullTitle}
           </span>
-          {showTooltip ? (
-            <InfoTooltip
-              measureId={item.measureId}
-              title={fullTitle.length > 42 ? fullTitle : undefined}
-              description={desc}
-            />
-          ) : null}
-          <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] leading-none text-ink-500">
-            {item.measureId}
-          </span>
-          {isSimulated ? (
-            <span className="badge shrink-0 border-clinical-200 bg-clinical-50 py-[2px] text-[10px] text-clinical-700">
-              Simulated
+          <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:shrink-0 sm:flex-nowrap">
+            <span className="flex shrink-0 items-center gap-0.5">
+              <span className="whitespace-nowrap font-mono text-[11px] leading-none text-ink-500">
+                {item.measureId}
+              </span>
+              {showTooltip ? (
+                <InfoTooltip
+                  measureId={item.measureId}
+                  title={fullTitle.length > 42 ? fullTitle : undefined}
+                  description={desc}
+                />
+              ) : null}
             </span>
-          ) : null}
+            {isSimulated ? (
+              <span className={`${TONAL_BADGE} shrink-0 bg-clinical-50 text-clinical-700`}>
+                Simulated
+              </span>
+            ) : null}
+          </span>
         </div>
 
         <div className="flex items-center justify-between gap-2 text-[11.5px] sm:contents print:contents">
@@ -678,7 +712,7 @@ function IaRow({ item, parsedItem, piIaData, isSimulated, onToggleIaActivity }: 
             </span>
           </div>
           <span className="flex items-center sm:col-start-3 sm:row-start-1 sm:justify-end">
-            <span className={`badge py-[3px] text-[10px] ${iaStatusBadgeClass(item.status)}`}>
+            <span className={`${TONAL_BADGE} ${iaStatusBadgeClass(item.status)}`}>
               {iaMeasureStatusLabel(item.status)}
             </span>
           </span>
@@ -720,9 +754,9 @@ export function PiIaSection({
     return (
       <div
         id="pi-section"
-        className="scroll-mt-24 rounded-xl bg-ink-50/80 px-3.5 py-2 text-[11.5px] leading-snug text-ink-600"
+        className="scroll-mt-20 rounded-xl bg-ink-50/80 px-3.5 py-2 text-[11.5px] leading-snug text-ink-600 sm:scroll-mt-[68px]"
       >
-        <span id="ia-section" className="sr-only scroll-mt-24" />
+        <span id="ia-section" className="sr-only scroll-mt-20 sm:scroll-mt-[68px]" />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
             No EHR Use (PI) or Improvement Activities (IA) section in this file. Adjust them as
@@ -732,7 +766,7 @@ export function PiIaSection({
             <button
               type="button"
               onClick={onLoadFullSample}
-              className="no-print whitespace-nowrap font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+              className="no-print inline-flex min-h-6 items-center whitespace-nowrap font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
             >
               Load Full (PI + IA) sample
             </button>
@@ -801,7 +835,7 @@ export function PiIaSection({
       {piSectionPresent && piResult ? (
         <section
           id="pi-section"
-          className="card min-w-0 scroll-mt-24 overflow-hidden"
+          className="card min-w-0 scroll-mt-20 overflow-hidden sm:scroll-mt-[68px]"
           aria-labelledby="pi-section-heading"
         >
           {/* Compact header bar matching MeasureTable */}
@@ -822,7 +856,7 @@ export function PiIaSection({
                     ? ` + ${fmtNumber(piResult.bonusPoints, 1)} bonus`
                     : ''}
                 </span>
-                <span className="text-ink-300" aria-hidden="true">·</span>
+                <span className="hidden text-ink-300 sm:inline" aria-hidden="true">·</span>
                 <span
                   className={
                     piResult.meetsMinDays === false || piResult.reportingDays === null
@@ -836,7 +870,7 @@ export function PiIaSection({
                 </span>
                 {hieLabel ? (
                   <>
-                    <span className="text-ink-300" aria-hidden="true">·</span>
+                    <span className="hidden text-ink-300 sm:inline" aria-hidden="true">·</span>
                     <span className="font-medium text-ink-700">{hieLabel}</span>
                   </>
                 ) : null}
@@ -848,7 +882,7 @@ export function PiIaSection({
 
             <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap tabular-nums">
               {piManualOverride !== null ? (
-                <span className="mr-1 text-[10.5px] font-medium text-amber-800">
+                <span className="mr-1 text-[11px] font-medium text-amber-800">
                   Edited {fmtNumber(piManualOverride, 1)}
                 </span>
               ) : null}
@@ -865,7 +899,7 @@ export function PiIaSection({
               >
                 {fmtNumber(piResult.effectiveScore, 1)}
               </span>
-              <span className="text-[10.5px] font-medium text-ink-500">/ 100</span>
+              <span className="text-[11px] font-medium text-ink-500">/ 100</span>
             </div>
           </div>
 
@@ -898,7 +932,7 @@ export function PiIaSection({
           ) : null}
 
           {piResult.notes.length > 0 ? (
-            <ul className="space-y-0.5 border-b border-rule-soft bg-ink-50/50 px-3 py-1 text-[10.5px] leading-tight text-ink-600 sm:px-3.5">
+            <ul className="space-y-0.5 border-b border-rule-soft bg-ink-50/50 px-3 py-1 text-[11px] leading-tight text-ink-600 sm:px-3.5">
               {piResult.notes.map((note, idx) => (
                 <li key={idx}>{note}</li>
               ))}
@@ -906,7 +940,7 @@ export function PiIaSection({
           ) : null}
 
           {/* Column header */}
-          <div className="hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[10px] font-semibold text-ink-500 sm:px-3.5 md:grid md:grid-cols-[minmax(0,1fr)_204px_102px_74px] md:items-center md:gap-x-3">
+          <div className="hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[11px] font-semibold text-ink-500 sm:px-3.5 md:grid md:grid-cols-[minmax(0,1fr)_204px_102px_74px] md:items-center md:gap-x-3">
             <span>Measure</span>
             <span>Result / What-if</span>
             <span>Status</span>
@@ -941,7 +975,7 @@ export function PiIaSection({
       {iaSectionPresent && iaResult ? (
         <section
           id="ia-section"
-          className="card min-w-0 scroll-mt-24 overflow-hidden"
+          className="card min-w-0 scroll-mt-20 overflow-hidden sm:scroll-mt-[68px]"
           aria-labelledby="ia-section-heading"
         >
           {/* Compact header bar matching MeasureTable */}
@@ -963,7 +997,7 @@ export function PiIaSection({
                 {iaResult.requiredCount === 1 ? 'activity' : 'activities'} attested
                 {smallPractice ? ' (small practice)' : ''}
               </span>
-              <span className="text-ink-300" aria-hidden="true">·</span>
+              <span className="hidden text-ink-300 sm:inline" aria-hidden="true">·</span>
               <span
                 className={
                   iaResult.meetsMinDays === false || iaResult.reportingDays === null
@@ -982,7 +1016,7 @@ export function PiIaSection({
 
             <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap tabular-nums">
               {iaManualOverride !== null ? (
-                <span className="mr-1 text-[10.5px] font-medium text-amber-800">
+                <span className="mr-1 text-[11px] font-medium text-amber-800">
                   Edited {fmtNumber(iaManualOverride, 1)}
                 </span>
               ) : null}
@@ -995,12 +1029,12 @@ export function PiIaSection({
               <span className="font-mono text-[18px] font-bold leading-none tracking-[-0.03em] text-ink-900">
                 {fmtNumber(iaResult.score, 1)}
               </span>
-              <span className="text-[10.5px] font-medium text-ink-500">/ 100</span>
+              <span className="text-[11px] font-medium text-ink-500">/ 100</span>
             </div>
           </div>
 
           {iaResult.notes.length > 0 ? (
-            <ul className="space-y-0.5 border-b border-rule-soft bg-ink-50/50 px-3 py-1 text-[10.5px] leading-tight text-ink-600 sm:px-3.5">
+            <ul className="space-y-0.5 border-b border-rule-soft bg-ink-50/50 px-3 py-1 text-[11px] leading-tight text-ink-600 sm:px-3.5">
               {iaResult.notes.map((note, idx) => (
                 <li key={idx}>{note}</li>
               ))}
@@ -1008,7 +1042,7 @@ export function PiIaSection({
           ) : null}
 
           {/* Column header */}
-          <div className="hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[10px] font-semibold text-ink-500 sm:grid sm:grid-cols-[minmax(0,1fr)_96px_102px] sm:items-center sm:gap-x-3 sm:px-3.5">
+          <div className="hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[11px] font-semibold text-ink-500 sm:grid sm:grid-cols-[minmax(0,1fr)_96px_102px] sm:items-center sm:gap-x-3 sm:px-3.5">
             <span>Activity</span>
             <span>What-if</span>
             <span className="text-right">Status</span>
@@ -1039,7 +1073,7 @@ export function PiIaSection({
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                className="btn-stepper h-5 w-5"
+                className="btn-stepper h-8 w-8 md:h-6 md:w-6"
                 disabled={iaExtraSimulatedCount <= 0}
                 onClick={() => onIaExtraCountChange(Math.max(0, iaExtraSimulatedCount - 1))}
                 aria-label="Remove one extra simulated IA activity"
@@ -1054,7 +1088,7 @@ export function PiIaSection({
               </span>
               <button
                 type="button"
-                className="btn-stepper h-5 w-5"
+                className="btn-stepper h-8 w-8 md:h-6 md:w-6"
                 disabled={iaExtraSimulatedCount >= MAX_EXTRA_IA}
                 onClick={() => onIaExtraCountChange(Math.min(MAX_EXTRA_IA, iaExtraSimulatedCount + 1))}
                 aria-label="Add one extra simulated IA activity"
@@ -1067,8 +1101,8 @@ export function PiIaSection({
       ) : null}
 
       {/* Ensure missing anchor still lands near the section when only one of PI/IA is present */}
-      {piSectionPresent && !iaSectionPresent ? <span id="ia-section" className="sr-only scroll-mt-24" /> : null}
-      {!piSectionPresent && iaSectionPresent ? <span id="pi-section" className="sr-only scroll-mt-24" /> : null}
+      {piSectionPresent && !iaSectionPresent ? <span id="ia-section" className="sr-only scroll-mt-20 sm:scroll-mt-[68px]" /> : null}
+      {!piSectionPresent && iaSectionPresent ? <span id="pi-section" className="sr-only scroll-mt-20 sm:scroll-mt-[68px]" /> : null}
     </div>
   )
 }

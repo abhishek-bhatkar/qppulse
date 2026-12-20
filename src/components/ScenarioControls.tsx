@@ -45,6 +45,7 @@ function RangeRow({
   accentClass,
   statusLabel,
   disabled = false,
+  tickValue,
   onResetOverride,
   onChange,
 }: {
@@ -58,10 +59,15 @@ function RangeRow({
   accentClass: string
   statusLabel?: 'from-file' | 'edited' | 'simulated' | 'estimate' | 'reweighted'
   disabled?: boolean
+  tickValue?: number
   onResetOverride?: () => void
   onChange: (value: number) => void
 }) {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0
+  const tickPct =
+    typeof tickValue === 'number' && max > min
+      ? Math.max(0, Math.min(100, ((tickValue - min) / (max - min)) * 100))
+      : null
   const displayValue = Number.isInteger(value) ? String(value) : fmtNumber(value, 1)
   return (
     <div className={disabled ? 'opacity-60' : undefined}>
@@ -71,15 +77,15 @@ function RangeRow({
         </label>
         <div className="flex shrink-0 items-center gap-1.5">
           {statusLabel === 'reweighted' ? (
-            <span className="rounded bg-clinical-50 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-700">
+            <span className="rounded bg-clinical-50 px-1.5 py-0.5 text-[11px] font-semibold text-clinical-700">
               Reweighted 0%
             </span>
           ) : statusLabel === 'from-file' ? (
-            <span className="rounded bg-care-50 px-1.5 py-0.5 text-[10px] font-semibold text-care-800">
+            <span className="rounded bg-care-50 px-1.5 py-0.5 text-[11px] font-semibold text-care-800">
               From file
             </span>
           ) : statusLabel === 'simulated' ? (
-            <span className="inline-flex items-center gap-1 rounded bg-clinical-50 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-700">
+            <span className="inline-flex min-h-6 items-center gap-1 rounded bg-clinical-50 px-1.5 text-[11px] font-semibold text-clinical-700">
               Simulated
               {onResetOverride ? (
                 <>
@@ -88,7 +94,7 @@ function RangeRow({
                     type="button"
                     onClick={onResetOverride}
                     aria-label={`Reset ${label} what-if changes to file value`}
-                    className="underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                    className="inline-flex min-h-6 items-center px-0.5 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
                   >
                     Reset
                   </button>
@@ -96,7 +102,7 @@ function RangeRow({
               ) : null}
             </span>
           ) : statusLabel === 'edited' ? (
-            <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+            <span className="inline-flex min-h-6 items-center gap-1 rounded bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-900">
               Edited
               {onResetOverride ? (
                 <>
@@ -105,7 +111,7 @@ function RangeRow({
                     type="button"
                     onClick={onResetOverride}
                     aria-label={`Reset ${label} to file value`}
-                    className="underline decoration-amber-400 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                    className="inline-flex min-h-6 items-center px-0.5 underline decoration-amber-400 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
                   >
                     Reset
                   </button>
@@ -113,7 +119,7 @@ function RangeRow({
               ) : null}
             </span>
           ) : statusLabel === 'estimate' ? (
-            <span className="rounded bg-ink-100 px-1.5 py-0.5 text-[10px] font-medium text-ink-600">
+            <span className="rounded bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600">
               Estimate
             </span>
           ) : null}
@@ -123,18 +129,27 @@ function RangeRow({
           </span>
         </div>
       </div>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(Number(event.target.value))}
-        style={{ '--range-pct': `${pct}%` } as CSSProperties}
-        className={`range-input range-input-compact mt-0.5 w-full ${accentClass} ${disabled ? 'cursor-not-allowed' : ''}`}
-      />
+      <div className="relative mt-0.5">
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(Number(event.target.value))}
+          style={{ '--range-pct': `${pct}%` } as CSSProperties}
+          className={`range-input range-input-compact block w-full ${accentClass} ${disabled ? 'cursor-not-allowed' : ''}`}
+        />
+        {tickPct !== null ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 h-2.5 w-[1.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 shadow-[0_0_0_1px_rgba(13,20,24,0.3)]"
+            style={{ left: `calc(7.5px + (100% - 15px) * ${tickPct / 100})` }}
+          />
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -197,29 +212,37 @@ export function ScenarioControls({
           <SlidersHorizontal className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
           Other scores
         </h2>
-        <button type="button" className="btn-ghost px-2 py-0.5 text-[11px]" onClick={onReset}>
+        <button type="button" className="btn-ghost min-h-6 px-2 py-0.5 text-[11px]" onClick={onReset}>
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
           Reset
         </button>
       </div>
 
       {/* Derived Quality readout */}
-      <div className="mt-2 flex items-center justify-between gap-3 border-y border-rule py-1.5">
-        <div className="min-w-0">
-          <p className="text-[11.5px] font-semibold leading-tight text-ink-900">Quality</p>
-          <p className="mt-0.5 text-[10px] leading-tight text-ink-600">
-            {score.smallPracticeBonus > 0
-              ? `From uploaded file (+${score.smallPracticeBonus} small-practice bonus)`
-              : 'From uploaded file (top 6)'}
-          </p>
+      <div className="mt-2 border-y border-rule py-1.5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-500">
+          From file
+        </p>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11.5px] font-semibold leading-tight text-ink-900">Quality</p>
+            <p className="mt-0.5 text-[11px] leading-tight text-ink-600">
+              {score.smallPracticeBonus > 0
+                ? `From uploaded file (+${score.smallPracticeBonus} small-practice bonus)`
+                : 'From uploaded file (top 6)'}
+            </p>
+          </div>
+          <span className="font-mono text-[17px] font-bold leading-none text-clinical-700 tabular-nums">
+            {fmtNumber(score.qualityCategoryScore, 1)}
+          </span>
         </div>
-        <span className="font-mono text-[17px] font-bold leading-none text-clinical-700 tabular-nums">
-          {fmtNumber(score.qualityCategoryScore, 1)}
-        </span>
       </div>
 
       {/* Non-quality category sliders */}
       <div className="mt-2 space-y-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-500">
+          Assumptions
+        </p>
         <div>
           <RangeRow
             id="scenario-pi"
@@ -243,16 +266,16 @@ export function ScenarioControls({
             onChange={onPiChange}
           />
           {piAutoReweighted ? (
-            <p className="mt-1 rounded-md bg-clinical-50 px-2 py-1 text-[10.5px] leading-snug text-clinical-700">
+            <p className="mt-1 rounded-md bg-clinical-50 px-2 py-1 text-[11px] leading-snug text-clinical-700">
               PI automatically shifts to Quality (40%) and IA (30%) for small practices without PI data.
             </p>
           ) : piSubmittedSmallPractice ? (
-            <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[10.5px] leading-snug text-amber-900">
+            <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] leading-snug text-amber-900">
               PI data is in this file, so CMS keeps PI at 25%. Omit PI to auto-reweight to 40 / 0 / 30 / 30.
             </p>
           ) : null}
           {!piAutoReweighted && piResult?.zeroScoreRisk && piManualOverride === null ? (
-            <p className="mt-1 rounded-md bg-alert-50 px-2 py-1 text-[10.5px] leading-snug text-alert-800 tabular-nums">
+            <p className="mt-1 rounded-md bg-alert-50 px-2 py-1 text-[11px] leading-snug text-alert-800 tabular-nums">
               Required check missing or not met — CMS scores 0 ({fmtNumber(piRawBeforeCheck, 1)} pts earned before check).
             </p>
           ) : null}
@@ -291,12 +314,15 @@ export function ScenarioControls({
 
       {/* Small-practice toggle & data completeness */}
       <div className="mt-2 space-y-2 border-t border-rule-soft pt-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-500">
+          Policy
+        </p>
         <div className="flex items-start justify-between gap-2.5">
           <div className="min-w-0">
             <label htmlFor="small-practice-toggle" className="text-[11.5px] font-semibold leading-tight text-ink-800">
               Small practice (1–15 clinicians)
             </label>
-            <p className="mt-0.5 text-[10px] leading-tight text-ink-500">
+            <p className="mt-0.5 text-[11px] leading-tight text-ink-500">
               3-pt floor, +6 Quality bonus, 1 IA, PI reweighted to 0% if absent.
             </p>
           </div>
@@ -307,18 +333,22 @@ export function ScenarioControls({
             aria-checked={options.smallPractice}
             aria-label="Small practice mode: 3-point floor, +6 Quality bonus, 1 IA activity, and PI reweighted to 0% if not in file"
             onClick={() => onChange({ smallPractice: !options.smallPractice })}
-            className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 ${
-              options.smallPractice
-                ? 'border-clinical-700 bg-clinical-700'
-                : 'border-ink-300 bg-ink-200'
-            }`}
+            className="group inline-flex min-h-6 shrink-0 items-center py-0.5 focus:outline-none"
           >
             <span
-              className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-                options.smallPractice ? 'translate-x-[17px]' : 'translate-x-[2px]'
+              className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors group-focus-visible:ring-2 group-focus-visible:ring-clinical-500 group-focus-visible:ring-offset-2 ${
+                options.smallPractice
+                  ? 'border-clinical-700 bg-clinical-700'
+                  : 'border-ink-300 bg-ink-200'
               }`}
               aria-hidden="true"
-            />
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                  options.smallPractice ? 'translate-x-[17px]' : 'translate-x-[2px]'
+                }`}
+              />
+            </span>
           </button>
         </div>
 
@@ -329,17 +359,18 @@ export function ScenarioControls({
             value={options.completenessPercent}
             min={0}
             max={100}
+            tickValue={meta.dataCompletenessThreshold}
             accentClass={completenessLow ? 'accent-alert' : 'accent-clinical'}
             onChange={(value) => onChange({ completenessPercent: value })}
           />
           <p
-            className={`mt-0.5 text-[10px] leading-tight ${
+            className={`mt-0.5 text-[11px] leading-tight ${
               completenessLow ? 'font-medium text-alert-700' : 'text-ink-500'
             }`}
           >
             {completenessLow
               ? `Below the CMS ${meta.dataCompletenessThreshold}% minimum — measures earn ${options.smallPractice ? 'the 3-point floor' : '0 points'}.`
-              : `CMS ${meta.measureYear} minimum is ${meta.dataCompletenessThreshold}%.`}
+              : `Default 100% · CMS ${meta.measureYear} minimum is ${meta.dataCompletenessThreshold}%. Adjust if partial year.`}
           </p>
         </div>
       </div>
@@ -350,7 +381,7 @@ export function ScenarioControls({
           type="button"
           onClick={() => setWeightsOpen((prev) => !prev)}
           aria-expanded={weightsOpen}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-0.5 text-left transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+          className="flex min-h-6 w-full items-center justify-between gap-2 rounded-lg px-1 py-0.5 text-left transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
         >
           <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-ink-700">
             <ChevronRight
@@ -362,7 +393,7 @@ export function ScenarioControls({
             Adjust category weights
           </span>
           <span
-            className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+            className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
               Math.abs(weightSum - 100) > 1e-9
                 ? 'bg-amber-100 text-amber-900'
                 : 'bg-ink-100 text-ink-600'
@@ -374,7 +405,7 @@ export function ScenarioControls({
 
         {weightsOpen ? (
           <div className="mt-2.5 space-y-3 border-l border-rule pl-3.5">
-            <div className="flex items-center justify-between gap-2 text-[10.5px] text-ink-600">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-ink-600">
               <span>
                 {piAutoReweighted
                   ? 'Auto-reweighted (small practice)'
@@ -385,7 +416,7 @@ export function ScenarioControls({
                   <button
                     type="button"
                     onClick={onResetWeights}
-                    className="font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+                    className="inline-flex min-h-6 items-center px-0.5 font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
                   >
                     Reset
                   </button>

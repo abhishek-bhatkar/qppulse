@@ -29,13 +29,13 @@ export function DataFooter({ meta }: DataFooterProps) {
   return (
     <footer className="no-print mt-8 border-t border-rule pb-8 pt-4" aria-label="Data details and disclaimer">
       <details className="group">
-        <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-md text-[11.5px] text-ink-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500">
+        <summary className="flex min-h-6 cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-md text-[11.5px] text-ink-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
               <Database className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
               CMS {meta.measureYear} eCQM benchmarks
             </span>
-            <span className="text-ink-300" aria-hidden="true">
+            <span className="hidden text-ink-300 sm:inline" aria-hidden="true">
               ·
             </span>
             <span>Parsed in your browser</span>
@@ -55,7 +55,7 @@ export function DataFooter({ meta }: DataFooterProps) {
                 href={repoUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex items-center gap-1 font-mono text-[10.5px] text-clinical-700 underline decoration-clinical-200 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-clinical-700 underline decoration-clinical-200 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
               >
                 CMSgov/qpp-measures-data
                 <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
@@ -66,7 +66,7 @@ export function DataFooter({ meta }: DataFooterProps) {
                   href={commitUrl}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="font-mono text-[10.5px] underline decoration-ink-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
+                  className="font-mono text-[11px] underline decoration-ink-300 underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-clinical-500"
                 >
                   {shortSha}
                 </a>
@@ -75,7 +75,7 @@ export function DataFooter({ meta }: DataFooterProps) {
               )}
               , fetched {fmtDateTime(meta.fetchedAt)}.
             </p>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-ink-500">
+            <p className="mt-1 text-[11px] leading-relaxed text-ink-500">
               EHR benchmarks only · {meta.dataCompletenessThreshold}% completeness minimum ·{' '}
               {meta.caseMinimum}-patient minimum · {meta.performanceThreshold.toFixed(1)} score
               threshold
@@ -88,9 +88,9 @@ export function DataFooter({ meta }: DataFooterProps) {
                 >
                   <span className="font-medium text-ink-700">{file.label}</span>
                   {file.path ? (
-                    <code className="font-mono text-[10.5px] text-ink-600">{file.path}</code>
+                    <code className="font-mono text-[11px] text-ink-600">{file.path}</code>
                   ) : (
-                    <span className="rounded bg-amber-100 px-1.5 py-px text-[10px] font-semibold text-amber-800">
+                    <span className="rounded bg-amber-100 px-1.5 py-px text-[11px] font-semibold text-amber-800">
                       Not published yet
                     </span>
                   )}

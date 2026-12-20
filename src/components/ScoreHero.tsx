@@ -91,11 +91,11 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
           <h2 id="composite-heading" className="card-title">
             MIPS Score
           </h2>
-          <span className="meta-pill tabular-nums">
+          <span className="inline-flex items-center rounded-full bg-ink-100/70 px-2.5 py-0.5 text-[11px] font-medium leading-tight text-ink-600 tabular-nums">
             {measureYear} · Goal {threshold.toFixed(1)}
           </span>
           {simulation.topSixChanged ? (
-            <span className="badge border-clinical-200 bg-clinical-50 text-clinical-700">
+            <span className="inline-flex items-center whitespace-nowrap rounded-full bg-clinical-50 px-2 py-0.5 text-[11px] font-semibold leading-tight text-clinical-700">
               Top 6 updated
             </span>
           ) : null}
@@ -122,7 +122,9 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
             </span>
           </div>
         ) : (
-          <span className="meta-pill">Baseline</span>
+          <span className="inline-flex items-center rounded-full bg-ink-100/70 px-2.5 py-0.5 text-[11px] font-medium leading-tight text-ink-600">
+            Baseline
+          </span>
         )}
       </div>
 
@@ -153,7 +155,9 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               {score.aboveThreshold ? 'SAFE' : 'AT RISK'}
             </span>
             {crossedCliff ? (
-              <span className="badge border-care-200 bg-care-50 text-care-800">Penalty avoided</span>
+              <span className="inline-flex items-center whitespace-nowrap rounded-full bg-care-50 px-2 py-0.5 text-[11px] font-semibold leading-tight text-care-800">
+                Penalty avoided
+              </span>
             ) : null}
           </div>
 
@@ -169,14 +173,14 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
           {/* Open hairline metric ledger */}
           <div className="mt-2 grid grid-cols-3 divide-x divide-rule border-y border-rule">
             <div className="min-w-0 py-1.5 pl-0 pr-2.5">
-              <span className="block text-[10px] font-medium leading-tight text-ink-600">Quality</span>
+              <span className="block text-[11px] font-medium leading-tight text-ink-600">Quality</span>
               <span className="mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] text-ink-900 tabular-nums">
                 {fmtPoints(rawAnimated)}
-                <span className="ml-0.5 text-[10px] font-medium tracking-normal text-ink-500">
+                <span className="ml-0.5 text-[11px] font-medium tracking-normal text-ink-500">
                   /{score.qualityMaxPoints}
                 </span>
               </span>
-              <span className="mt-0.5 block truncate text-[10px] leading-tight text-ink-500">
+              <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">
                 {score.qualitySelection.missingOutcomeOrHighPriority
                   ? `Top ${score.qualitySelection.countedCount} + 0 slot`
                   : score.qualitySelection.countedCount < 6
@@ -185,7 +189,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               </span>
               {score.smallPracticeBonus > 0 ? (
                 <span
-                  className="mt-0.5 block truncate text-[9.5px] font-medium leading-tight text-clinical-700 tabular-nums"
+                  className="mt-0.5 block truncate text-[11px] font-medium leading-tight text-clinical-700 tabular-nums"
                   title={
                     qualityBonusCapped
                       ? `${fmtPoints(score.qualityRawPoints)} measure pts + ${score.smallPracticeBonus} small-practice bonus, capped at ${score.qualityMaxPoints}`
@@ -197,7 +201,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               ) : null}
             </div>
             <div className="min-w-0 px-2.5 py-1.5">
-              <span className="block text-[10px] font-medium leading-tight text-ink-600">
+              <span className="block text-[11px] font-medium leading-tight text-ink-600">
                 To {threshold.toFixed(1)}
               </span>
               <span
@@ -208,12 +212,12 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                 {score.aboveThreshold ? '+' : '−'}
                 {fmtNumber(gapAnimated, 1)}
               </span>
-              <span className="mt-0.5 block truncate text-[10px] leading-tight text-ink-500">
+              <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">
                 {score.aboveThreshold ? 'pts above' : 'pts needed'}
               </span>
             </div>
             <div className="min-w-0 py-1.5 pl-2.5">
-              <span className="block text-[10px] font-medium leading-tight text-ink-600">Payment adj.</span>
+              <span className="block text-[11px] font-medium leading-tight text-ink-600">Payment adj.</span>
               <span
                 className={`mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
                   score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'
@@ -221,16 +225,16 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               >
                 {fmtSignedPercent(adjustAnimated, 2)}
               </span>
-              <span className="mt-0.5 block truncate text-[10px] leading-tight text-ink-500">Medicare Part B</span>
+              <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">Medicare Part B</span>
             </div>
           </div>
 
           {/* 4-category ruler bar */}
           <div className="mt-2">
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px]">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
               <span className="font-semibold text-ink-700">Score breakdown</span>
               <span
-                className="font-mono text-[10px] text-ink-600 tabular-nums"
+                className="font-mono text-[11px] text-ink-600 tabular-nums"
                 title={
                   score.piReweighted
                     ? 'Small-practice automatic reweighting: PI shifted to Quality (40%) and IA (30%)'
@@ -241,7 +245,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
               >
                 {cats.quality.weight} / {cats.pi.weight} / {cats.ia.weight} / {cats.cost.weight}%
                 {score.piReweighted ? (
-                  <span className="ml-1.5 font-sans text-[9.5px] font-medium text-clinical-700">
+                  <span className="ml-1.5 font-sans text-[11px] font-medium text-clinical-700">
                     · PI reweighted
                   </span>
                 ) : null}
@@ -277,7 +281,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                 aria-hidden="true"
               />
             </div>
-            <div className="relative mt-0.5 h-3 w-full text-[9px] font-medium text-ink-500 tabular-nums" aria-hidden="true">
+            <div className="relative mt-1.5 h-4 w-full text-[11px] font-medium leading-none text-ink-500 tabular-nums" aria-hidden="true">
               {RULER_TICKS.map((tick) => {
                 const isThresholdTick = tick === 75
                 const translateClass =
@@ -304,7 +308,7 @@ export function ScoreHero({ score, baseline, simulation, measureYear }: ScoreHer
                 />
               ))}
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] tabular-nums">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tabular-nums">
               {segmentData.map((seg) => {
                 const zeroWeight = seg.weight === 0
                 return (

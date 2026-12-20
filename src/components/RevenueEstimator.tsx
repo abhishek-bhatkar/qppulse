@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { CircleDollarSign } from 'lucide-react'
 import type { ScoreResult } from '../core/types'
 import { fmtSignedPercent, fmtSignedUsd, fmtUsd } from '../lib/format'
@@ -15,7 +16,28 @@ const PRESETS = [
   { value: 1_000_000, label: '1M' },
 ]
 
+function formatRevenue(value: number): string {
+  if (!Number.isFinite(value)) return ''
+  return Math.max(0, Math.round(value)).toLocaleString('en-US')
+}
+
+function parseRevenue(raw: string): number | null {
+  const digits = raw.replace(/[^\d]/g, '')
+  if (!digits) return null
+  const value = Number(digits)
+  return Number.isFinite(value) ? value : null
+}
+
 export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: RevenueEstimatorProps) {
+  const [revenueDraft, setRevenueDraft] = useState<string | null>(null)
+  const revenueInputValue = revenueDraft ?? formatRevenue(partBRevenue)
+
+  const handleRevenueChange = (raw: string) => {
+    const sanitized = raw.replace(/[^\d,]/g, '')
+    setRevenueDraft(sanitized)
+    const parsed = parseRevenue(sanitized)
+    if (parsed !== null) onPartBRevenueChange(parsed)
+  }
   const adjustment = score.paymentAdjustmentPercent
   const annualImpact = (partBRevenue * adjustment) / 100
   const animatedImpact = useAnimatedNumber(annualImpact)
@@ -44,11 +66,14 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
                 key={preset.value}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onPartBRevenueChange(preset.value)}
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-tight transition-colors tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 ${
+                onClick={() => {
+                  setRevenueDraft(null)
+                  onPartBRevenueChange(preset.value)
+                }}
+                className={`inline-flex min-h-8 items-center justify-center rounded-full px-2.5 text-[11px] font-semibold leading-none transition-colors tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 focus-visible:ring-offset-2 sm:min-h-6 ${
                   active
-                    ? 'border-clinical-700 bg-clinical-700 text-white'
-                    : 'border-rule bg-white text-ink-600 hover:border-ink-300 hover:text-ink-900'
+                    ? 'bg-clinical-700 text-white'
+                    : 'bg-ink-100/70 text-ink-600 hover:bg-ink-200/70 hover:text-ink-900'
                 }`}
               >
                 {preset.label}
@@ -69,14 +94,14 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
               {fmtSignedUsd(animatedImpact)}
             </p>
             <span
-              className={`status-transition font-mono text-[10px] font-bold tabular-nums ${
+              className={`status-transition font-mono text-[11px] font-bold tabular-nums ${
                 positive ? 'text-care-700' : 'text-alert-700'
               }`}
             >
               {fmtSignedPercent(adjustment, 2)}
             </span>
           </div>
-          <p className="mt-0.5 text-[10px] leading-none text-ink-500">
+          <p className="mt-0.5 text-[11px] leading-none text-ink-500">
             Annual impact on {fmtUsd(partBRevenue)}
           </p>
         </div>
@@ -84,7 +109,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         <div className="no-print min-w-0">
           <label
             htmlFor="part-b-revenue"
-            className="block text-[9.5px] font-medium leading-none text-ink-500"
+            className="block text-[11px] font-medium leading-none text-ink-500"
           >
             Annual Part B revenue
           </label>
@@ -94,13 +119,13 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
             </span>
             <input
               id="part-b-revenue"
-              type="number"
+              type="text"
               inputMode="numeric"
-              min={0}
-              step={1000}
-              value={partBRevenue}
-              onChange={(event) => onPartBRevenueChange(Math.max(0, Number(event.target.value) || 0))}
-              className="input-field h-6 pl-5 font-mono text-[11.5px] font-semibold tabular-nums"
+              autoComplete="off"
+              value={revenueInputValue}
+              onChange={(event) => handleRevenueChange(event.target.value)}
+              onBlur={() => setRevenueDraft(null)}
+              className="input-field h-8 pl-5 font-mono text-[11.5px] font-semibold tabular-nums sm:h-6"
             />
           </div>
         </div>
@@ -127,14 +152,14 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
             )
           ) : null}
         </div>
-        <div className="mt-0.5 flex justify-between font-mono text-[9.5px] leading-none text-ink-500 tabular-nums">
+        <div className="mt-0.5 flex justify-between font-mono text-[11px] leading-none text-ink-500 tabular-nums">
           <span>−9%</span>
           <span className="font-sans font-medium text-ink-600">0% at {score.threshold.toFixed(1)}</span>
           <span>+9%</span>
         </div>
       </div>
 
-      <p className="mt-0.5 text-pretty text-[9.5px] leading-snug text-ink-500">
+      <p className="mt-0.5 text-pretty text-[11px] leading-snug text-ink-500">
         Estimate only. Actual CMS payment depends on final rules.
       </p>
     </section>
