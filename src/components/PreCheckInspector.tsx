@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Check,
   ChevronRight,
   CircleCheck,
   CircleQuestionMark,
   CircleX,
+  Copy,
   Download,
   FileText,
   TriangleExclamationPoint,
@@ -54,6 +55,97 @@ const EMPTY_MESSAGES: Record<FilterKey, string> = {
 
 const SEVERITY_ORDER: Record<Severity, number> = { fail: 0, warn: 1, pass: 2 }
 
+const UUID_SOURCE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+
+function shortenUuid(uuid: string): string {
+  return `${uuid.slice(0, 8)}…${uuid.slice(-4)}`
+}
+
+function CopyUuidButton({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false)
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+      }
+    }
+  }, [])
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard?.writeText(value)
+    } catch {
+      // Clipboard access can fail in an insecure context or when permission is denied.
+    }
+    setCopied(true)
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current)
+    }
+    timerRef.current = window.setTimeout(() => {
+      setCopied(false)
+      timerRef.current = null
+    }, 1500)
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleCopy()}
+      aria-label="Copy full ID"
+      title={value}
+      className="no-print inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center gap-1 rounded-md bg-ink-100/70 px-1.5 text-[11px] font-semibold text-ink-700 transition-colors hover:bg-ink-200/80 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
+    >
+      {copied ? (
+        <>
+          <Check className="h-3.5 w-3.5 text-care-700" aria-hidden="true" />
+          <span className="text-care-800">Copied</span>
+        </>
+      ) : (
+        <>
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Copy</span>
+        </>
+      )}
+    </button>
+  )
+}
+
+function renderWithUuids(text: string): ReactNode {
+  const pattern = new RegExp(UUID_SOURCE, 'gi')
+  const nodes: ReactNode[] = []
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index))
+    }
+    const fullUuid = match[0]
+    nodes.push(
+      <span
+        key={`${match.index}-${fullUuid}`}
+        className="inline-flex flex-wrap items-center gap-1 align-middle"
+      >
+        <span className="font-mono text-[11px] text-ink-700" title={fullUuid}>
+          {shortenUuid(fullUuid)}
+        </span>
+        <CopyUuidButton value={fullUuid} />
+      </span>,
+    )
+    lastIndex = match.index + fullUuid.length
+  }
+
+  if (nodes.length === 0) {
+    return text
+  }
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex))
+  }
+  return nodes
+}
+
 function FindingRow({ finding }: { finding: ValidationFinding }) {
   const display = humanizeFinding(finding)
   const tone =
@@ -62,20 +154,20 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
           row: 'bg-alert-50/70',
           iconWrap: 'bg-alert-100 text-alert-700',
           label: 'Fix first',
-          pill: 'border-alert-200 bg-white text-alert-800',
+          pill: 'border-transparent bg-alert-100/80 text-alert-800',
         }
       : display.severity === 'warn'
         ? {
             row: 'bg-amber-50/65',
             iconWrap: 'bg-amber-100 text-amber-800',
             label: 'Review',
-            pill: 'border-amber-200 bg-white text-amber-900',
+            pill: 'border-transparent bg-amber-100/80 text-amber-900',
           }
         : {
             row: 'bg-ink-50/65',
             iconWrap: 'bg-care-50 text-care-700',
             label: 'Passed',
-            pill: 'border-rule bg-white text-ink-600',
+            pill: 'border-transparent bg-ink-100/70 text-ink-600',
           }
 
   const fixPrefix = display.severity === 'fail' ? 'Fix' : 'Next step'
@@ -96,7 +188,9 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-[13px] font-semibold leading-snug text-ink-900">{display.title}</h3>
+            <h3 className="text-[13px] font-semibold leading-snug text-ink-900">
+              {renderWithUuids(display.title)}
+            </h3>
             <span
               className={`badge ${tone.pill}`}
               title={`Rule ${display.code}: ${humanizeTechnicalDetail(display.rawDetail)}`}
@@ -104,16 +198,18 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
               {tone.label}
             </span>
             {display.measureId ? (
-              <span className="badge border-clinical-200 bg-clinical-50 font-mono text-[10px] text-clinical-700">
-                Measure {display.measureId}
+              <span className="badge border-transparent bg-clinical-100/70 font-mono text-[11px] text-clinical-700">
+                Measure {renderWithUuids(display.measureId)}
               </span>
             ) : null}
           </div>
-          <p className="mt-1 text-[12px] leading-relaxed text-ink-600">{display.detail}</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-ink-600">
+            {renderWithUuids(display.detail)}
+          </p>
           {display.severity !== 'pass' ? (
             <p className="mt-2 rounded-md bg-white/70 px-2.5 py-1.5 text-[11.5px] leading-relaxed text-ink-700">
               <span className="font-semibold text-ink-800">{fixPrefix}: </span>
-              {display.fixHint}
+              {renderWithUuids(display.fixHint)}
             </p>
           ) : null}
         </div>
@@ -130,15 +226,32 @@ export function PreCheckInspector({
   adjustments,
   hasPiIaWhatIf = false,
 }: PreCheckInspectorProps) {
-  const [filter, setFilter] = useState<FilterKey>('all')
+  const summary = useMemo(() => summarizeFindings(findings), [findings])
+  const [filter, setFilter] = useState<FilterKey>(() =>
+    summary.fail > 0 ? 'fail' : summary.warn > 0 ? 'warn' : 'all',
+  )
   const [jsonSaved, setJsonSaved] = useState(false)
   const savedTimerRef = useRef<number | null>(null)
-  const summary = useMemo(() => summarizeFindings(findings), [findings])
+  const autoFilterKeyRef = useRef<string | null>(null)
+  const findingsKey = useMemo(() => {
+    const signature = findings
+      .map((f) => `${f.code}:${f.severity}:${f.measureId ?? ''}:${f.detail.length}`)
+      .join('|')
+    return `${sourceName}:${parsed.sourceLength}:${signature}`
+  }, [findings, parsed.sourceLength, sourceName])
   const hasSimulatedChanges = Object.values(adjustments ?? {}).some((value) => value !== 0)
   const qppExport = useMemo(
     () => buildQppJson(parsed, data, { adjustments, findings }),
     [parsed, data, adjustments, findings],
   )
+
+  useEffect(() => {
+    if (autoFilterKeyRef.current === findingsKey) {
+      return
+    }
+    autoFilterKeyRef.current = findingsKey
+    setFilter(summary.fail > 0 ? 'fail' : summary.warn > 0 ? 'warn' : 'all')
+  }, [findingsKey, summary.fail, summary.warn])
 
   useEffect(() => {
     return () => {
@@ -208,28 +321,20 @@ export function PreCheckInspector({
   return (
     <div className="space-y-5">
       <section className="card min-w-0 p-5 sm:p-6" aria-labelledby="precheck-heading">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2
-              id="precheck-heading"
-              className="text-pretty font-display text-[26px] font-medium leading-[1.1] tracking-[-0.02em] text-ink-900 sm:text-[30px]"
-            >
-              Ready to submit?
-            </h2>
-            <p className="mt-1.5 max-w-[70ch] text-[12.5px] leading-relaxed text-ink-600 text-pretty">
-              Checks common issues before you upload to CMS.
-            </p>
-          </div>
-          <span
-            className="meta-pill max-w-[260px] truncate font-mono text-[11px]"
-            title={sourceName}
+        <div className="min-w-0">
+          <h2
+            id="precheck-heading"
+            className="text-pretty font-display text-[26px] font-medium leading-[1.1] tracking-[-0.02em] text-ink-900 sm:text-[30px]"
           >
-            {sourceName}
-          </span>
+            Ready to submit?
+          </h2>
+          <p className="mt-1.5 max-w-[70ch] text-[12.5px] leading-relaxed text-ink-600 text-pretty">
+            Checks common issues before you upload to CMS.
+          </p>
         </div>
 
         {/* Hairline summary ledger */}
-        <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-y border-rule py-4 sm:grid-cols-4 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-rule">
+        <div className="mt-5 grid grid-cols-3 gap-x-3 border-y border-rule py-4 sm:gap-x-0 sm:divide-x sm:divide-rule">
           <div className="min-w-0 sm:px-4 sm:first:pl-0">
             <span className="stat-label block">Fix first</span>
             <span
@@ -239,45 +344,39 @@ export function PreCheckInspector({
             </span>
             <span className="stat-note mt-1.5 block">Must fix before upload</span>
           </div>
-          <div className="min-w-0 sm:px-4 sm:first:pl-0">
+          <div className="min-w-0 sm:px-4">
             <span className="stat-label block">Review</span>
             <span className={`stat-value mt-1 block ${summary.warn > 0 ? 'text-amber-700' : 'text-ink-900'}`}>
               {summary.warn}
             </span>
             <span className="stat-note mt-1.5 block">Review or confirm</span>
           </div>
-          <div className="min-w-0 sm:px-4 sm:first:pl-0">
+          <div className="min-w-0 sm:px-4 sm:last:pr-0">
             <span className="stat-label block">Passed</span>
             <span className="stat-value mt-1 block text-care-700">{summary.pass}</span>
             <span className="stat-note mt-1.5 block">Checks passed</span>
           </div>
-          <div className="min-w-0 sm:px-4 sm:first:pl-0 sm:last:pr-0">
-            <span className="stat-label block">Measures</span>
-            <span className="stat-value mt-1 block text-ink-900">{parsed.measures.length}</span>
-            <span className="stat-note mt-1.5 block">In this file</span>
-          </div>
         </div>
 
         {summary.fail > 0 ? (
-          <div className="mt-4 rounded-lg bg-alert-50 px-3.5 py-3">
-            <p className="flex items-start gap-2 text-[12px] font-semibold text-alert-900">
-              <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-alert-600" aria-hidden="true" />
-              Fix {summary.fail} issue{summary.fail === 1 ? '' : 's'} before uploading to CMS.
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-alert-50 px-3.5 py-2.5">
+            <p className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-alert-900">
+              <CircleX className="h-4 w-4 shrink-0 text-alert-600" aria-hidden="true" />
+              {summary.fail} blocker{summary.fail === 1 ? '' : 's'} must be fixed before uploading to CMS.
             </p>
-            <ul className="mt-1.5 space-y-0.5 pl-6 text-[11.5px] leading-relaxed text-alert-800">
-              {summary.blockers.slice(0, 6).map((blocker, i) => {
-                const display = humanizeFinding(blocker)
-                return (
-                  <li key={`${blocker.code}-${blocker.measureId ?? 'file'}-${i}`} className="list-disc">
-                    <span className="font-semibold">{display.title}</span>
-                    {display.measureId ? ` (Measure ${display.measureId})` : ''} — {display.fixHint}
-                  </li>
-                )
-              })}
-            </ul>
+            {filter !== 'fail' ? (
+              <button
+                type="button"
+                onClick={() => setFilter('fail')}
+                className="no-print inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-semibold text-alert-800 transition-colors hover:bg-alert-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-alert-500"
+              >
+                Show blockers
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
         ) : (
-          <div className="mt-4 flex items-center gap-2 rounded-lg bg-care-50 px-3.5 py-3 text-[12px] text-care-900">
+          <div className="mt-4 flex items-center gap-2 rounded-lg bg-care-50 px-3.5 py-2.5 text-[12px] text-care-900">
             <CircleCheck className="h-4 w-4 shrink-0 text-care-600" aria-hidden="true" />
             <span>
               <strong className="font-semibold">No blocking issues found.</strong> Review any warnings before uploading.
@@ -287,7 +386,10 @@ export function PreCheckInspector({
       </section>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:items-start print:grid-cols-1">
-        <aside className="card min-w-0 p-4 sm:p-5" aria-labelledby="file-details-heading">
+        <aside
+          className="card min-w-0 p-4 sm:p-5 xl:sticky xl:top-[64px] xl:self-start"
+          aria-labelledby="file-details-heading"
+        >
           <h2
             id="file-details-heading"
             className="flex items-center gap-1.5 text-[13px] font-semibold tracking-[-0.01em] text-ink-900"
@@ -307,17 +409,17 @@ export function PreCheckInspector({
 
           <dl className="mt-3 divide-y divide-rule-soft border-y border-rule text-[11.5px]">
             <div className="py-2.5">
-              <dt className="text-[10.5px] font-medium text-ink-600">File</dt>
+              <dt className="text-[11px] font-medium text-ink-600">File</dt>
               <dd className="mt-0.5 break-all font-mono font-semibold text-ink-900">{sourceName}</dd>
             </div>
             <div className="py-2.5">
-              <dt className="text-[10.5px] font-medium text-ink-600">Reporting period</dt>
+              <dt className="text-[11px] font-medium text-ink-600">Reporting period</dt>
               <dd className="mt-0.5 font-semibold text-ink-900 tabular-nums">
                 {formatReportingPeriod(period?.low, period?.high)}
               </dd>
             </div>
             <div className="py-2.5">
-              <dt className="text-[10.5px] font-medium text-ink-600">EHR Certification ID</dt>
+              <dt className="text-[11px] font-medium text-ink-600">EHR Certification ID</dt>
               <dd
                 className={`mt-0.5 break-all font-mono font-semibold ${
                   parsed.ehrCertificationId ? 'text-ink-900' : 'text-alert-700'
@@ -327,7 +429,7 @@ export function PreCheckInspector({
               </dd>
             </div>
             <div className="py-2.5">
-              <dt className="text-[10.5px] font-medium text-ink-600">Measures</dt>
+              <dt className="text-[11px] font-medium text-ink-600">Measures</dt>
               <dd className="mt-0.5 font-mono font-semibold text-ink-900 tabular-nums">
                 {parsed.measures.length} Quality
                 {parsed.piSectionPresent ? ` · ${parsed.piMeasures.length} PI` : ''}
@@ -336,7 +438,7 @@ export function PreCheckInspector({
             </div>
             {parsed.programName ? (
               <div className="py-2.5">
-                <dt className="text-[10.5px] font-medium text-ink-600">Program</dt>
+                <dt className="text-[11px] font-medium text-ink-600">Program</dt>
                 <dd className="mt-0.5 font-semibold text-ink-900">
                   {programNameLabel(parsed.programName)}
                 </dd>
@@ -344,7 +446,7 @@ export function PreCheckInspector({
             ) : null}
             {parsed.piSectionPresent ? (
               <div className="py-2.5">
-                <dt className="text-[10.5px] font-medium text-ink-600">PI period</dt>
+                <dt className="text-[11px] font-medium text-ink-600">PI period</dt>
                 <dd className="mt-0.5 font-semibold text-ink-900 tabular-nums">
                   {formatReportingPeriod(parsed.piReportingPeriod?.low, parsed.piReportingPeriod?.high)}
                 </dd>
@@ -352,7 +454,7 @@ export function PreCheckInspector({
             ) : null}
             {parsed.iaSectionPresent ? (
               <div className="py-2.5">
-                <dt className="text-[10.5px] font-medium text-ink-600">IA period</dt>
+                <dt className="text-[11px] font-medium text-ink-600">IA period</dt>
                 <dd className="mt-0.5 font-semibold text-ink-900 tabular-nums">
                   {formatReportingPeriod(parsed.iaReportingPeriod?.low, parsed.iaReportingPeriod?.high)}
                 </dd>
@@ -377,53 +479,53 @@ export function PreCheckInspector({
           ) : null}
 
           <details className="mt-4 rounded-lg border border-rule bg-ink-50/60 px-3 py-2">
-            <summary className="flex cursor-pointer items-center gap-1 text-[11.5px] font-semibold text-ink-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500">
+            <summary className="flex min-h-6 cursor-pointer items-center gap-1 text-[11.5px] font-semibold text-ink-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500">
               <ChevronRight className="details-chevron h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
               Technical details (for EHR vendor)
             </summary>
             <dl className="mt-2.5 space-y-2 border-t border-rule-soft pt-2.5 text-[11px]">
               <div>
-                <dt className="text-[10px] font-medium text-ink-500">Root element</dt>
+                <dt className="text-[11px] font-medium text-ink-500">Root element</dt>
                 <dd className="break-all font-mono font-semibold text-ink-800">
                   {parsed.rootLocalName ? `<${parsed.rootLocalName}>` : '—'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-medium text-ink-500">Source file size</dt>
+                <dt className="text-[11px] font-medium text-ink-500">Source file size</dt>
                 <dd className="font-mono font-semibold text-ink-800 tabular-nums">
                   {fmtBytes(parsed.sourceLength)}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-medium text-ink-500">Organizer groups</dt>
+                <dt className="text-[11px] font-medium text-ink-500">Organizer groups</dt>
                 <dd className="font-mono font-semibold text-ink-800 tabular-nums">
                   {organizerTotal} across {parsed.measures.length} measure
                   {parsed.measures.length === 1 ? '' : 's'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-medium text-ink-500">HL7 namespace</dt>
+                <dt className="text-[11px] font-medium text-ink-500">HL7 namespace</dt>
                 <dd className="break-all font-mono text-ink-700">
                   {parsed.namespaceUri ?? 'not declared'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-medium text-ink-500">Program name</dt>
+                <dt className="text-[11px] font-medium text-ink-500">Program name</dt>
                 <dd className="break-all font-mono text-ink-700">
                   {parsed.programName ?? '—'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-medium text-ink-500">Cert ID OID source</dt>
+                <dt className="text-[11px] font-medium text-ink-500">Cert ID OID source</dt>
                 <dd className="break-all font-mono text-ink-700">{certOidSourceLabel}</dd>
               </div>
               <div>
-                <dt className="text-[10px] font-medium text-ink-500">Reporting period source</dt>
+                <dt className="text-[11px] font-medium text-ink-500">Reporting period source</dt>
                 <dd className="font-mono text-ink-700">{periodSourceLabel}</dd>
               </div>
               {parsed.piSectionPresent ? (
                 <div>
-                  <dt className="text-[10px] font-medium text-ink-500">PI section</dt>
+                  <dt className="text-[11px] font-medium text-ink-500">PI section</dt>
                   <dd className="font-mono text-ink-700 tabular-nums">
                     {parsed.piMeasures.length} measure{parsed.piMeasures.length === 1 ? '' : 's'} ·{' '}
                     {formatReportingPeriod(parsed.piReportingPeriod?.low, parsed.piReportingPeriod?.high)}
@@ -432,7 +534,7 @@ export function PreCheckInspector({
               ) : null}
               {parsed.iaSectionPresent ? (
                 <div>
-                  <dt className="text-[10px] font-medium text-ink-500">IA section</dt>
+                  <dt className="text-[11px] font-medium text-ink-500">IA section</dt>
                   <dd className="font-mono text-ink-700 tabular-nums">
                     {parsed.iaMeasures.length} activit{parsed.iaMeasures.length === 1 ? 'y' : 'ies'} ·{' '}
                     {formatReportingPeriod(parsed.iaReportingPeriod?.low, parsed.iaReportingPeriod?.high)}
@@ -441,32 +543,32 @@ export function PreCheckInspector({
               ) : null}
               {parsed.npi ? (
                 <div>
-                  <dt className="text-[10px] font-medium text-ink-500">NPI</dt>
+                  <dt className="text-[11px] font-medium text-ink-500">NPI</dt>
                   <dd className="font-mono text-ink-700 tabular-nums">{parsed.npi}</dd>
                 </div>
               ) : null}
               {parsed.tin ? (
                 <div>
-                  <dt className="text-[10px] font-medium text-ink-500">TIN</dt>
+                  <dt className="text-[11px] font-medium text-ink-500">TIN</dt>
                   <dd className="font-mono text-ink-700 tabular-nums">{parsed.tin}</dd>
                 </div>
               ) : null}
             </dl>
 
             <div className="mt-3 border-t border-rule-soft pt-2.5">
-              <p className="text-[10.5px] font-semibold text-ink-600">
+              <p className="text-[11px] font-semibold text-ink-600">
                 Template OIDs ({allTemplates.length})
               </p>
               {allTemplates.length > 0 ? (
                 <ul className="mt-1 divide-y divide-rule-soft">
                   {allTemplates.map((root) => (
-                    <li key={root} className="break-all py-1 font-mono text-[10px] text-ink-600">
+                    <li key={root} className="break-all py-1 font-mono text-[11px] text-ink-600">
                       {root}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-[10.5px] text-ink-600">No template OIDs read.</p>
+                <p className="mt-1 text-[11px] text-ink-600">No template OIDs read.</p>
               )}
             </div>
             <div className="mt-3 border-t border-rule-soft pt-2.5">
@@ -474,7 +576,7 @@ export function PreCheckInspector({
                 type="button"
                 onClick={handleDownloadQppJson}
                 disabled={!qppExport.payload.measurementSets.some((s) => s.measurements.length > 0)}
-                className="no-print btn-ghost w-full justify-center py-1.5 text-[11.5px] disabled:opacity-50"
+                className="no-print btn-ghost min-h-6 w-full justify-center py-1.5 text-[11.5px] disabled:opacity-50"
                 title="Download CMS 2026 QPP JSON preview generated locally in your browser"
               >
                 {jsonSaved ? (
@@ -490,12 +592,12 @@ export function PreCheckInspector({
                 )}
               </button>
               {hasPiIaWhatIf ? (
-                <p className="mt-1.5 text-[10.5px] leading-snug text-clinical-700">
+                <p className="mt-1.5 text-[11px] leading-snug text-clinical-700">
                   Includes original file data only — PI/IA what-if toggles are excluded.
                 </p>
               ) : null}
               <p
-                className={`mt-1.5 text-[10.5px] leading-snug ${
+                className={`mt-1.5 text-[11px] leading-snug ${
                   hasSimulatedChanges
                     ? 'text-amber-800'
                     : qppExport.isSubmissionReady
@@ -519,7 +621,7 @@ export function PreCheckInspector({
               </p>
             </div>
           </details>
-          <p className="mt-1.5 px-1 text-[10.5px] text-ink-500">
+          <p className="mt-1.5 px-1 text-[11px] text-ink-500">
             Includes CMS JSON export, vendor IDs, and template versions.
           </p>
         </aside>
@@ -555,13 +657,13 @@ export function PreCheckInspector({
                     type="button"
                     onClick={() => setFilter(key)}
                     aria-pressed={active}
-                    className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+                    className={`inline-flex min-h-6 items-center rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
                       active ? activeClass : 'text-ink-600 hover:bg-white hover:text-ink-900'
                     }`}
                   >
                     {FILTER_LABELS[key]}
                     <span
-                      className={`ml-1.5 font-mono text-[10.5px] tabular-nums ${
+                      className={`ml-1.5 font-mono text-[11px] tabular-nums ${
                         active ? 'text-white/90' : 'text-ink-600'
                       }`}
                     >
