@@ -1,6 +1,6 @@
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { ScoreResult } from '../core/types'
-import { fmtNumber } from '../lib/format'
+import { fmtComposite, fmtNumber } from '../lib/format'
 
 interface CategoryChartProps {
   score: ScoreResult
@@ -59,7 +59,7 @@ export default function CategoryChart({ score }: CategoryChartProps) {
           Score by category
         </h2>
         <span className="rounded-full border border-rule bg-ink-50 px-2 py-0.5 font-mono text-[10px] font-semibold leading-tight text-ink-700 tabular-nums">
-          {fmtNumber(score.compositeScore, 1)} / 100
+          {fmtComposite(score.compositeScore)} / 100
         </span>
       </div>
 

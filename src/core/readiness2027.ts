@@ -7,18 +7,6 @@ import type {
   SampleMeasureReadiness,
 } from './types'
 
-/**
- * Year-over-year / 2027 readiness report.
- *
- * Two clearly separated sources:
- *  1. "cms-data": facts computed from the fetched CMSgov/qpp-measures-data
- *     snapshot (measures/2027/measures-data.json, measures/2026, measures/2025).
- *  2. "policy-reminder": general CMS CY 2027 rule reminders. These are NOT
- *     derived from the fetched data file and must be verified with CMS.
- *
- * A measure is only called "removed" when its measureId is absent from the
- * fetched 2027 measures-data.json.
- */
 export function buildReadinessReport(
   parsed: Pick<ParsedQrda, 'measures'>,
   data: EcqmData,
@@ -112,7 +100,7 @@ export function buildReadinessReport(
   )
 
   if (hasNextYearData) {
-    flags.push({
+    if (diff.counts.ecqmWithUuid2027 === 0) flags.push({
       severity: 'warn',
       code: 'NEXT_YEAR_ECQM_UUIDS_NOT_PUBLISHED',
       title: `${diff.toYear} file publishes eMeasureUuid for 0 measures`,
@@ -133,7 +121,7 @@ export function buildReadinessReport(
             severity: 'info',
             code: 'NEXT_YEAR_BENCHMARKS_UNAVAILABLE',
             title: `No CMS ${diff.toYear} benchmark file in the fetched snapshot`,
-            detail: `benchmarks/${diff.toYear}.json does not exist in CMSgov/qpp-measures-data yet, so 2027 scoring thresholds cannot be estimated. The 2026 benchmarks in this app are the latest published values.`,
+            detail: `benchmarks/${diff.toYear}.json is absent from this snapshot.`,
             source: 'cms-data',
           },
     )
@@ -177,7 +165,7 @@ export function buildReadinessReport(
         source: 'cms-data',
       })
     }
-    if (removedInSample.length === 0 && parsed.measures.length > 0) {
+    if (sampleImpact.every(m => m.status === 'present-in-next') && parsed.measures.length > 0) {
       flags.push({
         severity: 'pass',
         code: 'SAMPLE_MEASURES_PRESENT_IN_NEXT',
@@ -188,41 +176,12 @@ export function buildReadinessReport(
     }
   }
 
-  /* ------------------------ General policy reminders ----------------------- */
-
-  flags.push({
-    severity: 'info',
-    code: 'POLICY_CORE_MEASURE_REQUIREMENT',
-    title: 'General CMS 2027 reminder: MIPS Core Measure requirement',
-    detail:
-      'CMS has described replacing the outcome / high-priority measure requirement with a MIPS Core Measure requirement for most MIPS participants beginning in performance year 2027. This is a general reminder, not derived from the fetched data file. Verify against the current CMS final rule.',
-    source: 'policy-reminder',
-  })
-
-  flags.push({
-    severity: 'info',
-    code: 'POLICY_SMALL_PRACTICE_EXEMPTION',
-    title: 'General CMS 2027 reminder: small-practice exemption',
-    detail:
-      'Small practices (15 or fewer clinicians) are described as exempt from the 2027 core measure requirement. This is a general reminder, not derived from the fetched data file. Verify against current CMS guidance.',
-    source: 'policy-reminder',
-  })
-
-  flags.push({
-    severity: 'info',
-    code: 'POLICY_TOPPED_OUT_CORE_CAP',
-    title: 'General CMS 2027 reminder: topped-out Core Measure cap protection',
-    detail:
-      'CMS has described exempting topped-out MIPS core measures (topped out for 2 or more consecutive performance periods) from the 7-point cap so they can earn up to 10 points. This is a general reminder, not derived from the fetched data file. Verify against current CMS guidance.',
-    source: 'policy-reminder',
-  })
-
   const totalSample = sampleImpact.length
   const presentCount = sampleImpact.filter((s) => s.status === 'present-in-next').length
   const coreCount = coreMeasuresInSample.length
   const summary = hasNextYearData
-    ? `CMS ${diff.toYear} file: ${diff.counts.quality2027} quality measures (${diff.counts.coreMeasures2027} core). This file: ${presentCount} of ${totalSample} present in 2027 metadata, ${removedInSample.length} absent, ${coreCount} flagged as 2027 core measures. No 2027 benchmarks are published yet.`
-    : `CMS ${diff.toYear} measures file was not available in this snapshot. Only general policy reminders are shown.`
+    ? `CMS ${diff.toYear} file: ${diff.counts.quality2027} quality measures (${diff.counts.coreMeasures2027} core). This file: ${presentCount} of ${totalSample} present in 2027 metadata, ${removedInSample.length} absent, ${coreCount} flagged as 2027 core measures. ${hasNextYearBenchmarks ? 'Benchmark file present.' : 'No benchmark file in this snapshot.'}`
+    : `CMS ${diff.toYear} measures file was not available in this snapshot.`
 
   return {
     measureYear: data._meta.measureYear,

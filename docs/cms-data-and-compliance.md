@@ -26,17 +26,7 @@ Back to [`README.md`](../README.md). For scoring math, caps, exclusions, and lim
 - **Structural & Quality checks:** XML well-formedness; HL7 v3 namespace; QRDA-III templates; reporting parameters; EHR Certification ID; full-year period; `programName`; DENOM/NUMER bounds; case minimum `20`; data completeness warning; topped-out cap; inverse measures; unknown eCQM UUIDs.
 - **PI & IA checks:** section presence, reporting period, HIE conflict, required PI measures, unknown IDs, non-canonical Y/N values, and IA activity count.
 
-## `qpp.json` Export & Conversion Tool Parity
-
-- Client-side builder lives in `src/core/qppJson.ts`.
-- Structure and output verified for exact parity against `CMSgov/qpp-conversion-tool` `commandline.jar` for `at-risk-primary-care.xml`, `high-performer.xml`, and `complete-with-pi-ia.xml`.
-- Emits Quality and PI with `cehrtId`, and IA without `cehrtId`.
-- Excludes Cost (never present in QRDA-III or QPP JSON) and excludes simulated PI/IA what-if toggles.
-
-## Submission Formats and Deadline
-
-- **Submission deadline:** **March 31 at 8:00 PM ET**.
-- **Accepted formats:** `qpp.cms.gov` accepts both QRDA-III XML and QPP JSON.
+See [CMS controls](cms-controls.md) for separate schema and Schematron checks. Submission conversion is disabled.
 
 ## CMS Data Source & Sync
 
@@ -53,7 +43,7 @@ Data comes from [`CMSgov/qpp-measures-data`](https://github.com/CMSgov/qpp-measu
 | `measures/2027/measures-data.json` | Next-year metadata (`367` quality, `80` core; no `eMeasureUuid`) |
 | `benchmarks/2027.json` | Requested as optional; **not published at fetch time** |
 
-No CMS value is invented; derived fields are labeled. `sync:cms` pulls the current `develop` tip, so review the diff before committing a refreshed snapshot.
+The sync reads every source at one immutable revision. Follow [the review procedure](cms-controls.md) before accepting a new snapshot.
 
 ## Snapshot Shape & Caveats
 
@@ -61,6 +51,6 @@ No CMS value is invented; derived fields are labeled. `sync:cms` pulls the curre
 - CMS 2026 benchmarks publish a `percentiles` object (keys `1`, `10`, …, `90`, `99`), not a `deciles` array. QPPulse scores from `percentiles` verbatim; `deciles` is a derived p10–p90 view flagged `decilesDerived: true`.
 - Benchmarks are filtered to `submissionMethod = "electronicHealthRecord"`. The **13 eCQMs without an EHR benchmark** show as `no-benchmark`: `102, 112, 113, 205, 338, 340, 462, 476, 481, 488, 494, 514, 515`.
 - Topped-out cap status examples (`130` capped vs `143` cap removed for EHR) are detailed in [`scoring-and-rules.md`](scoring-and-rules.md#quality-scoring-top-6-and-simulation).
-- `measures/2027/measures-data.json` publishes no `eMeasureUuid` values and `benchmarks/2027.json` does not exist yet. `2027 Preview` is limited to measure presence, CMS-ID changes (e.g. `001` `CMS122v14 → CMS122v15`, `130` `CMS68v15 → CMS68v16`), and core-measure metadata; QPPulse does not predict 2027 scores.
+- `measures/2027/measures-data.json` publishes no `eMeasureUuid` values and `benchmarks/2027.json` is absent at this revision. `2027 Preview` is limited to measure presence, CMS-ID changes (e.g. `001` `CMS122v14 → CMS122v15`, `130` `CMS68v15 → CMS68v16`), and core-measure metadata; QPPulse does not predict 2027 scores.
 - A measure absent from the 2027 file is a data fact, not a legal determination that CMS retired it.
 - `measures/2026/measures-data.json` omits `weight` and `submissionMethods` for PI and IA; PI point weights (`100` base + up to `5` bonus) live as explicit PY 2026 constants in `src/core/piIaScorer.ts`.

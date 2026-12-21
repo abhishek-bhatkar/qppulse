@@ -24,32 +24,27 @@ Pure TypeScript modules with no React imports:
 | `scorer.ts` | CMS 2026 Quality rules, Top-6 selection, small-practice bonus/reweighting, normalized weights, composite, payment adjustment |
 | `piIaScorer.ts` | PI/IA scoring, Active Engagement levels, 11 exclusions, HIE pathways, zero-score gates, immutable what-if transforms |
 | `simulator.ts` | Care-gap closures, Top-6 swap tracking, ROI ranking |
-| `qppJson.ts` | Client-side CMS `qpp.json` builder matching `CMSgov/qpp-conversion-tool` |
-| `readiness2027.ts` | 2026-to-2027 comparison and policy reminders, separated by source |
+| `readiness2027.ts` | Compares the two measure lists in the snapshot |
 
 ## Stack & Production Bundle
 
 - **Stack:** React 19, Vite 8, TypeScript 7, Tailwind CSS 3.4, `recharts`, `lucide-react`.
-- **Latest `dist/assets/` bundle:**
-  - `index.js`: ~483 KB (~137 KB gzip)
-  - Lazy `CategoryChart`: ~417 KB (~117 KB gzip)
-  - `index.css`: ~48 KB (~8.5 KB gzip)
+- Run `npm run build` for current chunk sizes and snapshot verification.
 
 ## Tests & Lint
 
 ```bash
-npm test        # 6 test files, 158 tests passing
+npm test
 npx oxlint src  # 0 warnings, 0 errors
 ```
 
 | Test file | Coverage |
 | --- | --- |
-| `scorer.test.ts` (57) | Rounding, direct/inverse percentiles, real 2026 benchmarks, `7.0` cap vs cap removal, Top-6 Outcome/HP/tie-break, small-practice floor/bonus/reweight, weight normalization, payment adjustment, edge cases |
-| `simulator.test.ts` (29) | Direct/inverse closure clamping, sample baselines, Top-6 swaps, ROI ranking, weights, immutability |
-| `piIaScorer.test.ts` (24) | PI/IA parsing, Active Engagement levels, HIE exclusivity, 11 exclusions, bonus cap, zero-score gates, IA counts, validator checks, immutable what-if toggles |
-| `qrdaParser.test.ts` (21) | Samples, nested assertions, reporting periods, missing values, malformed XML, non-QRDA roots, duplicate strata |
-| `validator.test.ts` (20) | Blocker/warning/pass findings across samples, legacy OID, `programName`, edge cases |
-| `qppJson.test.ts` (7) | Official `commandline.jar` parity for `at-risk`, `high-performer`, and `complete-with-pi-ia`; simulated Quality closures; unknown GUIDs; PI/IA warnings; program mapping |
+| `scorer.test.ts` | Rounding, direct/inverse percentiles, real 2026 benchmarks, `7.0` cap vs cap removal, Top-6 Outcome/HP/tie-break, small-practice floor/bonus/reweight, weight normalization, payment adjustment, edge cases |
+| `simulator.test.ts` | Direct/inverse closure clamping, sample baselines, Top-6 swaps, ROI ranking, weights, immutability |
+| `piIaScorer.test.ts` | PI/IA parsing, Active Engagement levels, HIE exclusivity, 11 exclusions, bonus cap, zero-score gates, IA counts, validator checks, immutable what-if toggles |
+| `qrdaParser.test.ts` | Samples, nested assertions, reporting periods, missing values, malformed XML, non-QRDA roots, duplicate strata |
+| `validator.test.ts` | Blocker/warning/pass findings across samples, legacy OID, `programName`, edge cases |
 
 ## Privacy & Network Model
 

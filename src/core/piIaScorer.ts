@@ -216,6 +216,12 @@ export function reportingDaysBetween(period?: ReportingPeriod): number | null {
   return Math.floor((highMs - lowMs) / 86_400_000) + 1
 }
 
+/** A reporting window must lie wholly within the performance year. Missing or invalid dates remain unknown. */
+export function reportingPeriodInYear(period: ReportingPeriod | undefined, year: number): boolean | null {
+  if (reportingDaysBetween(period) === null) return null
+  return Number(period!.low!.slice(0, 4)) === year && Number(period!.high!.slice(0, 4)) === year
+}
+
 function hiePathwayDisplayName(pathway: PiHiePathway): string {
   switch (pathway) {
     case 'option-a':
@@ -249,12 +255,12 @@ function scoreProportionMeasure(
 ): { earnedPoints: number; ratePercent: number | null; status: PiMeasureScoreStatus; note: string | null } {
   const denom = measure.denominator
   const numer = measure.numerator
-  if (denom === undefined || numer === undefined || !Number.isFinite(denom) || !Number.isFinite(numer)) {
+  if (denom === undefined || numer === undefined || !Number.isSafeInteger(denom) || !Number.isSafeInteger(numer) || numer < 0 || numer > denom) {
     return {
       earnedPoints: 0,
       ratePercent: null,
       status: 'missing-value',
-      note: 'Missing numerator or denominator count.',
+      note: 'Missing or invalid numerator or denominator count.',
     }
   }
   if (denom <= 0) {
@@ -265,19 +271,19 @@ function scoreProportionMeasure(
       note: 'Denominator is 0; proportion score cannot be computed.',
     }
   }
-  const ratio = clamp(numer / denom, 0, 1)
+  const ratio = numer / denom
   const earnedPoints = roundTo(ratio * maxPoints, 4)
   const ratePercent = roundTo(ratio * 100, 2)
-  const note =
-    numer < 0
-      ? `Numerator (${numer}) is negative; clamped to 0 pts.`
-      : numer > denom
-        ? `Numerator (${numer}) exceeds denominator (${denom}); capped at ${maxPoints} pts.`
-        : null
-  return { earnedPoints, ratePercent, status: 'scored', note }
+  return { earnedPoints, ratePercent, status: 'scored', note: null }
+}
+
+export function iaWindowDays(measures: ParsedIaMeasure[], standardDays = IA_MIN_REPORTING_DAYS) {
+  const reported = measures.filter(m => m.valueBool === true)
+  return reported.length && reported.every(m => m.measureId === 'IA_ERP_2') ? 60 : standardDays
 }
 
 export interface ScoreIaOptions {
+  oneActivityStatus?: boolean
   smallPractice?: boolean
   sectionPresent?: boolean
   reportingPeriod?: ReportingPeriod
@@ -296,12 +302,13 @@ export function scoreIa(
     options.extraAttestedCount !== undefined && Number.isFinite(options.extraAttestedCount)
       ? Math.max(0, Math.trunc(options.extraAttestedCount))
       : 0
-  const requiredCount = smallPractice
+  const requiredCount = smallPractice || options.oneActivityStatus
     ? metadata._meta.iaRequiredActivities.smallPractice
     : metadata._meta.iaRequiredActivities.standard
-  const minDays = metadata._meta.iaReportingPeriodMinDays || IA_MIN_REPORTING_DAYS
+  const minDays = iaWindowDays(iaMeasures, metadata._meta.iaReportingPeriodMinDays)
   const reportingDays = reportingDaysBetween(options.reportingPeriod)
-  const meetsMinDays = reportingDays === null ? null : reportingDays >= minDays
+  const inYear = reportingPeriodInYear(options.reportingPeriod, metadata._meta.measureYear)
+  const meetsMinDays = reportingDays === null ? null : reportingDays >= minDays && inYear === true
 
   const items: IaMeasureScoreItem[] = []
   const unknownIds: string[] = []
@@ -310,12 +317,13 @@ export function scoreIa(
 
   if (metadata._meta.iaWeightsRemoved) {
     notes.push(
-      `CMS PY ${metadata._meta.measureYear} removed high/medium IA weights; all activities are equally weighted (${requiredCount} required for ${smallPractice ? 'small practice' : 'standard reporting'}).`,
+      `CMS PY ${metadata._meta.measureYear} removed high/medium IA weights; all activities are equally weighted (${requiredCount} required for this scenario).`,
     )
   }
 
   if (!sectionPresent) {
     return {
+      evidenceStatus: 'provisional',
       sectionPresent: false,
       attestedCount: 0,
       requiredCount,
@@ -332,7 +340,7 @@ export function scoreIa(
   const byId = new Map<string, ParsedIaMeasure>()
   for (const measure of iaMeasures) {
     if (byId.has(measure.measureId)) {
-      notes.push(`Duplicate IA activity ${measure.measureId}; using the last reported entry.`)
+      notes.push(`Duplicate IA activity ${measure.measureId}; resolve the duplicate before scoring.`)
     }
     byId.set(measure.measureId, measure)
   }
@@ -383,13 +391,18 @@ export function scoreIa(
     }
   }
 
+  if (attestedSet.has('IA_ERP_1')) notes.push('Verify at least six months of volunteer registration and actual participation for IA_ERP_1.')
+  if (['IA_PSPA_22', 'IA_PSPA_23', 'IA_PSPA_4'].some(id => attestedSet.has(id))) {
+    notes.push('Verify the once-in-four-years restriction against prior attestations.')
+  }
   const attestedCount = attestedSet.size + extraAttestedCount
-  const score = roundTo(clamp((attestedCount / Math.max(1, requiredCount)) * 100, 0, 100), 4)
-  const meetsRequirement = attestedCount >= requiredCount
+  const blocked = meetsMinDays === false || byId.size !== iaMeasures.length
+  const score = blocked ? 0 : roundTo(clamp((attestedCount / Math.max(1, requiredCount)) * 100, 0, 100), 4)
+  const meetsRequirement = !blocked && attestedCount >= requiredCount
 
   if (extraAttestedCount > 0) {
     notes.push(
-      `Includes ${extraAttestedCount} extra simulated ${extraAttestedCount === 1 ? 'activity' : 'activities'} (what-if preview only — not in file or CMS JSON export).`,
+      `Includes ${extraAttestedCount} extra simulated ${extraAttestedCount === 1 ? 'activity' : 'activities'} (what-if preview only — not in file).`,
     )
   }
 
@@ -397,7 +410,9 @@ export function scoreIa(
     notes.push(`IA reporting period is ${reportingDays} days (minimum ${minDays} continuous days required).`)
   }
 
+  notes.push('Provisional estimate: the reporting window does not verify activity performance or special-status eligibility.')
   return {
+    evidenceStatus: blocked ? 'blocked' : 'provisional',
     sectionPresent: true,
     attestedCount,
     requiredCount,
@@ -412,6 +427,8 @@ export function scoreIa(
 }
 
 export interface ScorePiOptions {
+  /** null means known missing; omitted means unknown. An ID does not verify annual CEHRT eligibility. */
+  ehrCertificationId?: string | null
   sectionPresent?: boolean
   reportingPeriod?: ReportingPeriod
 }
@@ -424,10 +441,12 @@ export function scorePi(
   const sectionPresent = options.sectionPresent ?? piMeasures.length > 0
   const minDays = metadata._meta.piReportingPeriodMinDays || PI_MIN_REPORTING_DAYS
   const reportingDays = reportingDaysBetween(options.reportingPeriod)
-  const meetsMinDays = reportingDays === null ? null : reportingDays >= minDays
+  const inYear = reportingPeriodInYear(options.reportingPeriod, metadata._meta.measureYear)
+  const meetsMinDays = reportingDays === null ? null : reportingDays >= minDays && inYear === true
 
   if (!sectionPresent) {
     return {
+      evidenceStatus: 'provisional',
       sectionPresent: false,
       rawEarnedPoints: 0,
       maxPoints: PI_MAX_BASE_POINTS,
@@ -451,7 +470,7 @@ export function scorePi(
   const byId = new Map<string, ParsedPiMeasure>()
   for (const measure of piMeasures) {
     if (byId.has(measure.measureId)) {
-      notes.push(`Duplicate PI measure ${measure.measureId}; using the last reported entry.`)
+      notes.push(`Duplicate PI measure ${measure.measureId}; resolve the duplicate before scoring.`)
     }
     byId.set(measure.measureId, measure)
   }
@@ -564,7 +583,7 @@ export function scorePi(
   // Public health required objective: 25 pts all-or-nothing when both non-excluded measures are satisfied.
   const isPhcdrrSatisfied = (baseId: 'PI_PHCDRR_1' | 'PI_PHCDRR_3'): boolean =>
     (baseId === 'PI_PHCDRR_3' && typeof byId.get(baseId)?.valueBool === 'boolean') ||
-    hasTrue(baseId) || hasTrue(`${baseId}_PRE`) || hasTrue(`${baseId}_PROD`)
+    hasTrue(`${baseId}_PRE`) || hasTrue(`${baseId}_PROD`)
   const phcdrr1Met = phcdrr1Excluded || isPhcdrrSatisfied('PI_PHCDRR_1')
   const phcdrr3Met = phcdrr3Excluded || isPhcdrrSatisfied('PI_PHCDRR_3')
   const phcdrrObjectiveEarned = phcdrrPool > 0 && phcdrr1Met && phcdrr3Met ? phcdrrPool : 0
@@ -820,7 +839,9 @@ export function scorePi(
           maxPoints: 0,
           earnedPoints: 0,
           isExcluded: false,
-          status: measure.valueBool === true ? 'attested-yes' : measure.valueBool === false ? 'attested-no' : 'missing-value',
+          status: measure.measureId === 'PI_PHCDRR_3' && measure.valueBool === false
+            ? 'reported-no'
+            : measure.valueBool === true ? 'attested-yes' : measure.valueBool === false ? 'attested-no' : 'missing-value',
           ratePercent: null,
           note:
             phcdrrObjectiveEarned > 0
@@ -857,7 +878,7 @@ export function scorePi(
           item.measureId === id &&
           !item.isExcluded &&
           (!requireSatisfied || item.status === 'attested-yes' ||
-            (base === 'PI_PHCDRR_3' && item.measureId === base && item.status === 'attested-no')),
+            (base === 'PI_PHCDRR_3' && item.measureId === base && item.status === 'reported-no')),
       )
       if (row) return row
     }
@@ -892,10 +913,9 @@ export function scorePi(
   const isRequiredProportionFailed = (m: ParsedPiMeasure): boolean =>
     m.numerator === undefined ||
     m.denominator === undefined ||
-    !Number.isFinite(m.numerator) ||
-    !Number.isFinite(m.denominator) ||
     m.denominator <= 0 ||
-    m.numerator <= 0
+    !Number.isSafeInteger(m.numerator) || !Number.isSafeInteger(m.denominator) ||
+    m.numerator > m.denominator || m.numerator <= 0
 
   for (const reqId of PI_MANDATORY_ATTESTATION_IDS) {
     const m = byId.get(reqId)
@@ -950,7 +970,12 @@ export function scorePi(
     notes.push(`PI reporting period is ${reportingDays} days (minimum ${minDays} continuous days required).`)
   }
 
-  const zeroScoreRisk = missingRequiredIds.length > 0 || failedRequiredIds.length > 0
+  const certMissing = options.ehrCertificationId === null || (typeof options.ehrCertificationId === 'string' && !options.ehrCertificationId.trim())
+  const blocked = meetsMinDays === false || certMissing || hasHieConflict ||
+    byId.size !== piMeasures.length || byId.has('PI_ONCDIR_1') || byId.has('PI_ONCACB_1')
+  if (certMissing) notes.push('CEHRT certification ID is missing.')
+  notes.push('Provisional estimate: CEHRT eligibility, active engagement, exclusion grounds and supporting evidence are unverified.')
+  const zeroScoreRisk = missingRequiredIds.length > 0 || failedRequiredIds.length > 0 || blocked
   const totalBeforeGate = roundTo(clamp(rawEarnedPoints + bonusPoints, 0, PI_MAX_BASE_POINTS), 4)
   const effectiveScore = zeroScoreRisk ? 0 : totalBeforeGate
 
@@ -964,6 +989,7 @@ export function scorePi(
   }
 
   return {
+    evidenceStatus: blocked ? 'blocked' : 'provisional',
     sectionPresent: true,
     rawEarnedPoints,
     maxPoints: PI_MAX_BASE_POINTS,

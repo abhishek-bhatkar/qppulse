@@ -9,7 +9,11 @@ export function fmtNumber(value: number, digits = 1): string {
 }
 
 export function fmtComposite(value: number): string {
-  return fmtNumber(value, 1)
+  return fmtNumber(value, value !== 75 && Math.abs(value - 75) < 0.05 ? 4 : 1)
+}
+
+export function fmtGap(value: number): string {
+  return fmtNumber(Math.abs(value), value !== 0 && Math.abs(value) < 0.05 ? 4 : 1)
 }
 
 export function fmtPoints(value: number): string {

@@ -1,5 +1,5 @@
-import { IA_MIN_REPORTING_DAYS, PI_MIN_REPORTING_DAYS, reportingDaysBetween, scoreIa, scorePi } from './piIaScorer'
-import { isOutcomeMeasureType } from './scorer'
+import { iaWindowDays, PI_MIN_REPORTING_DAYS, reportingDaysBetween, reportingPeriodInYear, scoreIa, scorePi } from './piIaScorer'
+import { getRatePercent, isOutcomeMeasureType } from './scorer'
 import {
   CMS_2026_TEMPLATE_EXTENSION,
   CMS_PROGRAM_NAMES,
@@ -15,6 +15,17 @@ import {
 const EHR_CERT_RE = /^[A-Za-z0-9]{15}$/
 const DATE_RE = /^\d{8}$/
 const PROGRAM_NAME_SET = new Set<string>(CMS_PROGRAM_NAMES)
+
+function validNpi(value: string): boolean {
+  if (!/^\d{10}$/.test(value)) return false
+  // The NPI Luhn calculation includes the 80840 issuer prefix.
+  let sum = 24
+  for (let i = 0; i < value.length; i++) {
+    const digit = Number(value[i]) * (i % 2 ? 1 : 2)
+    sum += digit > 9 ? digit - 9 : digit
+  }
+  return sum % 10 === 0
+}
 
 export function isSupportedProgram(parsed: ParsedQrda): boolean {
   return parsed.ok && parsed.programName === 'MIPS_INDIV' && parsed.mvpPresent === false
@@ -205,14 +216,55 @@ export function validateQrda(
   }
 
   if (!isSupportedProgram(parsed)) {
-    findings.push({ severity: 'fail', code: 'UNSUPPORTED_PROGRAM', title: 'Reporting pathway is unsupported', detail: 'Only Traditional MIPS individual reporting is supported; MVP and other pathways cannot be scored here.', fixHint: 'Use a tool that supports the reporting pathway.' })
+    findings.push({
+      severity: 'fail',
+      code: 'UNSUPPORTED_PROGRAM',
+      title: 'Reporting pathway is unsupported',
+      detail: 'This simulator covers only Traditional MIPS individual reporting.',
+      fixHint: 'Check the reporting pathway in QPP.',
+    })
+    if (programName && PROGRAM_NAME_SET.has(programName.toUpperCase())) {
+      return findings.filter(f => !['MEASURE_SECTION_MISSING', 'REPORTING_PARAMETERS_MISSING'].includes(f.code))
+    }
   }
   if (parsed.programName === 'MIPS_INDIV') {
-    if (!parsed.tin || !/^\d{9}$/.test(parsed.tin)) findings.push({ severity: 'fail', code: 'TIN_INVALID', title: 'TIN is missing or malformed', detail: 'Individual reporting requires a nine-digit TIN.', fixHint: 'Correct the TIN in the source record.' })
-    if (!parsed.npi || !/^\d{10}$/.test(parsed.npi)) findings.push({ severity: 'warn', code: 'NPI_INVALID', title: 'NPI is missing or malformed', detail: 'Individual reporting requires an NPI; CMS recommends ten-digit format and checksum validation.', fixHint: 'Verify the NPI in the source record.' })
+    if (!parsed.tin || !/^\d{9}$/.test(parsed.tin)) {
+      findings.push({
+        severity: 'fail', code: 'TIN_INVALID', title: 'TIN is missing or malformed',
+        detail: 'Individual reporting requires a nine-digit TIN.',
+        fixHint: 'Correct the TIN in the source record.',
+      })
+    }
+    if (!parsed.npi || !validNpi(parsed.npi)) {
+      findings.push({
+        severity: 'warn', code: 'NPI_INVALID', title: 'NPI is missing or malformed',
+        detail: 'This model checks the ten-digit NPI and its checksum.',
+        fixHint: 'Verify the NPI in the source record.',
+      })
+    }
   }
-  for (const m of parsed.piMeasures) {
-    if (['PI_ONCDIR_1', 'PI_ONCACB_1'].includes(m.measureId.toUpperCase())) findings.push({ severity: 'fail', code: 'PI_REMOVED_ATTESTATION', title: 'Removed PI attestation present', detail: `${m.measureId} appears in the PI section. CMS removed this attestation for 2026.`, fixHint: 'Obtain a corrected source record without the removed attestation.' })
+  parsed.piMeasures.forEach(({ measureId }, index) => {
+    if (['PI_ONCDIR_1', 'PI_ONCACB_1'].includes(measureId.toUpperCase())) {
+      findings.push({
+        severity: 'fail', code: 'PI_REMOVED_ATTESTATION', measureId,
+        title: 'Removed PI attestation present',
+        detail: `PI entry ${index + 1} contains ${measureId}. CMS removed this attestation for 2026.`,
+        fixHint: 'Obtain a corrected source record without the removed attestation.',
+      })
+    }
+  })
+
+  for (const rows of [parsed.piMeasures, parsed.iaMeasures]) {
+    const seen = new Set<string>()
+    for (const { measureId } of rows) {
+      if (seen.has(measureId)) findings.push({
+        severity: 'fail', code: 'DUPLICATE_ACTIVITY_OR_PI', measureId,
+        title: 'Repeated activity or PI measure',
+        detail: `${measureId} occurs more than once. No record has been selected for scoring.`,
+        fixHint: 'Reconcile the entries in the source system.',
+      })
+      seen.add(measureId)
+    }
   }
 
   // CMS EHR Certification ID
@@ -266,7 +318,7 @@ export function validateQrda(
       detail: `Expected Reporting Parameters Act (${CMS_TEMPLATE_ROOTS.reportingParametersAct}) or documentationOf/serviceEvent/effectiveTime low=${expectedLow} and high=${expectedHigh}.`,
       fixHint: 'Add the full-year measurement period to the Reporting Parameters Act or documentationOf/serviceEvent/effectiveTime.',
     })
-  } else if (!DATE_RE.test(period.low) || !DATE_RE.test(period.high)) {
+  } else if (!DATE_RE.test(period.low) || !DATE_RE.test(period.high) || reportingDaysBetween(period) === null) {
     findings.push({
       severity: 'fail',
       code: 'REPORTING_PERIOD_FORMAT',
@@ -275,7 +327,11 @@ export function validateQrda(
       fixHint: 'Use YYYYMMDD date values in effectiveTime low and high.',
     })
   } else if (!period.low.startsWith(String(year)) || !period.high.startsWith(String(year))) {
-    findings.push({ severity: 'fail', code: 'REPORTING_PERIOD_WRONG_YEAR', title: 'Reporting period is outside the data year', detail: `Found ${period.low}–${period.high}; expected ${year}.`, fixHint: 'Use a record for the selected performance year.' })
+    findings.push({
+      severity: 'fail', code: 'REPORTING_PERIOD_WRONG_YEAR', title: 'Reporting period is outside the data year',
+      detail: `Found ${period.low}–${period.high}. Expected ${year}.`,
+      fixHint: 'Use a record for the selected performance year.',
+    })
   } else if (period.low === expectedLow && period.high === expectedHigh) {
     findings.push({
       severity: 'pass',
@@ -349,12 +405,20 @@ export function validateQrda(
       continue
     }
 
+    if (record.metricType === 'multiPerformanceRate') {
+      findings.push({
+        severity: 'fail', code: 'MULTI_RATE_UNSUPPORTED', measureId: record.measureId,
+        title: 'Multiple performance rates require separate review',
+        detail: `Measure ${record.measureId} uses ${record.overallAlgorithm ?? 'multiple rates'}. This calculator cannot establish the correct rate from these counts.`,
+        fixHint: 'Compare the population identifiers and strata with the measure specification.',
+      })
+    }
     if (measure.ambiguous) {
       findings.push({
         severity: 'warn',
         code: 'MULTI_STRATUM_AMBIGUOUS',
         measureId: label,
-        title: 'Multiple organizers share one eMeasureUuid',
+        title: 'Repeated population codes or measure organizers',
         detail: `${measure.organizerCount} organizers were found for ${measure.eMeasureUuid}. Counts are kept separate in populationSets and the scorer will not guess a combined rate.`,
         fixHint: 'Report one organizer per measure, or use a multi-rate aware aggregation before scoring.',
       })
@@ -546,21 +610,8 @@ export function validateQrda(
       detail: `This file contains ${distinct.size} distinct measure(s). Traditional MIPS generally requires six including an outcome, or a high-priority measure when no outcome is applicable, or a complete specialty set. Other submissions and specialty-set eligibility are not established here.`,
       fixHint: 'Review the full submission, applicable outcome measures, and specialty-set requirements.',
     })
-    const isMeasureSlotEligible = (measure: ParsedMeasure): boolean => {
-      if (measure.ambiguous) return false
-      const denom = measure.populations.DENOM
-      const numer = measure.populations.NUMER
-      if (
-        typeof denom !== 'number' ||
-        !Number.isFinite(denom) ||
-        typeof numer !== 'number' ||
-        !Number.isFinite(numer)
-      ) {
-        return false
-      }
-      const eligible = denom - (measure.populations.DENEX ?? 0) - (measure.populations.DENEXCEP ?? 0)
-      return Number.isSafeInteger(denom) && Number.isSafeInteger(numer) && Number.isSafeInteger(measure.populations.DENEX ?? 0) && Number.isSafeInteger(measure.populations.DENEXCEP ?? 0) && denom >= 0 && numer >= 0 && (measure.populations.DENEX ?? 0) >= 0 && (measure.populations.DENEXCEP ?? 0) >= 0 && eligible > 0 && numer <= eligible
-    }
+    const isMeasureSlotEligible = (measure: ParsedMeasure) =>
+      !measure.ambiguous && getRatePercent(measure.populations) !== null
     const eligibleKnownRecords = parsed.measures
       .filter(isMeasureSlotEligible)
       .map((m) => data.measures[m.eMeasureUuid])
@@ -626,12 +677,12 @@ export function validateQrda(
         detail: `No Reporting Parameters Act (${CMS_TEMPLATE_ROOTS.reportingParametersAct}) with valid low/high dates was found inside the PI section. CMS requires at least ${piMinDays} continuous days.`,
         fixHint: `Add a Reporting Parameters Act covering at least ${piMinDays} continuous days inside the PI section.`,
       })
-    } else if (piDays < piMinDays) {
+    } else if (piDays < piMinDays || reportingPeriodInYear(parsed.piReportingPeriod, year) === false) {
       findings.push({
-        severity: 'warn',
+        severity: 'fail',
         code: 'PI_REPORTING_PERIOD',
-        title: `PI reporting period is shorter than ${piMinDays} days`,
-        detail: `PI reporting period covers ${piDays} continuous days (${parsed.piReportingPeriod?.low}–${parsed.piReportingPeriod?.high}). CMS requires at least ${piMinDays} continuous days.`,
+        title: `PI reporting period must cover ${piMinDays} days within ${year}`,
+        detail: `PI reporting period covers ${piDays} continuous days (${parsed.piReportingPeriod?.low}–${parsed.piReportingPeriod?.high}). CMS requires at least ${piMinDays} continuous days within ${year}.`,
         fixHint: `Extend the PI reporting period to at least ${piMinDays} continuous days.`,
       })
     } else {
@@ -645,14 +696,13 @@ export function validateQrda(
     }
 
     for (const m of parsed.piMeasures) {
-      if (year === 2026 && ['PI_ONCDIR_1', 'PI_ONCACB_1'].includes(m.measureId)) {
+      if (m.kind === 'proportion' && (m.numerator == null || m.denominator == null ||
+        getRatePercent({ NUMER: m.numerator, DENOM: m.denominator }) === null)) {
         findings.push({
-          severity: 'fail',
-          code: 'PI_REMOVED_ATTESTATION',
-          measureId: m.measureId,
-          title: 'Removed PI attestation present',
-          detail: `${m.measureId} was removed for 2026; CMS rejects submissions containing it regardless of the answer.`,
-          fixHint: 'Correct the source record to remove this attestation before submission.',
+          severity: 'fail', code: 'PI_COUNTS_INVALID', measureId: m.measureId,
+          title: 'PI proportion cannot be calculated',
+          detail: `${m.measureId} needs valid whole counts and a positive denominator.`,
+          fixHint: 'Review the counts and any applicable exclusion.',
         })
       }
       if (m.kind === 'boolean' && m.rawValue !== undefined && m.rawValue !== 'Y' && m.rawValue !== 'N') {
@@ -671,6 +721,7 @@ export function validateQrda(
       const piResult = scorePi(parsed.piMeasures, options.piIaData, {
         sectionPresent: parsed.piSectionPresent,
         reportingPeriod: parsed.piReportingPeriod,
+        ehrCertificationId: parsed.ehrCertificationId,
       })
 
       for (const unknownId of piResult.unknownIds) {
@@ -684,6 +735,19 @@ export function validateQrda(
         })
       }
 
+      for (const base of ['PI_PHCDRR_1', 'PI_PHCDRR_3']) {
+        if (piResult.excludedIds.includes(base)) continue
+        const levels = parsed.piMeasures.filter(m => m.valueBool && [base + '_PRE', base + '_PROD'].includes(m.measureId))
+        if (levels.length > 1 || (levels.length === 0 && parsed.piMeasures.some(m => m.measureId === base && m.valueBool))) {
+          findings.push({
+            severity: levels.length > 1 ? 'fail' : 'warn',
+            code: 'PI_ENGAGEMENT_LEVEL', measureId: base,
+            title: 'Check public health engagement level',
+            detail: `${base} has ${levels.length} active engagement levels. Verify the applicable level separately from the answer.`,
+            fixHint: 'Check pre-production or validated production evidence for this reporting year.',
+          })
+        }
+      }
       if (piResult.hasHieConflict) {
         findings.push({
           severity: 'fail',
@@ -727,7 +791,7 @@ export function validateQrda(
       fixHint: 'No action needed.',
     })
 
-    const iaMinDays = options.piIaData?._meta.iaReportingPeriodMinDays ?? IA_MIN_REPORTING_DAYS
+    const iaMinDays = iaWindowDays(parsed.iaMeasures, options.piIaData?._meta.iaReportingPeriodMinDays)
     const iaDays = reportingDaysBetween(parsed.iaReportingPeriod)
     if (iaDays === null) {
       findings.push({
@@ -737,12 +801,12 @@ export function validateQrda(
         detail: `No Reporting Parameters Act (${CMS_TEMPLATE_ROOTS.reportingParametersAct}) with valid low/high dates was found inside the IA section. CMS requires at least ${iaMinDays} continuous days.`,
         fixHint: `Add a Reporting Parameters Act covering at least ${iaMinDays} continuous days inside the IA section.`,
       })
-    } else if (iaDays < iaMinDays) {
+    } else if (iaDays < iaMinDays || reportingPeriodInYear(parsed.iaReportingPeriod, year) === false) {
       findings.push({
-        severity: 'warn',
+        severity: 'fail',
         code: 'IA_REPORTING_PERIOD',
-        title: `IA reporting period is shorter than ${iaMinDays} days`,
-        detail: `IA reporting period covers ${iaDays} continuous days (${parsed.iaReportingPeriod?.low}–${parsed.iaReportingPeriod?.high}). CMS requires at least ${iaMinDays} continuous days.`,
+        title: `IA reporting period must cover ${iaMinDays} days within ${year}`,
+        detail: `IA reporting period covers ${iaDays} continuous days (${parsed.iaReportingPeriod?.low}–${parsed.iaReportingPeriod?.high}). CMS generally requires at least ${iaMinDays} continuous days within ${year}; activity-specific rules may differ.`,
         fixHint: `Extend the IA reporting period to at least ${iaMinDays} continuous days.`,
       })
     } else {
@@ -768,10 +832,11 @@ export function validateQrda(
       }
     }
 
-    const requiredIaCount = options.smallPractice ? 1 : 2
+    const requiredIaCount = options.smallPractice || options.oneActivityStatus ? 1 : 2
     if (options.piIaData) {
       const iaResult = scoreIa(parsed.iaMeasures, options.piIaData, {
         smallPractice: options.smallPractice,
+        oneActivityStatus: options.oneActivityStatus,
         sectionPresent: parsed.iaSectionPresent,
         reportingPeriod: parsed.iaReportingPeriod,
       })
@@ -801,7 +866,7 @@ export function validateQrda(
               code: 'IA_ACTIVITY_COUNT',
               title: 'IA attested activity count is below requirement',
               detail: `${iaResult.attestedCount} of ${iaResult.requiredCount} required activity(ies) attested Y.`,
-              fixHint: `Attest Y to at least ${iaResult.requiredCount} CMS 2026 Improvement Activity(ies) (${options.smallPractice ? 'small practice' : 'standard reporting'}).`,
+              fixHint: 'Check the documentation and applicable activity requirement.',
             },
       )
     } else {
@@ -823,13 +888,23 @@ export function validateQrda(
               code: 'IA_ACTIVITY_COUNT',
               title: 'IA attested activity count is below requirement',
               detail: `${attestedIds.size} of ${requiredIaCount} required activity(ies) attested Y.`,
-              fixHint: `Attest Y to at least ${requiredIaCount} CMS 2026 Improvement Activity(ies) (${options.smallPractice ? 'small practice' : 'standard reporting'}).`,
+              fixHint: 'Check the documentation and applicable activity requirement.',
             },
       )
     }
   }
 
   return findings
+}
+
+const unsupportedInputs = new Set([
+  'NPI_INVALID', 'REPORTING_PERIOD_PARTIAL', 'QRDA3_TEMPLATE_LEGACY', 'HL7_NAMESPACE_MISSING',
+  'PI_UNKNOWN_MEASURE', 'IA_UNKNOWN_MEASURE', 'MULTI_STRATUM_AMBIGUOUS', 'EHR_CERT_ID_LEGACY_OID',
+  'PI_NON_CANONICAL_VALUE', 'IA_NON_CANONICAL_VALUE',
+])
+
+export function blocksModel(finding: ValidationFinding): boolean {
+  return finding.severity === 'fail' || unsupportedInputs.has(finding.code)
 }
 
 export function summarizeFindings(findings: ValidationFinding[]): {

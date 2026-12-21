@@ -214,11 +214,11 @@ describe('normalizeWeights', () => {
 })
 
 describe('paymentAdjustmentPercent', () => {
-  it('is 0 at the threshold, +9 at 100, and linear on both sides', () => {
+  it('returns neutral at threshold and leaves positive adjustments unknown', () => {
     expect(paymentAdjustmentPercent(75, 75)).toBe(0)
-    expect(paymentAdjustmentPercent(100, 75)).toBe(9)
-    expect(paymentAdjustmentPercent(87.5, 75)).toBe(4.5)
-    expect(paymentAdjustmentPercent(80, 75)).toBe(1.8)
+    expect(paymentAdjustmentPercent(100, 75)).toBeNull()
+    expect(paymentAdjustmentPercent(87.5, 75)).toBeNull()
+    expect(paymentAdjustmentPercent(80, 75)).toBeNull()
     expect(paymentAdjustmentPercent(74, 75)).toBeCloseTo(-0.16, 10)
     expect(paymentAdjustmentPercent(50, 75)).toBe(-4)
     expect(paymentAdjustmentPercent(25, 75)).toBe(-8)
@@ -229,12 +229,12 @@ describe('paymentAdjustmentPercent', () => {
     expect(paymentAdjustmentPercent(18, 75)).toBe(-9)
     expect(paymentAdjustmentPercent(0, 75)).toBe(-9)
     expect(paymentAdjustmentPercent(-20, 75)).toBe(-9)
-    expect(paymentAdjustmentPercent(120, 75)).toBe(9)
+    expect(paymentAdjustmentPercent(120, 75)).toBeNull()
   })
 
   it('scales with a non-default threshold', () => {
     expect(paymentAdjustmentPercent(60, 60)).toBe(0)
-    expect(paymentAdjustmentPercent(80, 60)).toBe(4.5)
+    expect(paymentAdjustmentPercent(80, 60)).toBeNull()
     expect(paymentAdjustmentPercent(15, 60)).toBe(-9)
   })
 })
@@ -442,7 +442,7 @@ describe('scoreMeasures — sample logic and statuses', () => {
     expect(m.status).toBe('ambiguous-multi-strata')
     expect(m.points).toBe(0)
     expect(m.ratePercent).toBe(90)
-    expect(m.notes.join(' ')).toMatch(/Multiple organizers share this UUID/)
+    expect(m.notes.join(' ')).toMatch(/unique scoring rate/)
   })
 
   it('rejects impossible population counts without awarding points', () => {
@@ -477,7 +477,7 @@ describe('scoreMeasures — top six, composite, and weights', () => {
       [
         input(UUID.m001, { DENOM: 50, NUMER: 0 }), // inverse, 10 pts
         input(UUID.m005, { DENOM: 100, NUMER: 100 }), // 10 pts
-        input(UUID.m009, { DENOM: 100, NUMER: 100 }), // 10 pts
+        input(UUID.m377, { DENOM: 100, NUMER: 100 }), // 10 pts
         input(UUID.m134, { DENOM: 100, NUMER: 100 }), // 10 pts
         input(UUID.m143, { DENOM: 50, NUMER: 50 }), // 10 pts (cap removed)
         input(UUID.m236, { DENOM: 100, NUMER: 100 }), // 10 pts
@@ -491,9 +491,9 @@ describe('scoreMeasures — top six, composite, and weights', () => {
       .filter((m) => m.inTopSix)
       .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
       .map((m) => m.measureId)
-    expect(top).toEqual(['001', '005', '009', '134', '143', '236'])
+    expect(top).toEqual(['001', '005', '134', '143', '236', '318'])
 
-    const excluded = score.measureScores.find((m) => m.measureId === '318')
+    const excluded = score.measureScores.find((m) => m.measureId === '377')
     expect(excluded?.inTopSix).toBe(false)
     expect(excluded?.rank).toBe(7)
     expect(score.qualityRawPoints).toBe(60)
@@ -502,7 +502,7 @@ describe('scoreMeasures — top six, composite, and weights', () => {
     expect(score.compositeScore).toBe(80)
     expect(score.aboveThreshold).toBe(true)
     expect(score.gapToThreshold).toBe(-5)
-    expect(score.paymentAdjustmentPercent).toBeCloseTo(1.8, 4)
+    expect(score.paymentAdjustmentPercent).toBeNull()
   })
 
   it('normalizes category weights that do not sum to 100', () => {
@@ -915,7 +915,7 @@ describe('CMS 2026 small-practice bonus and automatic PI reweighting', () => {
       [
         input(UUID.m001, { DENOM: 50, NUMER: 0 }),
         input(UUID.m005, { DENOM: 100, NUMER: 100 }),
-        input(UUID.m009, { DENOM: 100, NUMER: 100 }),
+        input(UUID.m377, { DENOM: 100, NUMER: 100 }),
         input(UUID.m134, { DENOM: 100, NUMER: 100 }),
         input(UUID.m143, { DENOM: 50, NUMER: 50 }),
         input(UUID.m236, { DENOM: 100, NUMER: 100 }),
@@ -965,4 +965,22 @@ describe('CMS 2026 small-practice bonus and automatic PI reweighting', () => {
     // (15.1/60)*100*0.5 + 80*0.1 + 60*0.2 + 70*0.2 = 12.5833 + 8 + 12 + 14 = 46.5833
     expect(score.compositeScore).toBeCloseTo(46.5833, 4)
   })
+})
+
+it('uses independent all-payer coverage for each measure at the 75% boundary', () => {
+  const results = scoreMeasures([input(UUID.m005, { DENOM: 100, NUMER: 100 }),
+    input(UUID.m236, { DENOM: 100, NUMER: 100 })], cmsData, {
+    coverage: { '005': { reported: 7499, eligible: 10000 }, '236': { reported: 75, eligible: 100 } },
+  })
+  expect(results.measureScores.map(m => m.status)).toEqual(['incomplete-data', 'scored'])
+})
+
+it('withholds every multi-rate measure until population mapping is supported', () => {
+  const records = Object.values(cmsData.measures).filter(m => m.metricType === 'multiPerformanceRate')
+  expect(records).toHaveLength(7)
+  for (const record of records) {
+    const result = scoreMeasures([input(record.eMeasureUuid, { DENOM: 100, NUMER: 100 })], cmsData)
+    expect(result.topSixKeys).toEqual([])
+    expect(only(result).status).toBe('ambiguous-multi-strata')
+  }
 })

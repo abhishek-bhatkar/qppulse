@@ -41,7 +41,7 @@ export function RoiCallout({
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1 rounded-full bg-clinical-50 px-2 py-0.5 text-[11px] font-semibold leading-none text-clinical-700">
               <Sparkles className="h-3 w-3" aria-hidden="true" />
-              Best next step
+              Largest modeled gain
             </span>
             <h2
               id="roi-heading"
@@ -93,7 +93,7 @@ export function RoiCallout({
           }`}
         >
           <Sparkles className="h-3 w-3" aria-hidden="true" />
-          Best next step
+          Largest modeled gain
         </span>
         {best.compositePerClosure !== null ? (
           <span className="font-mono text-[11px] font-semibold text-ink-600 tabular-nums">

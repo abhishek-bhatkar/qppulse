@@ -1,6 +1,6 @@
 # Synthetic QRDA-III Samples
 
-These three XML files are **synthetic, fabricated examples** for QPPulse. They are not real patient records, not real clinician submissions, and not official CMS files. They contain **no PHI**. All population counts are invented for demonstration. Do not submit them to CMS or load real PHI into this demo.
+These four XML files are **synthetic, fabricated examples** for QPPulse. They are not real patient records, not real clinician submissions, and not official CMS files. They contain **no PHI**. All population counts are invented for demonstration. Do not submit them to CMS or load real PHI into this demo.
 
 ## What is real and what is placeholder
 
@@ -15,17 +15,9 @@ These three XML files are **synthetic, fabricated examples** for QPPulse. They a
 | Patient counts | Invented | Fabricated counts for each measure's allowed population types (`IPOP`, `DENOM`, `DENEX`, `DENEXCEP`, `NUMER`). |
 | Document / organizer IDs | `11111111-...` / `00000000-0000-4000-8000-00000000000N` | Fake IDs used only for the synthetic documents and organizers. |
 
-The files follow the CMS 2026 QRDA-III IG structure (`ClinicalDocument` `2.16.840.1.113883.10.20.27.1.2:2025-05-01`, Measure Section `.27.2.3:2025-05-01` + `.27.2.1:2020-12-01` with nested Reporting Parameters Act, organizers `.27.3.17:2025-05-01`, measure data observations `.27.3.16:2025-05-01` alongside `.27.3.5:2016-09-01`, and real `reference/externalObservation/id/@root` population UUIDs). Each `ASSERTION` observation holds the count in a nested `MSRAGG` observation with `xsi:type="INT"`. QPPulse itself does not run full HL7 Schematron validation, so a clean pre-check here does not guarantee submission acceptance.
+The files illustrate the CMS 2026 QRDA-III IG structure (`ClinicalDocument` `2.16.840.1.113883.10.20.27.1.2:2025-05-01`, Measure Section `.27.2.3:2025-05-01` + `.27.2.1:2020-12-01` with nested Reporting Parameters Act, organizers `.27.3.17:2025-05-01`, measure data observations `.27.3.16:2025-05-01` alongside `.27.3.5:2016-09-01`, and real `reference/externalObservation/id/@root` population UUIDs). Each `ASSERTION` observation holds the count in a nested `MSRAGG` observation with `xsi:type="INT"`. QPPulse itself does not run full HL7 Schematron validation, so a clean pre-check here does not guarantee submission acceptance.
 
-## Verified `CMSgov/qpp-conversion-tool` (2026) results
-
-Tested with `/tmp/qpp-conversion-tool/commandline/target/commandline.jar` outputting to `/tmp/qpp-verify-after/`:
-
-| File | Converter output | Errors |
-| --- | --- | --- |
-| `at-risk-primary-care.xml` | `at-risk-primary-care-qpp.json` | **0 errors** |
-| `high-performer.xml` | `high-performer-qpp.json` | **0 errors** |
-| `submission-blockers.xml` | `submission-blockers-error.json` | Passes structural code-5 gate; fails with **errorCode `6`** (unknown GUID `aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee`) |
+All four synthetic demos fail at least one CMS structural check. Use them for simulator tests only.
 
 ## Files and expected baseline results
 
@@ -33,7 +25,7 @@ All results use the default QPPulse options: weights Quality 30 / PI 25 / IA 15 
 
 ### 1. `at-risk-primary-care.xml` (default sample)
 
-A 7-measure single-stratum eCQM file with 0 validation blockers and 1 warning (`COMPLETENESS_UNVERIFIED`).
+A 7-measure single-stratum eCQM file with local warnings about coverage and reporting sufficiency.
 
 | Measure | Pop. | Eligible | NUMER | Rate | Points | Top six |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -53,7 +45,7 @@ A 7-measure single-stratum eCQM file with 0 validation blockers and 1 warning (`
 
 ### 2. `submission-blockers.xml`
 
-A 4-organizer file with a valid CMS 2026 IG wrapper and deliberate submission defects. It has **4 validation blockers** and **1 warning**:
+This file illustrates local errors and warnings.
 
 1. `EHR_CERT_ID_MISSING`: no CMS EHR Certification ID participant.
 2. `NUMER_EXCEEDS_ELIGIBLE` on 134: NUMER 35 is greater than eligible 30.
@@ -61,16 +53,16 @@ A 4-organizer file with a valid CMS 2026 IG wrapper and deliberate submission de
 4. `UNKNOWN_ECQM`: `AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE` is not in the CMS 2026 file.
 5. `COMPLETENESS_UNVERIFIED` warning.
 
-The simulator still scores the parsable measures: composite **59.55**, quality raw **19.1 / 60**, payment adjustment **-2.472%**. Measure 134 is clamped to its eligible denominator, earns 10.0 points, and is already at max. Measure 236 stays at 0 points because it is below the case minimum. The highest-ROI opportunity is 005 (1 closure for +0.35 composite points to its half-point gain). Fix the blockers in the Pre-Check Inspector before using any score from this file.
+The app withholds the score and plan exports. It never clamps an impossible input into a valid count.
 
 ### 3. `high-performer.xml`
 
-An 8-measure single-stratum file with 0 validation blockers and 1 warning (`COMPLETENESS_UNVERIFIED`).
+An 8-measure single-stratum file with local warnings about coverage and reporting sufficiency.
 
 - Top six: 001 (10.0), 005 (10.0), 008 (10.0), 236 (10.0), 318 (10.0), 374 (10.0).
 - Measure 378 (`CMS75v14`, inverse, 0/40) earns 10.0 points but ranks 7 and stays out of the top six because six measures with equal points win the measure-ID tie-break.
 - Measure 130 is capped at 7.0 points and ranks 8.
-- Quality raw points: **60 / 60** (quality category 100). Composite **80.0**, payment adjustment **+1.8%**.
+- Quality raw points: **60 / 60** (quality category 100). Composite **80.0**, positive payment amount unknown.
 - Every measure is already at its maximum score, so there is no care-gap opportunity to show.
 - Readiness: 7 of 8 measures are still in the fetched 2027 file; **378 is absent from 2027**. Measures 001, 005, 008, and 236 are 2027 core measures.
 
@@ -79,5 +71,5 @@ An 8-measure single-stratum file with 0 validation blockers and 1 warning (`COMP
 | File | Purpose |
 | --- | --- |
 | `at-risk-primary-care.xml` | Default demo: composite just below 75 with a clear swap-into-top-six opportunity. |
-| `submission-blockers.xml` | Shows every major validation blocker and how blocked measures still affect simulation. |
+| `submission-blockers.xml` | Demonstrates blocked scoring. |
 | `high-performer.xml` | Shows the 60-point cap, the 7.0-point topped-out cap, top-six tie-breaks, and a 2027 removal. |

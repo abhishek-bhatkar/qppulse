@@ -11,7 +11,7 @@ const POP_LABELS: Record<string, string> = {
   IPOP: 'eligible population',
   IPP: 'eligible population',
   DENOM: 'eligible patients',
-  NUMER: 'patients treated',
+  NUMER: 'cases meeting the numerator definition',
   DENEX: 'exclusions',
   DENEXCEP: 'exceptions',
 }
@@ -201,6 +201,8 @@ export function piMeasureStatusLabel(status: string): string {
   switch (status) {
     case 'scored':
       return 'Scored'
+    case 'reported-no':
+      return 'Reported No (accepted)'
     case 'attested-yes':
       return 'Met'
     case 'attested-no':
@@ -494,9 +496,9 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
       )
     case 'MISSING_NUMER':
       return clear(
-        'Treated patient count is missing',
+        'Numerator count is missing',
         'This measure has no count of patients who met the measure.',
-        'Have your EHR include the treated patient count for this measure.',
+        'Have your EHR include the numerator count for this measure.',
       )
     case 'INVALID_DENOMINATOR':
       return clear(
@@ -510,11 +512,11 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
       const detail =
         numer !== null && eligible !== null
           ? `${numer} reported exceeds ${eligible} eligible patients.`
-          : 'The number of treated patients is higher than the number of eligible patients.'
+          : 'The number of numerator cases is higher than the number of eligible patients.'
       return clear(
-        'Treated patients exceed eligible patients',
+        'Numerator cases exceed eligible patients',
         detail,
-        'Check the patient counts in your EHR export. Treated patients cannot exceed eligible patients.',
+        'Check the patient counts in your EHR export. Numerator cases cannot exceed eligible patients.',
       )
     }
     case 'CASE_MINIMUM': {
@@ -523,7 +525,7 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
       return clear(
         `Only ${eligible || 'too few'} eligible patients (minimum is ${min})`,
         `A measure needs at least ${min} eligible patients to earn benchmark points.`,
-        'Add eligible patients if your EHR query missed them, or check whether the small-practice 3-point floor applies.',
+        'Verify the eligible population against the specification and check small-practice status.',
       )
     }
     case 'CASE_MINIMUM_OK': {
@@ -539,8 +541,8 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
       const year = numberMatch(/(\d{4})/, finding.title) ?? '2026'
       return clear(
         `No ${year} EHR benchmark for this measure`,
-        'CMS lists this measure but publishes no EHR benchmark for it. It cannot earn benchmark points.',
-        'Choose a measure with a published EHR benchmark, or check whether the small-practice 3-point floor applies.',
+        'The snapshot has no historical EHR benchmark. CMS may establish a performance-period benchmark.',
+        'Check the applicable performance-period benchmark and any small-practice scoring rules.',
       )
     }
     case 'TOPPED_OUT_CAPPED':
@@ -553,7 +555,7 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
       return clear(
         'Lower rate earns a higher score',
         'This is a lower-is-better measure: a lower patient rate earns a higher score.',
-        'Close gaps by reducing the treated patient count, not increasing it.',
+        'For this inverse measure a lower numerator improves the modeled rate. Verify the measure definition.',
       )
     case 'DUPLICATE_MEASURE': {
       const count = numberMatch(/appears in (\d+) organizer groups/, finding.detail) ?? 'more than once'
@@ -629,7 +631,7 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
         )
       }
       return clear(
-        `PI reporting period is shorter than ${minDays} days`,
+        `Review the PI reporting period`,
         `${formattedRange} is ${days ?? 'fewer'} continuous days. CMS requires at least ${minDays} continuous days.`,
         `Extend the PI reporting period to at least ${minDays} continuous days.`,
       )
@@ -655,7 +657,7 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
       const list = finding.detail.match(/answered N: ([^.]+)\./)?.[1] ?? ''
       return clear(
         'Required PI check not met',
-        `CMS assigns 0 points to the entire EHR Use (PI) category when a required item fails or is answered No${list ? `: ${list}.` : '.'}`,
+        `CMS assigns 0 points to the entire EHR Use (PI) category when a required item fails${list ? `: ${list}.` : '.'}`,
         'Verify each required PI attestation and count in your EHR before submission.',
       )
     }
@@ -682,7 +684,7 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
     case 'IA_REPORTING_PERIOD': {
       const dates = finding.detail.match(/\((\d{8})–(\d{8})\)/)
       const days = numberMatch(/(\d+) continuous days/, finding.detail)
-      const minDays = numberMatch(/at least (\d+) continuous days/, finding.detail) ?? '90'
+      const minDays = numberMatch(/(\d+)-day/, finding.title) ?? numberMatch(/at least (\d+) continuous days/, finding.detail) ?? '90'
       const formattedRange = dates ? formatReportingPeriod(dates[1], dates[2]) : null
       if (finding.severity === 'pass') {
         return clear(
@@ -701,7 +703,7 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
         )
       }
       return clear(
-        `IA reporting period is shorter than ${minDays} days`,
+        `Review the IA reporting period`,
         `${formattedRange} is ${days ?? 'fewer'} continuous days. CMS requires at least ${minDays} continuous days.`,
         `Extend the IA reporting period to at least ${minDays} continuous days.`,
       )
@@ -732,7 +734,7 @@ export function humanizeFinding(finding: ValidationFinding): DisplayFinding {
         attested
           ? `Only ${attested} of ${required} required ${required === '1' ? 'activity is' : 'activities are'} attested Yes.`
           : 'Fewer than the required number of Improvement Activities are attested Yes.',
-        `Attest Yes to at least ${required} CMS 2026 Improvement ${required === '1' ? 'Activity' : 'Activities'}.`,
+        `Verify the performance dates and evidence for each reported activity.`,
       )
     }
     default:
@@ -782,7 +784,7 @@ export function humanizeReadinessFlag(
     return {
       ...base,
       title: `${nextYear} list does not include measure UUIDs`,
-      detail: `CMS did not publish UUIDs for ${nextYear}, so QPPulse matches measures by CMS measure ID.`,
+      detail: `The ${nextYear} snapshot lacks UUIDs, so QPPulse matches measures by CMS measure ID.`,
     }
   }
   if (flag.code === 'NEXT_YEAR_BENCHMARKS_AVAILABLE') {
@@ -795,8 +797,8 @@ export function humanizeReadinessFlag(
   if (flag.code === 'NEXT_YEAR_BENCHMARKS_UNAVAILABLE') {
     return {
       ...base,
-      title: `${nextYear} benchmarks are not published yet`,
-      detail: `CMS has not published ${nextYear} benchmarks, so ${nextYear} scoring thresholds cannot be estimated. The ${measureYear} benchmarks in this app are the latest published values.`,
+      title: `${nextYear} benchmarks are absent from this snapshot`,
+      detail: `This snapshot cannot estimate ${nextYear} scoring thresholds.`,
     }
   }
   if (flag.code === 'CORE_MEASURE_FLAGS_PUBLISHED') {
@@ -892,6 +894,7 @@ export function humanizeReadinessFlag(
 }
 
 export function friendlyReadinessSummary(report: ReadinessReport): string {
+  if (!report.hasNextYearData) return 'The next-year measure list is unavailable in this snapshot.'
   const { nextYear, counts, sampleImpact, removedInSample, coreMeasuresInSample, hasNextYearBenchmarks } =
     report
   const present = sampleImpact.filter((s) => s.status === 'present-in-next').length
@@ -916,7 +919,7 @@ export function friendlyReadinessSummary(report: ReadinessReport): string {
   parts.push(
     hasNextYearBenchmarks
       ? `${nextYear} benchmarks are available.`
-      : `${nextYear} benchmarks are not published yet.`,
+      : `${nextYear} benchmarks are absent from this snapshot.`,
   )
   return parts.join(' ')
 }

@@ -14,6 +14,11 @@ import {
   type ScoringWeights,
 } from './types'
 
+export function validCoverage(pair: { reported: number; eligible: number }): boolean {
+  return Number.isSafeInteger(pair.reported) && Number.isSafeInteger(pair.eligible) &&
+    pair.eligible > 0 && pair.reported >= 0 && pair.reported <= pair.eligible
+}
+
 export const QUALITY_WEIGHT_MAX_POINTS = 60 // six measures × 10 points
 export const TOP_MEASURE_COUNT = 6
 export const DECILE_MIN = 10
@@ -56,7 +61,7 @@ function weightsMatch(a: ScoringWeights, b: ScoringWeights): boolean {
 /**
  * Resolve effective CMS 2026 category weights.
  * Explicit custom weights always win. Otherwise small practices without PI data
- * submitted automatically shift to 40 / 0 / 30 / 30; submitting PI data keeps
+ * qualifying for scoring shift to 40 / 0 / 30 / 30; a qualifying PI submission keeps
  * the standard 30 / 25 / 15 / 30 weights.
  */
 export function resolveEffectiveWeights(options: {
@@ -108,8 +113,7 @@ export function resolveEffectiveWeights(options: {
 
 /**
  * Default category scores used by the demo. Quality is always derived from the
- * parsed QRDA-III file; PI, IA, and Cost are adjustable because a QRDA-III
- * file does not carry those categories.
+ * parsed file. PI and IA may be reported separately. CMS calculates Cost.
  */
 export const DEFAULT_SCORING_OPTIONS: ScoringOptions = {
   weights: DEFAULT_WEIGHTS,
@@ -292,14 +296,12 @@ export function normalizeWeights(input: ScoringWeights): NormalizedWeights {
  *  - 75% threshold = 0%
  *  - linear down to -9% at one quarter of the threshold (18.75 for a 75 threshold)
  *  - flat -9% below that point
- *  - linear up to +9% at 100 (positive side is subject to budget neutrality)
+ *  - CMS determines positive adjustments through budget-neutral scaling.
  */
-export function paymentAdjustmentPercent(score: number, threshold: number): number {
+export function paymentAdjustmentPercent(score: number, threshold: number): number | null {
   const s = clamp(score, 0, 100)
-  if (s >= threshold) {
-    const span = Math.max(1e-9, 100 - threshold)
-    return clamp(((s - threshold) / span) * MAX_PAYMENT_ADJUSTMENT, 0, MAX_PAYMENT_ADJUSTMENT)
-  }
+  if (s > threshold) return null
+  if (s === threshold) return 0
   const floorPoint = threshold * 0.25
   if (s <= floorPoint) return -MAX_PAYMENT_ADJUSTMENT
   const span = Math.max(1e-9, threshold - floorPoint)
@@ -420,16 +422,19 @@ function buildMeasureScore(
     ? 'Small-practice 3-point floor applied (demo toggle).'
     : 'Scores 0 points outside small-practice mode.'
 
-  if (input.ambiguous) {
+  if (input.ambiguous || record.metricType === 'multiPerformanceRate') {
     return {
       ...withRate,
       status: 'ambiguous-multi-strata',
       points: 0,
-      notes: [...notes, 'Multiple organizers share this UUID; counts are not combined and no points are awarded.'],
+      notes: [...notes, 'A unique scoring rate cannot be established for this measure.'],
     }
   }
 
-  const completeness = clamp(options.completenessPercent, 0, 100)
+  const coverage = options.coverage?.[record.measureId]
+  const completeness = coverage && validCoverage(coverage)
+    ? (coverage.reported / coverage.eligible) * 100
+    : clamp(options.completenessPercent, 0, 100)
   if (completeness < meta.dataCompletenessThreshold) {
     return {
       ...withRate,
@@ -708,6 +713,7 @@ export function scoreMeasures(
   const composite =
     qualityCategoryScore * pw.quality + piScore * pw.pi + iaScore * pw.ia + costScore * pw.cost
   const compositeScore = roundTo(clamp(composite, 0, 100), 4)
+  const adjustment = paymentAdjustmentPercent(compositeScore, threshold)
 
   return {
     measureScores: finalScores,
@@ -723,7 +729,7 @@ export function scoreMeasures(
     threshold,
     aboveThreshold: compositeScore >= threshold,
     gapToThreshold: roundTo(threshold - compositeScore, 4),
-    paymentAdjustmentPercent: roundTo(paymentAdjustmentPercent(compositeScore, threshold), 4),
+    paymentAdjustmentPercent: adjustment === null ? null : roundTo(adjustment, 4),
     weightsUsed: weights,
     weightsNormalized: normalized,
     piReweighted: resolvedWeights.piReweighted,

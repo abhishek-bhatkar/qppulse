@@ -13,7 +13,7 @@ import {
   piMeasureStatusLabel,
   programNameLabel,
 } from './copy'
-import { fmtComposite, fmtNumber, fmtPoints, fmtRate, fmtSignedPercent, fmtSignedUsd } from './format'
+import { fmtComposite, fmtGap, fmtNumber, fmtPoints, fmtRate, fmtSignedPercent, fmtSignedUsd } from './format'
 import type {
   EcqmData,
   IaScoreResult,
@@ -54,6 +54,28 @@ export interface ActionPlanInput {
   piWhatIfMeasures?: ParsedPiMeasure[]
   iaWhatIfMeasures?: ParsedIaMeasure[]
   generatedAt?: Date
+}
+
+export function planSources(input: ActionPlanInput): string {
+  const { score, simulation, options } = input
+  const quality = simulation.measures.some(m => m.appliedClosures !== 0) ? 'simulated' : 'file counts'
+  const category = (key: 'pi' | 'ia') => {
+    if (!score.categories[key].weight) return 'zero weight'
+    if (input[`${key}ManualOverride`] != null) return 'manual override'
+    if (input[`${key}WhatIfActive`]) return 'simulated'
+    return input[`${key}Result`] ? 'provisional from file' : 'estimate'
+  }
+  return [
+    'Hypothetical scenario',
+    `Quality ${quality}`,
+    `PI ${category('pi')} ${score.categories.pi.weight ? score.categories.pi.score + '%' : ''}`.trim(),
+    `IA ${category('ia')} ${score.categories.ia.weight ? score.categories.ia.score + '%' : ''}`.trim(),
+    score.categories.cost.weight ? `Cost estimate ${options.costScore}%` : 'Cost zero weight',
+    `Assumed completeness ${options.completenessPercent}%`,
+    ...Object.entries(options.coverage ?? {}).map(([id, pair]) => `${id} user coverage ${pair.reported}/${pair.eligible}`),
+    options.smallPractice || options.oneActivityStatus ? 'One-activity IA scenario' : 'Standard IA scenario',
+    `Weights ${score.piReweightReason} ${score.weightsUsed.quality}/${score.weightsUsed.pi}/${score.weightsUsed.ia}/${score.weightsUsed.cost}`,
+  ].join(' · ')
 }
 
 export function selectionColumnLabel(reason: MeasureSelectionReason, rank: number | null, inTopSix: boolean): string {
@@ -126,7 +148,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   const delta = score.compositeScore - baseline.compositeScore
   const blockers = findings.filter((f) => f.severity === 'fail')
   const warnings = findings.filter((f) => f.severity === 'warn')
-  const revenueImpact = (partBRevenue * score.paymentAdjustmentPercent) / 100
+  const revenueImpact = score.paymentAdjustmentPercent === null ? null : (partBRevenue * score.paymentAdjustmentPercent) / 100
   const changedMeasures = simulation.measures.filter((m) => m.appliedClosures > 0)
 
   const lines: string[] = []
@@ -147,17 +169,17 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push(`- Data snapshot: CMS ${meta.measureYear} eCQM benchmarks`)
   lines.push('')
 
-  lines.push('## MIPS score')
+  lines.push('## MIPS scenario', '', planSources(input), '', 'Individual eCQM model only. Eligibility, supporting evidence and CMS adjustments are unverified.')
   lines.push('')
   lines.push(
     `- Current score: **${fmtComposite(score.compositeScore)} / 100** (baseline ${fmtComposite(baseline.compositeScore)}, change ${delta >= 0 ? '+' : ''}${fmtNumber(delta, 1)})`,
   )
   lines.push(
-    `- Threshold ${fmtNumber(threshold, 1)}: ${score.aboveThreshold ? `${fmtNumber(Math.abs(score.gapToThreshold), 1)} points above` : `${fmtNumber(Math.abs(score.gapToThreshold), 1)} points below`}`,
+    `- Threshold ${fmtNumber(threshold, 1)}: ${score.gapToThreshold === 0 ? 'At threshold' : `${fmtGap(score.gapToThreshold)} points ${score.aboveThreshold ? 'above' : 'below'}`}`,
   )
-  lines.push(`- Estimated Medicare payment adjustment: **${fmtSignedPercent(score.paymentAdjustmentPercent, 2)}**`)
-  lines.push(
-    `- Illustrative Part B impact on ${partBRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}: **${fmtSignedUsd(revenueImpact)} / year**`,
+  lines.push(`- 2028 Medicare payment scenario: **${score.paymentAdjustmentPercent === null ? 'Positive adjustment subject to CMS scaling' : fmtSignedPercent(score.paymentAdjustmentPercent, 2)}**`)
+  if (revenueImpact !== null) lines.push(
+    `- Illustrative impact on covered Part B services on ${partBRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}: **${fmtSignedUsd(revenueImpact)} / year**`,
   )
   const qSel = score.qualitySelection
   const requiredMeasure = qSel.requiredMeasureKey
@@ -203,9 +225,9 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   }
   const weightModeNote =
     score.piReweightReason === 'small-practice-auto'
-      ? ' (auto-reweighted for small practice without PI data)'
+      ? ' (auto-reweighted for small practice without a qualifying PI submission)'
       : score.piReweightReason === 'small-practice-pi-submitted'
-        ? ' (standard weights kept because voluntary PI data is in this file)'
+        ? ' (standard weights kept assuming a qualifying PI submission)'
         : score.piReweightReason === 'custom'
           ? ' (custom weights)'
           : ''
@@ -232,7 +254,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
 
   lines.push('## Measure scores')
   lines.push('')
-  lines.push('| In top 6 | Measure | Measure ID | CMS ID | Rate | Eligible patients | Patients treated | Points | Status | Notes |')
+  lines.push('| In top 6 | Measure | Measure ID | CMS ID | Rate | Eligible patients | Numerator cases | Points | Status | Notes |')
   lines.push('| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |')
   for (const m of simulation.measures) {
     const flags: string[] = []
@@ -255,10 +277,10 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     lines.push('## Promoting Interoperability (PI)')
     lines.push('')
     lines.push(
-      `- ${piWhatIfActive ? 'Score (What-if simulation)' : 'Score from file'}: **${fmtNumber(piResult.effectiveScore, 1)} / 100** (${fmtNumber(piResult.rawEarnedPoints, 1)} base${piResult.bonusPoints > 0 ? ` + ${fmtNumber(piResult.bonusPoints, 1)} pts bonus` : ''})`,
+      `- ${piWhatIfActive ? 'Score (What-if simulation)' : 'Provisional from file'}: **${fmtNumber(piResult.effectiveScore, 1)} / 100** (${fmtNumber(piResult.rawEarnedPoints, 1)} base${piResult.bonusPoints > 0 ? ` + ${fmtNumber(piResult.bonusPoints, 1)} pts bonus` : ''})`,
     )
     if (piWhatIfActive) {
-      lines.push('- What-if simulation: Preview only — original EHR file and CMS JSON export are unchanged.')
+      lines.push('- What-if simulation: Preview only — original EHR file is unchanged.')
     }
     if (piManualOverride !== null) {
       lines.push(`- Simulator override used: **${fmtNumber(piManualOverride, 1)} / 100**`)
@@ -315,10 +337,10 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
     lines.push('## Improvement Activities (IA)')
     lines.push('')
     lines.push(
-      `- ${iaWhatIfActive ? 'Score (What-if simulation)' : 'Score from file'}: **${fmtNumber(iaResult.score, 1)} / 100** (${iaResult.attestedCount} of ${iaResult.requiredCount} required${options.smallPractice ? ', small practice' : ''})`,
+      `- ${iaWhatIfActive ? 'Score (What-if simulation)' : 'Provisional from file'}: **${fmtNumber(iaResult.score, 1)} / 100** (${iaResult.attestedCount} of ${iaResult.requiredCount} required${options.smallPractice ? ', small practice' : ''})`,
     )
     if (iaWhatIfActive) {
-      lines.push('- What-if simulation: Preview only — original EHR file and CMS JSON export are unchanged.')
+      lines.push('- What-if simulation: Preview only — original EHR file is unchanged.')
     }
     if (iaManualOverride !== null) {
       lines.push(`- Simulator override used: **${fmtNumber(iaManualOverride, 1)} / 100**`)
@@ -450,7 +472,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push(`- Source repository: ${meta.sourceRepo} (branch ${meta.branch}, commit ${meta.commitSha ?? 'unknown'})`)
   lines.push(`- Fetched at: ${meta.fetchedAt}`)
   lines.push(`- Files: ${meta.sourceFiles.measures}, ${meta.sourceFiles.benchmarks}, ${meta.sourceFiles.comparisonMeasures}, ${meta.sourceFiles.nextMeasures}`)
-  lines.push(`- ${meta.nextMeasureYear} benchmarks available in snapshot: ${meta.sourceFiles.nextBenchmarks ? 'yes' : 'not published yet'}`)
+  lines.push(`- ${meta.nextMeasureYear} benchmarks available in snapshot: ${meta.sourceFiles.nextBenchmarks ? 'yes' : 'absent from snapshot'}`)
   for (const note of meta.notes) {
     lines.push(`- ${humanizeDataNote(note)}`)
   }

@@ -238,12 +238,14 @@ describe('parseQrda — observation and organizer forms', () => {
     expect(measure.notes.join(' ')).toMatch(/Multiple measure organizers \(2\)/)
   })
 
-  it('uses the last duplicate observation code within one organizer and adds a warning', () => {
+  it('keeps both raw observations without choosing a denominator', () => {
     const xml = doc(organizer(UUID_A, directObs('DENOM', 10) + directObs('DENOM', 20) + directObs('NUMER', 5)))
     const parsed = parseQrda(xml)
 
-    expect(parsed.measures[0].populations.DENOM).toBe(20)
-    expect(parsed.warnings).toContain('Duplicate DENOM observation in one measure organizer; the last value is used.')
+    const measure = parsed.measures[0]
+    expect(measure.populations.DENOM).toBeUndefined()
+    expect(measure.ambiguous).toBe(true)
+    expect(measure.observations?.filter(o => o.code === 'DENOM').map(o => o.raw)).toEqual(['10', '20'])
   })
 
   it('keeps non-integer count text out of numeric populations and notes it', () => {

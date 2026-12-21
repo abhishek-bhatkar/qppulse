@@ -91,7 +91,7 @@ export function DataFooter({ meta }: DataFooterProps) {
                     <code className="font-mono text-[11px] text-ink-600">{file.path}</code>
                   ) : (
                     <span className="rounded bg-amber-100 px-1.5 py-px text-[11px] font-semibold text-amber-800">
-                      Not published yet
+                      Absent from snapshot
                     </span>
                   )}
                 </li>

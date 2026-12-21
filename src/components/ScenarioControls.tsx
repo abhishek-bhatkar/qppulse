@@ -7,6 +7,7 @@ import type {
   ScoringOptions,
   ScoringWeights,
 } from '../core/types'
+import { validCoverage } from '../core/scorer'
 import { sourceLabels, type ScoreSource, type ScoreSources } from '../lib/scoreSources'
 import { fmtNumber } from '../lib/format'
 
@@ -226,11 +227,11 @@ export function ScenarioControls({
           />
           {piAutoReweighted ? (
             <p className="mt-1 rounded-md bg-clinical-50 px-2 py-1 text-[11px] leading-snug text-clinical-700">
-              PI automatically shifts to Quality (40%) and IA (30%) for small practices without PI data.
+              This scenario assumes no qualifying PI submission. Quality 40%, IA 30%, Cost 30%.
             </p>
           ) : piSubmittedSmallPractice ? (
             <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] leading-snug text-amber-900">
-              PI data is in this file, so CMS keeps PI at 25%. Omit PI to auto-reweight to 40 / 0 / 30 / 30.
+              This scenario assumes a qualifying PI submission and keeps PI at 25%.
             </p>
           ) : null}
           {!piAutoReweighted && piResult?.zeroScoreRisk && piStatus !== 'override' ? (
@@ -276,7 +277,7 @@ export function ScenarioControls({
               Small practice (1–15 clinicians)
             </label>
             <p className="mt-0.5 text-[11px] leading-tight text-ink-500">
-              3-pt floor, +6 Quality bonus, 1 IA, PI reweighted to 0% if absent.
+              3-pt floor, +6 Quality bonus, 1 IA, PI at 0% unless a qualifying submission is assumed.
             </p>
           </div>
           <button
@@ -284,7 +285,7 @@ export function ScenarioControls({
             type="button"
             role="switch"
             aria-checked={options.smallPractice}
-            aria-label="Small practice mode: 3-point floor, +6 Quality bonus, 1 IA activity, and PI reweighted to 0% if not in file"
+            aria-label="Small practice mode: 3-point floor, +6 Quality bonus, 1 IA activity, and PI reweighted unless a qualifying submission is assumed"
             onClick={() => onChange({ smallPractice: !options.smallPractice })}
             className="group inline-flex min-h-6 shrink-0 items-center py-0.5 focus:outline-none"
           >
@@ -323,10 +324,52 @@ export function ScenarioControls({
           >
             {completenessLow
               ? `Below the CMS ${meta.dataCompletenessThreshold}% minimum — measures earn ${options.smallPractice ? 'the 3-point floor' : '0 points'}.`
-              : `Default 100% · CMS ${meta.measureYear} minimum is ${meta.dataCompletenessThreshold}%. Adjust if partial year.`}
+              : `Default 100% · CMS ${meta.measureYear} minimum is ${meta.dataCompletenessThreshold}%. Verify each measure separately.`}
           </p>
         </div>
       </div>
+
+      {!options.smallPractice && (
+        <label className="mt-2 flex items-start gap-2 text-xs">
+          <input type="checkbox" checked={!!options.oneActivityStatus}
+            onChange={event => onChange({ oneActivityStatus: event.target.checked })} />
+          Model one IA activity for confirmed rural, non-patient-facing or HPSA status
+        </label>
+      )}
+      <details className="mt-2 text-xs">
+        <summary className="cursor-pointer font-medium">Coverage by measure</summary>
+        <p className="my-2 text-ink-600">Enter reported and eligible cases across all payers for 2026. Blank pairs use the assumed percentage. Counts are user supplied.</p>
+        {score.measureScores.map(({ measureId: id }) => {
+          if (!id) return null
+          const pair = options.coverage?.[id]
+          const invalid = pair && !validCoverage(pair)
+          return (
+            <div key={id} className="mb-1 grid grid-cols-[3rem_1fr_1fr_3rem] items-center gap-1">
+              <span>{id}</span>
+              {(['reported', 'eligible'] as const).map(key => (
+                <input key={key} type="number" min={key === 'eligible' ? 1 : 0} step={1}
+                  className="input-field min-w-0 text-xs" placeholder={key} aria-label={`${id} ${key} cases`}
+                  aria-invalid={!!invalid} value={pair && Number.isFinite(pair[key]) ? pair[key] : ''}
+                  onChange={event => {
+                    const coverage = { ...options.coverage }
+                    const next = { reported: NaN, eligible: NaN, ...pair, [key]: event.target.valueAsNumber }
+                    if (Number.isNaN(next.reported) && Number.isNaN(next.eligible)) delete coverage[id]
+                    else coverage[id] = next
+                    onChange({ coverage })
+                  }} />
+              ))}
+              <span>{pair && !invalid ? `${Math.floor(100 * pair.reported / pair.eligible)}%` : '—'}</span>
+              {invalid && <p className="col-span-full text-alert-700">Enter whole counts with reported ≤ eligible and eligible above zero.</p>}
+            </div>
+          )
+        })}
+      </details>
+      {options.smallPractice && !options.customWeights && (
+        <label className="mt-2 flex items-start gap-2 text-xs">
+          <input type="checkbox" checked={!!options.piSubmitted} onChange={e => onChange({ piSubmitted: e.target.checked })} />
+          Assume a complete qualifying PI submission, including any separate reporting
+        </label>
+      )}
 
       {/* Collapsible advanced category weights */}
       <div className="mt-2 border-t border-rule-soft pt-2">
@@ -379,6 +422,12 @@ export function ScenarioControls({
                 </span>
               </div>
             </div>
+            {options.smallPractice && (
+              <div className="flex flex-wrap gap-1 text-xs">
+                <button className="btn-ghost" onClick={() => onChange({ weights: { quality: 50, pi: 0, ia: 50, cost: 0 } })}>Model PI and Cost at 0%</button>
+                <button className="btn-ghost" onClick={() => onChange({ weights: { quality: 0, pi: 0, ia: 50, cost: 50 } })}>Model PI and Quality at 0%</button>
+              </div>
+            )}
             <RangeRow
               id="weight-quality"
               label="Quality weight"

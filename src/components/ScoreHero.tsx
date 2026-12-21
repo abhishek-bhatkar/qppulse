@@ -1,6 +1,6 @@
 import { ArrowRight, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp } from 'lucide-react'
 import type { ScoreResult, SimulationResult } from '../core/types'
-import { fmtComposite, fmtNumber, fmtPoints, fmtSignedPercent, fmtSignedPoints } from '../lib/format'
+import { fmtComposite, fmtGap, fmtNumber, fmtPoints, fmtSignedPercent, fmtSignedPoints } from '../lib/format'
 import type { ScoreSources } from '../lib/scoreSources'
 import { CompositeGauge } from './CompositeGauge'
 import CategoryChart from './CategoryChart'
@@ -71,7 +71,7 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <h2 id="composite-heading" className="card-title">
-            {assumptions.length ? 'Estimated MIPS Score' : 'MIPS Score'}
+            {assumptions.length ? 'Estimated MIPS scenario' : 'MIPS scenario'}
           </h2>
           <span className="inline-flex items-center rounded-full bg-ink-100/70 px-2.5 py-0.5 text-[11px] font-medium leading-tight text-ink-600 tabular-nums">
             {measureYear} · Goal {threshold.toFixed(1)}
@@ -135,7 +135,7 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
           </div>
 
           <h3 className="mt-1 text-pretty font-display text-[24px] font-medium leading-[1.08] tracking-[-0.02em] text-ink-900 tabular-nums sm:text-[26px]">
-            {gap === 0 ? 'At' : `${fmtNumber(gap, 1)} pts ${score.aboveThreshold ? 'above' : 'below'}`} the {threshold.toFixed(1)} threshold.
+            {gap === 0 ? 'At' : `${fmtGap(gap)} pts ${score.aboveThreshold ? 'above' : 'below'}`} the {threshold.toFixed(1)} threshold.
           </h3>
           {assumptions.length > 0 ? (
             <p className="mt-1 text-[11.5px] leading-snug text-ink-600">
@@ -175,28 +175,28 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
             </div>
             <div className="min-w-0 px-2.5 py-1.5">
               <span className="block text-[11px] font-medium leading-tight text-ink-600">
-                {score.aboveThreshold ? 'Above' : 'To'} {threshold.toFixed(1)}
+                {gap === 0 ? 'At' : score.aboveThreshold ? 'Above' : 'To'} {threshold.toFixed(1)}
               </span>
               <span
                 className={`mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
                   score.aboveThreshold ? 'text-care-700' : 'text-alert-700'
                 }`}
               >
-                {score.aboveThreshold ? '+' : ''}
-                {fmtNumber(gap, 1)}
+                {score.aboveThreshold && gap !== 0 ? '+' : ''}
+                {fmtGap(gap)}
               </span>
               <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">
-                {score.aboveThreshold ? 'pts above' : 'pts needed'}
+                {gap === 0 ? 'neutral' : score.aboveThreshold ? 'pts above' : 'pts needed'}
               </span>
             </div>
             <div className="min-w-0 py-1.5 pl-2.5">
               <span className="block text-[11px] font-medium leading-tight text-ink-600">Payment adj.</span>
               <span
                 className={`mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
-                  score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'
+                  score.paymentAdjustmentPercent === null || score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'
                 }`}
               >
-                {fmtSignedPercent(score.paymentAdjustmentPercent, 2)}
+                {score.paymentAdjustmentPercent === null ? 'CMS scaled' : fmtSignedPercent(score.paymentAdjustmentPercent, 2)}
               </span>
               <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">Medicare Part B</span>
             </div>
@@ -290,7 +290,7 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
                     className={`inline-flex items-center gap-1 ${zeroWeight ? 'opacity-55' : ''}`}
                     title={
                       zeroWeight && seg.key === 'pi' && score.piReweighted
-                        ? 'Reweighted to 0% (small practice without PI data)'
+                        ? 'Reweighted to 0% (small practice without a qualifying PI submission)'
                         : undefined
                     }
                   >

@@ -106,16 +106,16 @@ describe('applyClosures', () => {
     expect(missing.populations).toEqual({ DENOM: 50 })
   })
 
-  it('clamps an out-of-range initial NUMER into [0, eligible] before applying closures', () => {
+  it('preserves invalid source counts and refuses to simulate them', () => {
     const over = applyClosures({ DENOM: 20, NUMER: 35 }, 5, record005)
-    expect(over.populations.NUMER).toBe(20)
+    expect(over.populations.NUMER).toBe(35)
     expect(over.applied).toBe(0)
     expect(over.maxClosures).toBe(0)
 
     const under = applyClosures({ DENOM: 20, NUMER: -4 }, 5, record005)
-    expect(under.populations.NUMER).toBe(5)
-    expect(under.applied).toBe(5)
-    expect(under.maxClosures).toBe(20)
+    expect(under.populations.NUMER).toBe(-4)
+    expect(under.applied).toBe(0)
+    expect(under.maxClosures).toBe(0)
     expect(under.minClosures).toBe(0)
   })
 })
@@ -165,7 +165,7 @@ describe('simulate — at-risk primary care sample', () => {
     expect(sim.baseline.compositeScore).toBeCloseTo(71.7, 6)
     expect(sim.score.qualityRawPoints).toBeCloseTo(50.6, 6)
     expect(sim.score.qualityCategoryScore).toBeCloseTo((50.6 / 60) * 100, 3)
-    expect(sim.score.paymentAdjustmentPercent).toBeCloseTo(0.108, 4)
+    expect(sim.score.paymentAdjustmentPercent).toBeNull()
 
     expect(sim.topSixChanged).toBe(true)
     expect(sim.enteredTopSix).toEqual([key377])
@@ -303,7 +303,7 @@ describe('simulate — high performer and submission blockers samples', () => {
     expect(sim.score.qualityRawPoints).toBe(60)
     expect(sim.score.qualityCategoryScore).toBe(100)
     expect(sim.score.aboveThreshold).toBe(true)
-    expect(sim.score.paymentAdjustmentPercent).toBeCloseTo(1.8, 4)
+    expect(sim.score.paymentAdjustmentPercent).toBeNull()
 
     const topSix = sim.score.measureScores
       .filter((m) => m.inTopSix)
@@ -321,21 +321,19 @@ describe('simulate — high performer and submission blockers samples', () => {
     const { inputs, keyByMeasureId } = inputsForSample('submission-blockers.xml')
     const sim = simulate(inputs, cmsData, {})
 
-    expect(sim.score.compositeScore).toBeCloseTo(59.55, 6)
-    expect(sim.score.qualityRawPoints).toBeCloseTo(19.1, 6)
-    expect(sim.score.paymentAdjustmentPercent).toBeCloseTo(-2.472, 4)
+    expect(sim.score.compositeScore).toBeCloseTo(54.55, 6)
+    expect(sim.score.qualityRawPoints).toBeCloseTo(9.1, 6)
+    expect(sim.score.paymentAdjustmentPercent).toBeCloseTo(-3.272, 4)
 
     const byId = new Map(sim.measures.map((m) => [m.measureId ?? 'unknown', m]))
-    // 134 is clamped to its eligible denominator before scoring, so it silently earns 10 points here;
-    // the validator reports NUMER_EXCEEDS_ELIGIBLE separately.
-    expect(byId.get('134')).toMatchObject({ status: 'scored', points: 10, ratePercent: 100, inTopSix: true, rank: 1 })
+    expect(byId.get('134')).toMatchObject({ status: 'invalid-counts', points: 0, ratePercent: null, inTopSix: false })
     expect(byId.get('236')).toMatchObject({ status: 'below-case-minimum', points: 0 })
     expect(byId.get('236')?.ratePercent).toBeCloseTo(83.3333, 3)
-    expect(byId.get('005')).toMatchObject({ status: 'scored', points: 9.1, inTopSix: true, rank: 2 })
+    expect(byId.get('005')).toMatchObject({ status: 'scored', points: 9.1, inTopSix: true, rank: 1 })
     expect(byId.get('unknown')).toMatchObject({ status: 'unknown-measure', points: 0, inTopSix: false, rank: 4 })
     expect(sim.measures).toHaveLength(4)
     expect(keyByMeasureId.has('unknown')).toBe(true)
-    expect(sim.score.qualityCategoryScore).toBeCloseTo((19.1 / 60) * 100, 3)
+    expect(sim.score.qualityCategoryScore).toBeCloseTo((9.1 / 60) * 100, 3)
   })
 })
 
@@ -444,7 +442,7 @@ describe('rankRoi', () => {
     const roi = rankRoi(inputs, cmsData, {})
     const entry = (id: string) => roi.entries.find((e) => e.measureId === id || e.scoreKey === keyByMeasureId.get(id))!
 
-    expect(entry('134').status).toBe('already-at-max')
+    expect(entry('134').status).toBe('not-scoreable')
     expect(entry('236').status).toBe('below-case-minimum')
     expect(entry('236').maxClosuresRemaining).toBe(3)
     expect(entry('236').reason).toMatch(/below 20/)

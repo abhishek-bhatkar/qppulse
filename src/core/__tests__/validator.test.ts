@@ -84,7 +84,7 @@ function find(
 }
 
 describe('validateQrda — samples', () => {
-  it('passes the at-risk sample with zero blockers and only the completeness question as a warning', () => {
+  it('passes the at-risk sample with completeness and sufficiency warnings', () => {
     const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
     const findings = validateQrda(parsed, cmsData)
     const summary = summarizeFindings(findings)
@@ -133,7 +133,7 @@ describe('validateQrda — samples', () => {
     expect(find(findings, 'pass', 'CASE_MINIMUM_OK', '134')).toBeDefined()
   })
 
-  it('passes the high performer sample with no blockers and no warnings at 100% assumed completeness', () => {
+  it('keeps reporting warnings for the high performer sample', () => {
     const parsed = parseQrda(sampleXml('high-performer.xml'))
     const findings = validateQrda(parsed, cmsData, { completenessPercent: 100 })
     const summary = summarizeFindings(findings)
@@ -354,4 +354,12 @@ describe('supported reporting context', () => {
     const body = org(UUID.m001, { DENOM: 30, NUMER: 20 }).replace('</organizer>', `${directObs('NUMER', 19)}</organizer>`)
     expect(parseValid(body).measures[0].ambiguous).toBe(true)
   })
+})
+
+it('rejects impossible dates, distinguishes invalid NPI checksums and routes SSP PI separately', () => {
+  const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
+  const invalid = validateQrda({ ...parsed, npi: '1234567891', reportingPeriod: { low: '20260230', high: '20261231' } }, cmsData)
+  expect(invalid.map(f => f.code)).toEqual(expect.arrayContaining(['NPI_INVALID', 'REPORTING_PERIOD_FORMAT']))
+  const ssp = validateQrda({ ...parsed, programName: 'SSP_PI_GROUP', measures: [] }, cmsData)
+  expect(ssp.filter(f => f.severity === 'fail').map(f => f.code)).toEqual(['UNSUPPORTED_PROGRAM'])
 })

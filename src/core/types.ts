@@ -37,6 +37,9 @@ export const CMS_2026_TEMPLATE_EXTENSION = '2025-05-01' as const
 
 /** Allowed programName values from the CMS 2026 converter (Program.setOfAliases). */
 export const CMS_PROGRAM_NAMES = [
+  'SSP_PI_GROUP',
+  'SSP_PI_INDIV',
+  'SSP_PI_APMENTITY',
   'MIPS',
   'MIPS_INDIV',
   'MIPS_GROUP',
@@ -261,6 +264,7 @@ export interface ParsedMeasure {
   rawUuid: string
   /** Number of organizer entries found for this UUID. More than 1 can mean multi-stratum. */
   organizerCount: number
+  observations?: Array<{ organizer: number; code: PopulationCode; populationUuid: string | null; raw: string | null }>
   /** Counts from the first organizer (only used when organizerCount === 1). */
   populations: PopulationCounts
   /** All organizer population sets, in document order. */
@@ -371,6 +375,7 @@ export interface ValidationOptions {
   completenessPercent?: number
   /** Optional CMS 2026 PI/IA metadata snapshot for validating PI and IA IDs. */
   piIaData?: PiIaData
+  oneActivityStatus?: boolean
   /** Optional small-practice toggle (affects IA required activity count: 1 vs 2). */
   smallPractice?: boolean
 }
@@ -406,10 +411,13 @@ export interface ScoringOptions {
   costScore: number
   /** Small-practice toggle: 3-point floor, +6 Quality bonus, and auto PI reweighting when PI is omitted. */
   smallPractice: boolean
-  /** True when PI data is submitted in the source file (nullifies small-practice auto PI reweighting). */
+  oneActivityStatus?: boolean
+  /** Explicit scenario assumption of a qualifying PI submission. */
   piSubmitted?: boolean
   /** Explicit user-customized category weights, or null to follow automatic rules. */
   customWeights?: ScoringWeights | null
+  /** Optional reported / all-payer eligible counts keyed by Quality measure ID. */
+  coverage?: Record<string, { reported: number; eligible: number }>
   /** Assumed all-payer data completeness, 0-100 (default 100). */
   completenessPercent: number
   /** Performance threshold (default 75.0). */
@@ -502,7 +510,7 @@ export interface ScoreResult {
   threshold: number
   aboveThreshold: boolean
   gapToThreshold: number
-  paymentAdjustmentPercent: number
+  paymentAdjustmentPercent: number | null
   weightsUsed: ScoringWeights
   weightsNormalized: boolean
   piReweighted: boolean
@@ -532,6 +540,7 @@ export interface IaWhatIfOverrides {
 export type PiMeasureScoreStatus =
   | 'scored'
   | 'attested-yes'
+  | 'reported-no'
   | 'attested-no'
   | 'excluded'
   | 'bonus-earned'
@@ -559,7 +568,11 @@ export interface PiMeasureScoreItem {
   note: string | null
 }
 
+/** Blocked means a known failed input; provisional means eligibility and underlying evidence are unverified. */
+export type CategoryEvidenceStatus = 'blocked' | 'provisional'
+
 export interface PiScoreResult {
+  evidenceStatus: CategoryEvidenceStatus
   sectionPresent: boolean
   rawEarnedPoints: number
   maxPoints: number
@@ -594,6 +607,7 @@ export interface IaMeasureScoreItem {
 }
 
 export interface IaScoreResult {
+  evidenceStatus: CategoryEvidenceStatus
   sectionPresent: boolean
   attestedCount: number
   requiredCount: number

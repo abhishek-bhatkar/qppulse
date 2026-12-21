@@ -7,7 +7,7 @@ import type {
   PiMeasureScoreItem,
   SimulatedMeasure,
 } from '../core/types'
-import { selectionColumnLabel, type ActionPlanInput } from './actionPlan'
+import { planSources, selectionColumnLabel, type ActionPlanInput } from './actionPlan'
 import { DISCLAIMER } from './constants'
 import {
   activeEngagementLabel,
@@ -17,7 +17,7 @@ import {
   piMeasureStatusLabel,
   programNameLabel,
 } from './copy'
-import { fmtComposite, fmtNumber, fmtRate, fmtSignedPercent } from './format'
+import { fmtComposite, fmtGap, fmtNumber, fmtRate, fmtSignedPercent } from './format'
 
 const WORKLIST_HEADERS = [
   'Category',
@@ -163,8 +163,6 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
   const meta = data._meta
   const threshold = score.threshold
   const delta = score.compositeScore - baseline.compositeScore
-  const hasQualityClosures = simulation.measures.some((m) => m.appliedClosures > 0)
-  const whatIfActive = piWhatIfActive || iaWhatIfActive || hasQualityClosures
   const rows: string[] = []
 
   /* --------------------------- Top metadata block -------------------------- */
@@ -189,14 +187,14 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
   rows.push(
     csvRow([
       'Status',
-      `${score.aboveThreshold ? 'Above' : 'Below'} threshold by ${fmtNumber(Math.abs(score.gapToThreshold), 1)} points`,
+      score.gapToThreshold === 0 ? 'At threshold' : `${score.aboveThreshold ? 'Above' : 'Below'} threshold by ${fmtGap(score.gapToThreshold)} points`,
     ]),
   )
   rows.push(
     csvRow([
       'Payment Adj.',
       // CSV keeps ASCII "-" so spreadsheet cells stay parseable.
-      fmtSignedPercent(score.paymentAdjustmentPercent, 2).replaceAll('\u2212', '-'),
+      score.paymentAdjustmentPercent === null ? 'Positive subject to CMS scaling (2028)' : fmtSignedPercent(score.paymentAdjustmentPercent, 2).replaceAll('\u2212', '-'),
     ]),
   )
   rows.push(
@@ -216,7 +214,7 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
   rows.push(
     csvRow([
       'Data Source',
-      whatIfActive ? 'Includes what-if simulations — not official EHR/CMS submission data' : 'Original file',
+      planSources(input),
     ]),
   )
 
@@ -491,7 +489,7 @@ export function buildActionPlanCsv(input: ActionPlanInput): string {
           'What-if simulated',
           '',
           '',
-          'What-if preview only — not in file or CMS JSON export.',
+          'What-if preview only — not in file.',
         ]),
       )
     }

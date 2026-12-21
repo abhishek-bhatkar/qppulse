@@ -10,13 +10,11 @@ import {
   TriangleExclamationPoint,
 } from 'lucide-react'
 import type {
-  EcqmData,
   ParsedQrda,
   Severity,
-  SimulationAdjustment,
   ValidationFinding,
 } from '../core/types'
-import { summarizeFindings } from '../core/validator'
+import { blocksModel, summarizeFindings } from '../core/validator'
 import {
   formatReportingPeriod,
   humanizeFinding,
@@ -29,10 +27,8 @@ import { fmtBytes } from '../lib/format'
 interface PreCheckInspectorProps {
   findings: ValidationFinding[]
   parsed: ParsedQrda
+  demo: boolean
   sourceName: string
-  data: EcqmData
-  adjustments?: SimulationAdjustment
-  hasPiIaWhatIf?: boolean
 }
 
 type FilterKey = 'all' | Severity
@@ -220,6 +216,7 @@ export function PreCheckInspector({
   findings,
   parsed,
   sourceName,
+  demo,
 }: PreCheckInspectorProps) {
   const summary = useMemo(() => summarizeFindings(findings), [findings])
   const [filter, setFilter] = useState<FilterKey>(() =>
@@ -285,7 +282,9 @@ export function PreCheckInspector({
             File checks
           </h2>
           <p className="mt-1.5 max-w-[70ch] text-[12.5px] leading-relaxed text-ink-600 text-pretty">
-            These checks provide diagnostics only and do not establish submission readiness.
+            Local diagnostics only. CMS submission acceptance is unverified.{' '}
+            {demo ? 'This synthetic example fails the CMS 2026 structural checks. Use it only for simulation.'
+              : 'CMS schema and Schematron checks have not run in this browser.'}
           </p>
         </div>
 
@@ -298,7 +297,7 @@ export function PreCheckInspector({
             >
               {summary.fail}
             </span>
-            <span className="stat-note mt-1.5 block">Must fix before upload</span>
+            <span className="stat-note mt-1.5 block">Local blocking issues</span>
           </div>
           <div className="min-w-0 sm:px-4">
             <span className="stat-label block">Review</span>
@@ -318,7 +317,7 @@ export function PreCheckInspector({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-alert-50 px-3.5 py-2.5">
             <p className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-alert-900">
               <CircleX className="h-4 w-4 shrink-0 text-alert-600" aria-hidden="true" />
-              {summary.fail} blocker{summary.fail === 1 ? '' : 's'} must be fixed before uploading to CMS.
+              {summary.fail} blocker{summary.fail === 1 ? '' : 's'} found. Modeling is unavailable.
             </p>
             {filter !== 'fail' ? (
               <button
@@ -331,6 +330,10 @@ export function PreCheckInspector({
               </button>
             ) : null}
           </div>
+        ) : summary.warn > 0 ? (
+          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+            {findings.some(blocksModel) ? 'Modeling unavailable. Review the flagged inputs.' : 'Review the warnings before interpreting this scenario.'}
+          </p>
         ) : (
           <div className="mt-4 flex items-center gap-2 rounded-lg bg-care-50 px-3.5 py-2.5 text-[12px] text-care-900">
             <CircleCheck className="h-4 w-4 shrink-0 text-care-600" aria-hidden="true" />

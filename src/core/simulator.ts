@@ -43,7 +43,7 @@ export function applyClosures(
   const eligible = getEligible(populations)
   const requested = Number.isFinite(deltaRequested) ? Math.trunc(deltaRequested) : 0
 
-  if (typeof numer !== 'number' || !Number.isFinite(numer) || eligible === null || eligible <= 0) {
+  if (typeof numer !== 'number' || !Number.isSafeInteger(numer) || eligible === null || eligible <= 0 || numer < 0 || numer > eligible) {
     return {
       populations: { ...populations },
       requested,
@@ -54,11 +54,10 @@ export function applyClosures(
   }
 
   const isInverse = record?.isInverse ?? false
-  const safeNumer = clamp(Math.trunc(numer), 0, eligible)
-  const maxClosures = isInverse ? safeNumer : eligible - safeNumer
-  const minClosures = isInverse ? safeNumer - eligible : 0 - safeNumer
+  const maxClosures = isInverse ? numer : eligible - numer
+  const minClosures = isInverse ? numer - eligible : 0 - numer
   const applied = clamp(requested, minClosures, maxClosures)
-  const nextNumer = clamp(isInverse ? safeNumer - applied : safeNumer + applied, 0, eligible)
+  const nextNumer = clamp(isInverse ? numer - applied : numer + applied, 0, eligible)
 
   return {
     populations: { ...populations, NUMER: nextNumer },

@@ -37,6 +37,7 @@ import {
   DEFAULT_SCORING_OPTIONS,
   DEFAULT_WEIGHTS,
   resolveEffectiveWeights,
+  validCoverage,
   type ScoringMeasureInput,
 } from './core/scorer'
 import { rankRoi, simulate } from './core/simulator'
@@ -49,8 +50,8 @@ import type {
   ScoringWeights,
   SimulationAdjustment,
 } from './core/types'
-import { summarizeFindings, validateQrda } from './core/validator'
-import { buildActionPlanMarkdown, type ActionPlanInput } from './lib/actionPlan'
+import { blocksModel, isSupportedProgram, summarizeFindings, validateQrda } from './core/validator'
+import { planSources, buildActionPlanMarkdown, type ActionPlanInput } from './lib/actionPlan'
 import { missingInputs, scoreSource, sourceLabels, type EstimateKey, type ScoreSources } from './lib/scoreSources'
 import { SAMPLE_FILES } from './lib/constants'
 import { programNameLabel } from './lib/copy'
@@ -257,6 +258,10 @@ export default function App() {
           sampleRes.text(),
         ])
         if (cancelled || token !== requestRef.current) return
+        if (json._meta.measureYear !== 2026 || !json._meta.commitSha ||
+          (piIaJson && (piIaJson._meta.commitSha !== json._meta.commitSha || piIaJson._meta.measureYear !== 2026))) {
+          throw new Error('The CMS reference snapshots do not match. Reload before scoring.')
+        }
         setData(json)
         setPiIaData(piIaJson)
         setSource({ name: SAMPLE_FILES[0].id, xml })
@@ -468,6 +473,7 @@ export default function App() {
     return scorePi(parsed.piMeasures, piIaData, {
       sectionPresent: parsed.piSectionPresent,
       reportingPeriod: parsed.piReportingPeriod,
+      ehrCertificationId: parsed.ehrCertificationId ?? null,
     })
   }, [parsed, piIaData])
 
@@ -484,6 +490,7 @@ export default function App() {
     return scorePi(piWhatIfApplied.measures, piIaData, {
       sectionPresent: parsed.piSectionPresent,
       reportingPeriod: parsed.piReportingPeriod,
+      ehrCertificationId: parsed.ehrCertificationId ?? null,
     })
   }, [parsed, piIaData, piWhatIfApplied, piBaselineResult])
 
@@ -491,10 +498,11 @@ export default function App() {
     if (!parsed?.ok || !parsed.iaSectionPresent || !piIaData) return null
     return scoreIa(parsed.iaMeasures, piIaData, {
       smallPractice: options.smallPractice,
+      oneActivityStatus: options.oneActivityStatus,
       sectionPresent: parsed.iaSectionPresent,
       reportingPeriod: parsed.iaReportingPeriod,
     })
-  }, [parsed, piIaData, options.smallPractice])
+  }, [parsed, piIaData, options.oneActivityStatus, options.smallPractice])
 
   const iaWhatIfApplied = useMemo(() => {
     if (!parsed?.ok || !parsed.iaSectionPresent) {
@@ -508,13 +516,14 @@ export default function App() {
     if (!iaWhatIfApplied.hasChanges) return iaBaselineResult
     return scoreIa(iaWhatIfApplied.measures, piIaData, {
       smallPractice: options.smallPractice,
+      oneActivityStatus: options.oneActivityStatus,
       sectionPresent: parsed.iaSectionPresent,
       reportingPeriod: parsed.iaReportingPeriod,
       extraAttestedCount: iaWhatIfApplied.extraCount,
     })
-  }, [parsed, piIaData, options.smallPractice, iaWhatIfApplied, iaBaselineResult])
+  }, [parsed, piIaData, options.oneActivityStatus, options.smallPractice, iaWhatIfApplied, iaBaselineResult])
 
-  const piSubmitted = Boolean(parsed?.ok && parsed.piSectionPresent && parsed.piMeasures.length > 0)
+  const piSubmitted = Boolean(options.smallPractice && options.piSubmitted)
 
   const resolvedWeights = useMemo(
     () =>
@@ -560,21 +569,25 @@ export default function App() {
       completenessPercent: options.completenessPercent,
       piIaData: piIaData ?? undefined,
       smallPractice: options.smallPractice,
+      oneActivityStatus: options.oneActivityStatus,
     })
-  }, [data, parsed, options.completenessPercent, options.smallPractice, piIaData])
+  }, [data, parsed, options.oneActivityStatus, options.completenessPercent, options.smallPractice, piIaData])
 
   const findingSummary = useMemo(() => summarizeFindings(findings), [findings])
 
+  const canModel = !!parsed && isSupportedProgram(parsed) && !findings.some(blocksModel)
+  const categoryBlocked = piResult?.evidenceStatus === 'blocked' || iaResult?.evidenceStatus === 'blocked'
   const simulation = useMemo(
-    () => (data ? simulate(inputs, data, adjustments, effectiveOptions) : null),
-    [inputs, data, adjustments, effectiveOptions],
+    () => (data && canModel ? simulate(inputs, data, adjustments, effectiveOptions) : null),
+    [canModel, inputs, data, adjustments, effectiveOptions],
   )
 
   const missing = missingInputs(sources, simulation?.score.weightsUsed ?? resolvedWeights.weights)
   const estimateLabels = { pi: 'PI', ia: 'IA', cost: 'Cost' }
   const estimateValues = { pi: options.piScore, ia: options.iaScore, cost: options.costScore }
   const hasQuality = inputs.length > 0
-  const complete = hasQuality && missing.length === 0
+  const coverageValid = Object.values(options.coverage ?? {}).every(validCoverage)
+  const complete = Boolean(simulation && hasQuality && missing.length === 0 && coverageValid && !categoryBlocked)
   const roi = useMemo(
     () => (data && complete ? rankRoi(inputs, data, adjustments, effectiveOptions) : null),
     [complete, inputs, data, adjustments, effectiveOptions],
@@ -844,6 +857,7 @@ export default function App() {
 
   /* -------------------------------- Render --------------------------------- */
 
+  const printPlan = canExport ? buildPlanInput() : null
   const busy = busySampleId !== null || readingUpload
   const readinessYear = readiness?.nextYear ?? meta?.nextMeasureYear ?? 2027
 
@@ -913,7 +927,7 @@ export default function App() {
           <section className="print-only hidden print:block mb-5 border-b border-ink-300 pb-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h2 className="font-display text-[21px] font-medium tracking-[-0.015em] text-ink-900">
-                QPPulse · 2026 MIPS Summary
+                QPPulse · 2026 hypothetical MIPS scenario
               </h2>
               <p className="break-all font-mono text-[11px] font-semibold text-ink-700">
                 {source.name}
@@ -921,6 +935,7 @@ export default function App() {
             </div>
             <p className="mt-1 text-[11px] text-ink-600">
               Printed {fmtDateTime(printedAt)}
+              {printPlan && <span className="block">{planSources(printPlan)}</span>}
             </p>
             {piWhatIfApplied.hasChanges ||
             iaWhatIfApplied.hasChanges ||
@@ -1180,8 +1195,21 @@ export default function App() {
                       </div>
                     </div>
                   </section>
+                ) : !canModel ? (
+                  <section className="card p-5" role="alert">
+                    <h2 className="card-title">Score unavailable</h2>
+                    <p className="my-2 text-sm">{!isSupportedProgram(parsed)
+                      ? 'This simulator covers 2026 Traditional MIPS individual reporting only.'
+                      : 'Resolve the file or reporting period issues before modeling a score.'}</p>
+                    <button className="btn-primary" onClick={() => setActiveTab('precheck')}>Open File Check</button>
+                  </section>
                 ) : simulation ? (
                   <div className="space-y-2.5">
+                    <details className="text-xs text-ink-600">
+                      <summary className="cursor-pointer font-medium">Individual eCQM scenario · Eligibility and reporting evidence unverified</summary>
+                      <p className="mt-1 max-w-prose">Confirm MIPS participation, special status and exceptions in QPP. This model assumes standard individual reporting unless you change the controls. It excludes specialty sets, claims measures, facility scoring, improvement points and later benchmarks. CMS calculates Cost from claims and attribution.</p>
+                      <p className="mt-1 max-w-prose">Verify all-payer coverage per measure, certified EHR use, active engagement, exclusions and actual activity dates separately. Simulations describe hypothetical counts only.</p>
+                    </details>
                     {parsed.measures.length === 0 ? (
                       <div
                         className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-[12px] text-amber-900"
@@ -1219,7 +1247,9 @@ export default function App() {
                     ) : (
                       <section id="score-summary" tabIndex={-1} className="card scroll-mt-20 p-4" aria-labelledby="composite-heading">
                         <h2 id="composite-heading" className="card-title">MIPS Score · Incomplete</h2>
-                        {hasQuality && (
+                        {categoryBlocked && <p role="alert">Check the PI and IA evidence or reset the simulation.</p>}
+                        {!coverageValid && <p role="alert">Check your reported and eligible counts under Coverage by measure.</p>}
+                        {hasQuality && coverageValid && (
                           <p className="mt-1 text-sm">
                             Quality score <strong>{fmtNumber(simulation.score.qualityCategoryScore, 1)} / 100</strong>
                           </p>
@@ -1460,9 +1490,7 @@ export default function App() {
                     findings={findings}
                     parsed={parsed}
                     sourceName={source.name}
-                    data={data}
-                    adjustments={adjustments}
-                    hasPiIaWhatIf={piWhatIfApplied.hasChanges || iaWhatIfApplied.hasChanges}
+                    demo={activeSampleId !== null}
                   />
                 </Suspense>
               ) : readiness ? (

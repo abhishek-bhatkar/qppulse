@@ -26,7 +26,6 @@ const OUT_FILE = resolve(ROOT, 'public/data/ecqm-compact.json')
 const PI_IA_OUT_FILE = resolve(ROOT, 'public/data/pi-ia-compact.json')
 
 const REPO = 'CMSgov/qpp-measures-data'
-const API_BASE = `https://api.github.com/repos/${REPO}`
 const RAW_BASE = `https://raw.githubusercontent.com/${REPO}`
 
 /** Target + comparison years. 2026 is the latest published benchmark year. */
@@ -316,21 +315,20 @@ function buildPiIaOutput(measures2026, { branch, commitSha }) {
 async function main() {
   console.log(`QPPulse CMS sync — repo ${REPO}`)
 
-  const repoInfo = await fetchJson(API_BASE)
-  const branch = repoInfo?.default_branch || 'develop'
-  const commit = await fetchJson(`${API_BASE}/commits/${branch}`).catch(() => null)
-  const commitSha = commit?.sha ?? null
+  const branch = 'develop'
+  const commitSha = process.env.CMS_REVISION ?? '396bac604090bf0d14244a225fb480410aed6b1b'
+  if (!/^[a-f0-9]{40}$/.test(commitSha)) throw new Error('Expected an immutable CMS Git revision')
 
   const [measures2026, measures2025, measures2027, benchmarks2026, benchmarks2025] = await Promise.all([
-    fetchJson(`${RAW_BASE}/${branch}/measures/${MEASURE_YEAR}/measures-data.json`),
-    fetchJson(`${RAW_BASE}/${branch}/measures/${COMPARISON_YEAR}/measures-data.json`, { optional: true }),
-    fetchJson(`${RAW_BASE}/${branch}/measures/${NEXT_YEAR}/measures-data.json`, { optional: true }),
-    fetchJson(`${RAW_BASE}/${branch}/benchmarks/${MEASURE_YEAR}.json`),
-    fetchJson(`${RAW_BASE}/${branch}/benchmarks/${COMPARISON_YEAR}.json`, { optional: true }),
+    fetchJson(`${RAW_BASE}/${commitSha}/measures/${MEASURE_YEAR}/measures-data.json`),
+    fetchJson(`${RAW_BASE}/${commitSha}/measures/${COMPARISON_YEAR}/measures-data.json`, { optional: true }),
+    fetchJson(`${RAW_BASE}/${commitSha}/measures/${NEXT_YEAR}/measures-data.json`, { optional: true }),
+    fetchJson(`${RAW_BASE}/${commitSha}/benchmarks/${MEASURE_YEAR}.json`),
+    fetchJson(`${RAW_BASE}/${commitSha}/benchmarks/${COMPARISON_YEAR}.json`, { optional: true }),
   ])
 
   // Probe for a next-year benchmark file; record availability honestly.
-  const nextBenchRaw = await fetchText(`${RAW_BASE}/${branch}/benchmarks/${NEXT_YEAR}.json`, { optional: true })
+  const nextBenchRaw = await fetchText(`${RAW_BASE}/${commitSha}/benchmarks/${NEXT_YEAR}.json`, { optional: true })
   const nextBenchmarkAvailable = nextBenchRaw !== null
 
   if (!Array.isArray(measures2026)) throw new Error('Unexpected measures/2026/measures-data.json shape')
@@ -386,7 +384,7 @@ async function main() {
     `Benchmark data years present for EHR: ${benchmarkYears.join(', ')}.`,
     nextBenchmarkAvailable
       ? `benchmarks/${NEXT_YEAR}.json exists and was detected.`
-      : `benchmarks/${NEXT_YEAR}.json does not exist in the repo, and measures/${NEXT_YEAR}/measures-data.json publishes no eMeasureUuid. 2027 deltas are limited to measure-ID/CMS-ID/core-measure metadata.`,
+      : `No benchmark file for ${NEXT_YEAR} in this snapshot. The preview compares measure metadata only.`,
     `Synthetic QRDA-III samples use real eMeasureUuids from this file with a placeholder EHR Certification ID.`,
   ]
 

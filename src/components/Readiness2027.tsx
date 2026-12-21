@@ -129,7 +129,6 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
   const diff = data.yearDiff
   const [filter, setFilter] = useState<ReadinessFilter>('all')
   const cmsFlags = report.flags.filter((f) => f.source === 'cms-data')
-  const policyFlags = report.flags.filter((f) => f.source === 'policy-reminder')
   const presentInSample = report.sampleImpact.filter((s) => s.status === 'present-in-next').length
   const idUpdatesInSample = report.versionChangedInSample.length
   const notListedInSample = report.removedInSample.length
@@ -175,7 +174,7 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
           No {report.nextYear} CMS measure list yet
         </h2>
         <p className="mt-2 max-w-[78ch] text-[12.5px] leading-relaxed text-ink-600">
-          The CMS {report.nextYear} measure list is not available in this snapshot. Check back after CMS publishes the {report.nextYear} quality measures. General policy notes are still shown below.
+          The CMS {report.nextYear} measure list is not available in this snapshot. Check back after CMS publishes the {report.nextYear} quality measures.
         </p>
       </section>
     )
@@ -250,7 +249,7 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
               <span className="stat-note mt-1.5 block">
                 {report.hasNextYearBenchmarks
                   ? 'Next-year benchmark file present'
-                  : `Using ${report.measureYear} PY benchmarks`}
+                  : `Unavailable in snapshot`}
               </span>
             </div>
           </div>
@@ -549,37 +548,6 @@ export function Readiness2027({ report, data }: Readiness2027Props) {
         </div>
       </section>
 
-      {/* Zone 2: General policy reminders (visually distinct muted panel) */}
-      <section
-        aria-labelledby="zone-policy-heading"
-        className="min-w-0 rounded-xl border border-dashed border-ink-300 bg-ink-50/80 p-4 sm:p-5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2
-              id="zone-policy-heading"
-              className="flex flex-wrap items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink-800"
-            >
-              <Info className="h-4 w-4 shrink-0 text-ink-600" aria-hidden="true" />
-              {report.nextYear} CMS policy notes
-            </h2>
-            <p className="mt-0.5 text-[12px] text-ink-600">
-              General reminders, not from the data file
-            </p>
-          </div>
-          <span className="rounded-full bg-ink-100/70 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700">
-            Not from the data file
-          </span>
-        </div>
-        <p className="mt-2 max-w-[82ch] text-[11.5px] leading-relaxed text-ink-600 text-pretty">
-          These notes are general reminders rather than facts from the published data. Verify against the current CMS Final Rule before updating clinical workflows.
-        </p>
-        <ul className="mt-3 divide-y divide-rule-soft border-t border-rule">
-          {policyFlags.map((flag) => (
-            <FlagCard key={flag.code} flag={flag} muted />
-          ))}
-        </ul>
-      </section>
     </div>
   )
 }

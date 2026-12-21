@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import {
   PI_MANDATORY_ATTESTATION_IDS,
+  iaWindowDays,
   activeEngagementLevelFor,
   piExclusionIdFor,
 } from '../core/piIaScorer'
@@ -99,6 +100,7 @@ function piStatusBadgeClass(status: PiMeasureScoreItem['status']): string {
   switch (status) {
     case 'scored':
     case 'attested-yes':
+    case 'reported-no':
     case 'bonus-earned':
       return 'bg-care-50 text-care-800'
     case 'attested-no':
@@ -588,7 +590,7 @@ function MissingPiRow({ measureId, piIaData, onTogglePiAttestation }: MissingPiR
   const isMandatory = MANDATORY_SET.has(measureId)
   const missingNote = isMandatory
     ? 'Missing from file — CMS assigns 0 points to PI if omitted.'
-    : 'Missing from file — attest Yes or claim an exclusion.'
+    : measureId === 'PI_PHCDRR_3' ? 'Report Yes, No or an applicable exclusion for 2026.' : 'Verify engagement and any applicable exclusion.'
   const showTooltip = Boolean(desc || title.length > 42)
 
   return (
@@ -793,7 +795,7 @@ export function PiIaSection({
 
   const hieLabel = piResult ? hiePathwayLabel(piResult.hiePathway) : null
   const piMinDays = piIaData?._meta.piReportingPeriodMinDays ?? 180
-  const iaMinDays = piIaData?._meta.iaReportingPeriodMinDays ?? 90
+  const iaMinDays = iaWindowDays(iaMeasures, piIaData?._meta.iaReportingPeriodMinDays)
   const piRawTotal = piResult
     ? Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints)
     : 0
@@ -827,7 +829,7 @@ export function PiIaSection({
 
       {hasRenderableSection ? (
         <p className="px-1 text-[11px] leading-tight text-ink-500">
-          What-if preview only — does not change your EHR file or CMS JSON export.
+          What-if preview only — does not change your EHR file.
         </p>
       ) : null}
 

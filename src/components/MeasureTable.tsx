@@ -368,7 +368,7 @@ function MeasureRow({
               </span>
               <span
                 className="font-mono text-[11px] font-medium leading-none text-ink-500"
-                title="Patients treated / Eligible patients"
+                title="Numerator cases / Eligible cases"
               >
                 {currentNumer ?? '—'}/{measure.eligible ?? '—'}
               </span>
@@ -513,7 +513,7 @@ function MeasureRow({
               <div className="min-w-0">
                 <div className="flex min-h-8 items-center justify-between gap-2 sm:min-h-6">
                   <label htmlFor={sliderId} className="text-[11px] font-semibold text-ink-700">
-                    {isInverse ? 'Patients to reduce' : 'Patients to close'}
+                    {isInverse ? 'Modeled numerator decrease' : 'Modeled numerator increase'}
                   </label>
                   {sliderValue > 0 ? (
                     <button
@@ -539,7 +539,7 @@ function MeasureRow({
                   }
                   style={{ '--range-pct': `${sliderPct}%` } as CSSProperties}
                   className={`range-input mt-1 min-h-10 w-full sm:min-h-6 ${isBestRoi ? 'accent-care' : 'accent-clinical'}`}
-                  aria-label={`${isInverse ? 'Patients to reduce' : 'Patients to close'} for Measure ${measureRef}`}
+                  aria-label={`${isInverse ? 'Modeled numerator decrease' : 'Modeled numerator increase'} for Measure ${measureRef}`}
                   aria-valuetext={`${sliderValue} of ${maxClosures} patient gaps simulated; ${fmtPoints(measure.points)} points`}
                 />
                 {roiHint ? (

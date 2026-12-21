@@ -269,10 +269,10 @@ describe('buildActionPlanCsv', () => {
     expect(meta.get('Composite Score')).toContain('baseline 81.7')
     expect(meta.get('Threshold')).toBe('75.0')
     expect(meta.get('Status')).toBe('Above threshold by 6.7 points')
-    expect(meta.get('Payment Adj.')).toBe("'+2.41%")
+    expect(meta.get('Payment Adj.')).toBe('Positive subject to CMS scaling (2028)')
     expect(meta.get('Category Weights')).toBe('Quality 30% · PI 25% · IA 15% · Cost 30%')
     expect(meta.get('Small Practice')).toBe('Off')
-    expect(meta.get('Data Source')).toBe('Original file')
+    expect(meta.get('Data Source')).toContain('Cost estimate')
     expect(rows[headerIndex]).toEqual(HEADER)
   })
 
@@ -419,8 +419,8 @@ describe('buildActionPlanCsv', () => {
     const { meta, byCategory, col } = tableParts(csv)
     const pi = byCategory('PI')
 
-    expect(meta.get('Data Source')).toBe(
-      'Includes what-if simulations — not official EHR/CMS submission data',
+    expect(meta.get('Data Source')).toContain(
+      'simulated',
     )
     const row = pi.find((r) => col(r, 'Measure ID') === 'PI_PHCDRR_1_PROD')
     expect(row).toBeDefined()
@@ -440,8 +440,8 @@ describe('buildActionPlanCsv', () => {
     const { meta, byCategory, col } = tableParts(csv)
     const ia = byCategory('IA')
 
-    expect(meta.get('Data Source')).toBe(
-      'Includes what-if simulations — not official EHR/CMS submission data',
+    expect(meta.get('Data Source')).toContain(
+      'simulated',
     )
     const toggled = ia.find((r) => col(r, 'Measure ID') === 'IA_EPA_3')
     expect(toggled).toBeDefined()
@@ -453,7 +453,7 @@ describe('buildActionPlanCsv', () => {
     expect(extra).toBeDefined()
     expect(col(extra!, 'Current Result')).toBe('2 extra simulated activities')
     expect(col(extra!, 'Simulated Change')).toBe('What-if simulated')
-    expect(col(extra!, 'Action / Notes')).toContain('not in file or CMS JSON export')
+    expect(col(extra!, 'Action / Notes')).toContain('not in file')
   })
 
   it('marks Data Source as simulated when Quality gap closures are active without PI/IA what-if', () => {
@@ -471,8 +471,8 @@ describe('buildActionPlanCsv', () => {
 
     const csv = buildActionPlanCsv(input)
     const { meta } = tableParts(csv)
-    expect(meta.get('Data Source')).toBe(
-      'Includes what-if simulations — not official EHR/CMS submission data',
+    expect(meta.get('Data Source')).toContain(
+      'simulated',
     )
   })
 

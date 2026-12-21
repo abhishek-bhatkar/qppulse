@@ -142,7 +142,7 @@ interface ExtractedObservation {
  *  2. CMS nested form: observation (ASSERTION) / value[@code="DENOM"]
  *     -> entryRelationship/observation (MSRAGG) / value/@value
  */
-function extractObservations(organizer: Element, warnings: string[]): ExtractedObservation[] {
+function extractObservations(organizer: Element): ExtractedObservation[] {
   const results: ExtractedObservation[] = []
   const observations = elementsNamed(organizer, 'observation')
   const consumed = new Set<Element>()
@@ -191,15 +191,6 @@ function extractObservations(organizer: Element, warnings: string[]): ExtractedO
         templateIds: extractTemplateIds(obs),
       })
     }
-  }
-
-  // Flag duplicate codes within a single organizer; the caller keeps the last.
-  const seen = new Set<string>()
-  for (const r of results) {
-    if (seen.has(r.code)) {
-      warnings.push(`Duplicate ${r.code} observation in one measure organizer; the last value is used.`)
-    }
-    seen.add(r.code)
   }
 
   return results
@@ -348,6 +339,7 @@ function extractProviderIds(doc: Element): { npi: string | null; tin: string | n
             for (const id of directChildren(entity, 'id')) {
               if (attr(id, 'root')?.trim() !== CMS_TEMPLATE_ROOTS.npiRoot) continue
               const ext = attr(id, 'extension')?.trim()
+              if (attr(id, 'nullFlavor')) continue
               if (ext) {
                 npi = ext
                 break
@@ -359,6 +351,7 @@ function extractProviderIds(doc: Element): { npi: string | null; tin: string | n
               for (const id of directChildren(org, 'id')) {
                 if (attr(id, 'root')?.trim() !== CMS_TEMPLATE_ROOTS.tinRoot) continue
                 const ext = attr(id, 'extension')?.trim()
+                if (attr(id, 'nullFlavor')) continue
                 if (ext) {
                   tin = ext
                   break
@@ -430,7 +423,11 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
     }
 
     const uuid = rawUuid.toUpperCase()
-    const observations = extractObservations(organizer, warnings)
+    const observations = extractObservations(organizer)
+    const organizerIndex = byUuid.get(uuid)?.organizerCount ?? 0
+    const entries = observations.map(({ code, populationUuid, raw }) => ({
+      organizer: organizerIndex, code, populationUuid, raw,
+    }))
 
     const repeatedCodes = new Set<PopulationCode>()
     const seenCodes = new Set<PopulationCode>()
@@ -445,6 +442,7 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
     const organizerNotes: string[] = []
 
     for (const obs of observations) {
+      if (repeatedCodes.has(obs.code)) continue
       if (obs.raw !== null) rawValues[obs.code] = obs.raw
       else organizerNotes.push(`${obs.code} observation has no readable integer value.`)
       if (obs.value !== null) populations[obs.code] = obs.value
@@ -464,6 +462,7 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
     const existing = byUuid.get(uuid)
     if (existing) {
       existing.organizerCount += 1
+      existing.observations?.push(...entries)
       existing.populationSets.push(populations)
       existing.ambiguous = true
       existing.notes.push(
@@ -487,6 +486,7 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
         rawUuid,
         organizerCount: 1,
         populations,
+        observations: entries,
         populationSets: [populations],
         ambiguous: repeatedCodes.size > 0,
         notes: organizerNotes,

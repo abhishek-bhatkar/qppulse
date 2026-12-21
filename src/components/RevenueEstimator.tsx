@@ -38,12 +38,17 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
     if (parsed !== null) onPartBRevenueChange(parsed)
   }
   const adjustment = score.paymentAdjustmentPercent
+  if (adjustment === null) {
+    return (
+      <section className="card p-3" aria-labelledby="revenue-heading">
+        <h2 id="revenue-heading" className="card-title">2028 Medicare payment scenario</h2>
+        <p className="mt-1 text-sm">Above threshold. CMS determines the positive adjustment through budget-neutral scaling.</p>
+        <p className="mt-1 text-xs text-ink-600">Eligibility and the amount cannot be determined from this file.</p>
+      </section>
+    )
+  }
   const annualImpact = (partBRevenue * adjustment) / 100
-  const clamped = Math.max(-9, Math.min(9, adjustment))
-  const position = 50 + (clamped / 9) * 50
-  const barWidth = Math.abs(position - 50)
-  const barScale = Math.min(1, barWidth / 50)
-  const positive = adjustment >= 0
+  const positive = adjustment === 0
 
   return (
     <section
@@ -54,7 +59,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h2 id="revenue-heading" className="card-title">
           <CircleDollarSign className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
-          Medicare payment impact
+          2028 Medicare payment scenario
         </h2>
         <div className="no-print flex items-center gap-1">
           {PRESETS.map((preset) => {
@@ -109,7 +114,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
             htmlFor="part-b-revenue"
             className="block text-[11px] font-medium leading-none text-ink-500"
           >
-            Annual Part B revenue
+            Covered Part B services
           </label>
           <div className="relative mt-0.5 min-w-0">
             <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11.5px] font-semibold text-ink-500">
@@ -129,36 +134,8 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
         </div>
       </div>
 
-      <div className="mt-1">
-        <div className="relative h-1.5 rounded-full bg-ink-100" aria-hidden="true">
-          <div className="absolute left-1/2 top-[-2px] h-2.5 w-px -translate-x-1/2 bg-ink-400" />
-          {barWidth > 0.2 ? (
-            positive ? (
-              <div className="absolute left-1/2 top-0 h-1.5 w-1/2 overflow-hidden">
-                <div
-                  className="bar-segment h-full w-full origin-left rounded-r-full bg-care-600"
-                  style={{ transform: `scaleX(${barScale})` }}
-                />
-              </div>
-            ) : (
-              <div className="absolute left-0 top-0 h-1.5 w-1/2 overflow-hidden">
-                <div
-                  className="bar-segment h-full w-full origin-right rounded-l-full bg-alert-500"
-                  style={{ transform: `scaleX(${barScale})` }}
-                />
-              </div>
-            )
-          ) : null}
-        </div>
-        <div className="mt-0.5 flex justify-between font-mono text-[11px] leading-none text-ink-500 tabular-nums">
-          <span>−9%</span>
-          <span className="font-sans font-medium text-ink-600">0% at {score.threshold.toFixed(1)}</span>
-          <span>+9%</span>
-        </div>
-      </div>
-
       <p className="mt-0.5 text-pretty text-[11px] leading-snug text-ink-500">
-        Estimate only. Actual CMS payment depends on final rules.
+        Hypothetical impact on covered professional services. Eligibility is unverified.
       </p>
     </section>
   )
