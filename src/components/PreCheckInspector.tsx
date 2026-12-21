@@ -6,11 +6,9 @@ import {
   CircleQuestionMark,
   CircleX,
   Copy,
-  Download,
   FileText,
   TriangleExclamationPoint,
 } from 'lucide-react'
-import { buildQppJson } from '../core/qppJson'
 import type {
   EcqmData,
   ParsedQrda,
@@ -222,16 +220,11 @@ export function PreCheckInspector({
   findings,
   parsed,
   sourceName,
-  data,
-  adjustments,
-  hasPiIaWhatIf = false,
 }: PreCheckInspectorProps) {
   const summary = useMemo(() => summarizeFindings(findings), [findings])
   const [filter, setFilter] = useState<FilterKey>(() =>
     summary.fail > 0 ? 'fail' : summary.warn > 0 ? 'warn' : 'all',
   )
-  const [jsonSaved, setJsonSaved] = useState(false)
-  const savedTimerRef = useRef<number | null>(null)
   const autoFilterKeyRef = useRef<string | null>(null)
   const findingsKey = useMemo(() => {
     const signature = findings
@@ -239,11 +232,6 @@ export function PreCheckInspector({
       .join('|')
     return `${sourceName}:${parsed.sourceLength}:${signature}`
   }, [findings, parsed.sourceLength, sourceName])
-  const hasSimulatedChanges = Object.values(adjustments ?? {}).some((value) => value !== 0)
-  const qppExport = useMemo(
-    () => buildQppJson(parsed, data, { adjustments, findings }),
-    [parsed, data, adjustments, findings],
-  )
 
   useEffect(() => {
     if (autoFilterKeyRef.current === findingsKey) {
@@ -252,38 +240,6 @@ export function PreCheckInspector({
     autoFilterKeyRef.current = findingsKey
     setFilter(summary.fail > 0 ? 'fail' : summary.warn > 0 ? 'warn' : 'all')
   }, [findingsKey, summary.fail, summary.warn])
-
-  useEffect(() => {
-    return () => {
-      if (savedTimerRef.current !== null) {
-        window.clearTimeout(savedTimerRef.current)
-      }
-    }
-  }, [])
-
-  function handleDownloadQppJson() {
-    const stem = sourceName.replace(/\.xml$/i, '').replace(/[^a-zA-Z0-9._-]+/g, '-') || 'qppulse'
-    const blob = new Blob([JSON.stringify(qppExport.payload, null, 2)], {
-      type: 'application/json;charset=utf-8',
-    })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${stem}-qpp.json`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-
-    setJsonSaved(true)
-    if (savedTimerRef.current !== null) {
-      window.clearTimeout(savedTimerRef.current)
-    }
-    savedTimerRef.current = window.setTimeout(() => {
-      setJsonSaved(false)
-      savedTimerRef.current = null
-    }, 2000)
-  }
 
   const counts: Record<FilterKey, number> = {
     all: findings.length,
@@ -326,10 +282,10 @@ export function PreCheckInspector({
             id="precheck-heading"
             className="text-pretty font-display text-[26px] font-medium leading-[1.1] tracking-[-0.02em] text-ink-900 sm:text-[30px]"
           >
-            Ready to submit?
+            File checks
           </h2>
           <p className="mt-1.5 max-w-[70ch] text-[12.5px] leading-relaxed text-ink-600 text-pretty">
-            Checks common issues before you upload to CMS.
+            These checks provide diagnostics only and do not establish submission readiness.
           </p>
         </div>
 
@@ -379,7 +335,7 @@ export function PreCheckInspector({
           <div className="mt-4 flex items-center gap-2 rounded-lg bg-care-50 px-3.5 py-2.5 text-[12px] text-care-900">
             <CircleCheck className="h-4 w-4 shrink-0 text-care-600" aria-hidden="true" />
             <span>
-              <strong className="font-semibold">No blocking issues found.</strong>{summary.warn > 0 ? ' Review warnings before uploading.' : ' No warnings to review.'}
+              <strong className="font-semibold">No issues found by these checks.</strong> Submission validation remains unverified.
             </span>
           </div>
         )}
@@ -571,58 +527,10 @@ export function PreCheckInspector({
                 <p className="mt-1 text-[11px] text-ink-600">No template OIDs read.</p>
               )}
             </div>
-            <div className="mt-3 border-t border-rule-soft pt-2.5">
-              <button
-                type="button"
-                onClick={handleDownloadQppJson}
-                disabled={!qppExport.payload.measurementSets.some((s) => s.measurements.length > 0)}
-                className="no-print btn-ghost min-h-6 w-full justify-center py-1.5 text-[11.5px] disabled:opacity-50"
-                title="Download CMS 2026 QPP JSON preview generated locally in your browser"
-              >
-                {jsonSaved ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-care-700" aria-hidden="true" />
-                    <span className="text-care-800">Saved JSON</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    Download CMS JSON
-                  </>
-                )}
-              </button>
-              {hasPiIaWhatIf ? (
-                <p className="mt-1.5 text-[11px] leading-snug text-clinical-700">
-                  Includes original file data only — PI/IA what-if toggles are excluded.
-                </p>
-              ) : null}
-              <p
-                className={`mt-1.5 text-[11px] leading-snug ${
-                  hasSimulatedChanges
-                    ? 'text-amber-800'
-                    : qppExport.isSubmissionReady
-                      ? 'text-care-800'
-                      : 'text-ink-600'
-                }`}
-              >
-                {hasSimulatedChanges
-                  ? 'Includes simulated patient changes (and PI/IA sections when present) — reset gaps for baseline export.'
-                  : qppExport.isSubmissionReady
-                    ? 'CMS 2026 QPP JSON preview (includes PI and IA sections when present) generated in your browser.'
-                    : `Preview only — fix blockers before uploading to CMS${
-                        qppExport.warnings.length > 0
-                          ? ` (${qppExport.warnings.length} warning${qppExport.warnings.length === 1 ? '' : 's'})`
-                          : ''
-                      }${
-                        qppExport.skippedMeasures.length > 0
-                          ? `, ${qppExport.skippedMeasures.length} skipped`
-                          : ''
-                      }. Includes PI and IA sections when present.`}
-              </p>
-            </div>
+            <p className="mt-3 border-t border-rule-soft pt-2.5 text-[11px] text-ink-600">Submission JSON export is unavailable while conversion and CMS validation remain unverified.</p>
           </details>
           <p className="mt-1.5 px-1 text-[11px] text-ink-500">
-            Includes CMS JSON export, vendor IDs, and template versions.
+            Includes vendor IDs and template versions.
           </p>
         </aside>
 

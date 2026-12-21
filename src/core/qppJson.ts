@@ -272,6 +272,10 @@ export function buildQppJson(
   if (parsed.piSectionPresent && parsed.piMeasures.length > 0) {
     const piById = new Map<string, ParsedQrda['piMeasures'][number]>()
     for (const m of parsed.piMeasures) {
+      if (['PI_ONCDIR_1', 'PI_ONCACB_1'].includes(m.measureId.toUpperCase())) {
+        warnings.push(`Removed PI attestation ${m.measureId} omitted; obtain a corrected source record.`)
+        continue
+      }
       if (piById.has(m.measureId)) {
         warnings.push(`Duplicate PI measure ${m.measureId}; using the last reported entry.`)
       }
@@ -375,13 +379,8 @@ export function buildQppJson(
     measurementSets,
   }
 
-  const hasBlockers = (options.findings ?? []).some((f) => f.severity === 'fail')
-  const isSubmissionReady =
-    parsed.ok &&
-    !hasBlockers &&
-    warnings.length === 0 &&
-    skippedMeasures.length === 0 &&
-    measurements.length > 0
+  // No conversion has been verified for submission or reconciliation.
+  const isSubmissionReady = false
 
   return {
     payload,

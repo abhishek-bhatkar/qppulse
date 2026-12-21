@@ -331,6 +331,7 @@ export interface ParsedQrda {
   reportingPeriodSource?: ReportingPeriodSource
   hasReportingParametersAct: boolean
   programName: string | null
+  mvpPresent?: boolean
   ehrCertificationId: string | null
   ehrCertIdOidSource: EhrCertIdOidSource
   npi: string | null

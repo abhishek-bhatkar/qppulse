@@ -432,6 +432,12 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
     const uuid = rawUuid.toUpperCase()
     const observations = extractObservations(organizer, warnings)
 
+    const repeatedCodes = new Set<PopulationCode>()
+    const seenCodes = new Set<PopulationCode>()
+    for (const obs of observations) {
+      if (seenCodes.has(obs.code)) repeatedCodes.add(obs.code)
+      seenCodes.add(obs.code)
+    }
     const populations: PopulationCounts = {}
     const rawValues: Partial<Record<PopulationCode, string>> = {}
     const populationUuids: Partial<Record<PopulationCode, string>> = {}
@@ -448,6 +454,8 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
       if (obs.populationUuid) populationUuids[obs.code] = obs.populationUuid
       mergeTemplateIds(observationTemplateIds, obs.templateIds)
     }
+
+    if (repeatedCodes.size) organizerNotes.push(`Repeated population codes: ${[...repeatedCodes].join(', ')}. Counts are ambiguous.`)
 
     if (observations.length === 0) {
       organizerNotes.push('No population observations (IPOP/IPP/DENOM/NUMER/DENEX/DENEXCEP) found in organizer.')
@@ -480,7 +488,7 @@ function extractMeasures(doc: Element, warnings: string[]): ParsedMeasure[] {
         organizerCount: 1,
         populations,
         populationSets: [populations],
-        ambiguous: false,
+        ambiguous: repeatedCodes.size > 0,
         notes: organizerNotes,
         rawValues,
         populationUuids,
@@ -774,6 +782,7 @@ export function parseQrda(xml: string): ParsedQrda {
       reportingPeriodSource: period.source,
       hasReportingParametersAct: period.hasReportingParametersAct,
       programName,
+      mvpPresent: elementsNamed(root, 'id').some((id) => attr(id, 'root')?.trim() === '2.16.840.1.113883.3.249.5.6') || directChildren(root, 'participant').some((p) => attr(p, 'typeCode')?.trim() === 'TRC'),
       ehrCertificationId: cert.id,
       ehrCertIdOidSource: cert.source,
       npi,

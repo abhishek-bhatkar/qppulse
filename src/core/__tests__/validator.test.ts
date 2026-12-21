@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseQrda } from '../qrdaParser'
 import type { ParsedQrda, Severity, ValidationFinding } from '../types'
-import { summarizeFindings, validateQrda } from '../validator'
+import { isSupportedProgram, summarizeFindings, validateQrda } from '../validator'
 import { cmsData, sampleXml, UUID } from './fixtures'
 
 const XSI = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
@@ -327,5 +327,31 @@ describe('validateQrda — measure-level checks', () => {
     const findings = validateQrda(parsed, cmsData, { completenessPercent: 100 })
     const outcomeCheck = findings.find((f) => f.code === 'QUALITY_OUTCOME_OR_HP_PRESENT')
     expect(outcomeCheck?.severity).toBe('warn')
+  })
+})
+
+
+describe('supported reporting context', () => {
+  it('accepts only a parsed Traditional individual, not MVP or other programs', () => {
+    const xml = validDoc(org(UUID.m001, { DENOM: 30, NUMER: 20 }))
+    expect(isSupportedProgram(parseQrda(xml))).toBe(true)
+    expect(isSupportedProgram(parseQrda(xml.replace('MIPS_INDIV', 'MIPS_GROUP')))).toBe(false)
+    expect(isSupportedProgram(parseQrda(xml.replace('</ClinicalDocument>', '<participant typeCode="TRC"><associatedEntity classCode="PROG"><id root="2.16.840.1.113883.3.249.5.6" extension="M0001"/></associatedEntity></participant></ClinicalDocument>')))).toBe(false)
+  })
+  it('flags wrong year and malformed individual identifiers', () => {
+    const parsed = parseValid(org(UUID.m001, { DENOM: 30, NUMER: 20 }), { low: '20250101', high: '20251231' })
+    const findings = validateQrda({ ...parsed, tin: '12', npi: 'ABC' }, cmsData)
+    expect(findings.map(f => f.code)).toEqual(expect.arrayContaining(['REPORTING_PERIOD_WRONG_YEAR', 'TIN_INVALID', 'NPI_INVALID']))
+  })
+  it('rejects removed PI attestations regardless of value', () => {
+    const parsed = parseValid(org(UUID.m001, { DENOM: 30, NUMER: 20 }))
+    for (const measureId of ['PI_ONCDIR_1', 'PI_ONCACB_1']) {
+      const findings = validateQrda({ ...parsed, piMeasures: [{ measureId, title: null, kind: 'boolean', valueBool: false, organizerTemplateRoot: '', organizerTemplateExtension: null }] }, cmsData)
+      expect(findings.some(f => f.code === 'PI_REMOVED_ATTESTATION' && f.severity === 'fail')).toBe(true)
+    }
+  })
+  it('withholds repeated population codes as ambiguous', () => {
+    const body = org(UUID.m001, { DENOM: 30, NUMER: 20 }).replace('</organizer>', `${directObs('NUMER', 19)}</organizer>`)
+    expect(parseValid(body).measures[0].ambiguous).toBe(true)
   })
 })
