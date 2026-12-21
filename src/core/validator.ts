@@ -16,6 +16,10 @@ const EHR_CERT_RE = /^[A-Za-z0-9]{15}$/
 const DATE_RE = /^\d{8}$/
 const PROGRAM_NAME_SET = new Set<string>(CMS_PROGRAM_NAMES)
 
+export function isSupportedProgram(parsed: ParsedQrda): boolean {
+  return parsed.ok && parsed.programName === 'MIPS_INDIV' && parsed.mvpPresent === false
+}
+
 function measureLabel(measure: ParsedMeasure, record: MeasureRecord | undefined): string {
   if (record) return `${record.measureId} ${record.cmsId ?? ''}`.trim()
   return measure.rawUuid || measure.eMeasureUuid
@@ -200,6 +204,17 @@ export function validateQrda(
     })
   }
 
+  if (!isSupportedProgram(parsed)) {
+    findings.push({ severity: 'fail', code: 'UNSUPPORTED_PROGRAM', title: 'Reporting pathway is unsupported', detail: 'Only Traditional MIPS individual reporting is supported; MVP and other pathways cannot be scored here.', fixHint: 'Use a tool that supports the reporting pathway.' })
+  }
+  if (parsed.programName === 'MIPS_INDIV') {
+    if (!parsed.tin || !/^\d{9}$/.test(parsed.tin)) findings.push({ severity: 'fail', code: 'TIN_INVALID', title: 'TIN is missing or malformed', detail: 'Individual reporting requires a nine-digit TIN.', fixHint: 'Correct the TIN in the source record.' })
+    if (!parsed.npi || !/^\d{10}$/.test(parsed.npi)) findings.push({ severity: 'warn', code: 'NPI_INVALID', title: 'NPI is missing or malformed', detail: 'Individual reporting requires an NPI; CMS recommends ten-digit format and checksum validation.', fixHint: 'Verify the NPI in the source record.' })
+  }
+  for (const m of parsed.piMeasures) {
+    if (['PI_ONCDIR_1', 'PI_ONCACB_1'].includes(m.measureId.toUpperCase())) findings.push({ severity: 'fail', code: 'PI_REMOVED_ATTESTATION', title: 'Removed PI attestation present', detail: `${m.measureId} appears in the PI section. CMS removed this attestation for 2026.`, fixHint: 'Obtain a corrected source record without the removed attestation.' })
+  }
+
   // CMS EHR Certification ID
   const certId = parsed.ehrCertificationId
   if (!certId) {
@@ -259,6 +274,8 @@ export function validateQrda(
       detail: `Found low="${period.low}", high="${period.high}". Expected YYYYMMDD.`,
       fixHint: 'Use YYYYMMDD date values in effectiveTime low and high.',
     })
+  } else if (!period.low.startsWith(String(year)) || !period.high.startsWith(String(year))) {
+    findings.push({ severity: 'fail', code: 'REPORTING_PERIOD_WRONG_YEAR', title: 'Reporting period is outside the data year', detail: `Found ${period.low}–${period.high}; expected ${year}.`, fixHint: 'Use a record for the selected performance year.' })
   } else if (period.low === expectedLow && period.high === expectedHigh) {
     findings.push({
       severity: 'pass',

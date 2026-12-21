@@ -250,7 +250,7 @@ describe('buildQppJson', () => {
     expect(result.payload).toEqual(AT_RISK_OFFICIAL_CMS_QPP_JSON)
     expect(result.warnings).toEqual([])
     expect(result.skippedMeasures).toEqual([])
-    expect(result.isSubmissionReady).toBe(true)
+    expect(result.isSubmissionReady).toBe(false)
   })
 
   it('matches official CMSgov/qpp-conversion-tool output for high-performer.xml', () => {
@@ -261,7 +261,7 @@ describe('buildQppJson', () => {
     expect(result.payload).toEqual(HIGH_PERFORMER_OFFICIAL_CMS_QPP_JSON)
     expect(result.warnings).toEqual([])
     expect(result.skippedMeasures).toEqual([])
-    expect(result.isSubmissionReady).toBe(true)
+    expect(result.isSubmissionReady).toBe(false)
   })
 
   it('applies simulated care-gap closures cleanly without mutating baseline', () => {
@@ -296,7 +296,7 @@ describe('buildQppJson', () => {
     expect(result.payload).toEqual(COMPLETE_WITH_PI_IA_OFFICIAL_CMS_QPP_JSON)
     expect(result.warnings).toEqual([])
     expect(result.skippedMeasures).toEqual([])
-    expect(result.isSubmissionReady).toBe(true)
+    expect(result.isSubmissionReady).toBe(false)
     const iaSet = result.payload.measurementSets.find((s) => s.category === 'ia')
     expect(iaSet).toBeDefined()
     expect(iaSet && 'cehrtId' in iaSet).toBe(false)
