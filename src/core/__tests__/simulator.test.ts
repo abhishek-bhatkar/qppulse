@@ -332,7 +332,7 @@ describe('simulate — high performer and submission blockers samples', () => {
     expect(byId.get('236')).toMatchObject({ status: 'below-case-minimum', points: 0 })
     expect(byId.get('236')?.ratePercent).toBeCloseTo(83.3333, 3)
     expect(byId.get('005')).toMatchObject({ status: 'scored', points: 9.1, inTopSix: true, rank: 2 })
-    expect(byId.get('unknown')).toMatchObject({ status: 'unknown-measure', points: 0, inTopSix: true, rank: 4 })
+    expect(byId.get('unknown')).toMatchObject({ status: 'unknown-measure', points: 0, inTopSix: false, rank: 4 })
     expect(sim.measures).toHaveLength(4)
     expect(keyByMeasureId.has('unknown')).toBe(true)
     expect(sim.score.qualityCategoryScore).toBeCloseTo((19.1 / 60) * 100, 3)

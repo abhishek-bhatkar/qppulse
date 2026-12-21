@@ -255,9 +255,9 @@ describe('getEligible and getRatePercent', () => {
     expect(getRatePercent({ DENOM: 100 })).toBeNull()
   })
 
-  it('clamps the rate to 0..100', () => {
-    expect(getRatePercent({ DENOM: 100, NUMER: 150 })).toBe(100)
-    expect(getRatePercent({ DENOM: 100, NUMER: -5 })).toBe(0)
+  it('rejects impossible rates', () => {
+    expect(getRatePercent({ DENOM: 100, NUMER: 150 })).toBeNull()
+    expect(getRatePercent({ DENOM: 100, NUMER: -5 })).toBeNull()
   })
 })
 
@@ -347,7 +347,7 @@ describe('scoreMeasures — sample logic and statuses', () => {
     expect(standard.status).toBe('no-benchmark')
     expect(standard.points).toBe(0)
     expect(standard.ratePercent).toBe(95)
-    expect(standard.notes.join(' ')).toMatch(/No CMS 2026 EHR benchmark/)
+    expect(standard.notes.join(' ')).toMatch(/No historical CMS 2026 EHR benchmark/)
 
     const small = only(scoreMeasures([input(UUID.m102, { DENOM: 100, NUMER: 95 })], cmsData, { smallPractice: true }))
     expect(small.status).toBe('no-benchmark')
@@ -405,8 +405,8 @@ describe('scoreMeasures — sample logic and statuses', () => {
     expect(zero.points).toBe(0)
 
     const negative = only(scoreMeasures([input(UUID.m005, { DENOM: 10, DENEX: 12, NUMER: 0 })], cmsData))
-    expect(negative.status).toBe('zero-denominator')
-    expect(negative.eligible).toBe(-2)
+    expect(negative.status).toBe('invalid-counts')
+    expect(negative.eligible).toBeNull()
     expect(negative.points).toBe(0)
 
     const small = only(
@@ -445,20 +445,33 @@ describe('scoreMeasures — sample logic and statuses', () => {
     expect(m.notes.join(' ')).toMatch(/Multiple organizers share this UUID/)
   })
 
-  it('clamps impossible NUMER values to a 0-100% rate and notes it', () => {
-    const over = only(scoreMeasures([input(UUID.m005, { DENOM: 100, NUMER: 150 })], cmsData))
-    expect(over.ratePercent).toBe(100)
-    expect(over.points).toBe(10)
-    expect(over.notes.join(' ')).toMatch(/clamped to 100%/)
-
-    const under = only(scoreMeasures([input(UUID.m005, { DENOM: 100, NUMER: -10 })], cmsData))
-    expect(under.ratePercent).toBe(0)
-    expect(under.points).toBe(1)
-    expect(under.notes.join(' ')).toMatch(/clamped to 0%/)
+  it('rejects impossible population counts without awarding points', () => {
+    for (const counts of [
+      { DENOM: 100, NUMER: 150 }, { DENOM: 100, NUMER: -10 },
+      { DENOM: 100, DENEX: -1, NUMER: 1 }, { DENOM: 10, DENEX: 11, NUMER: 0 },
+      { DENOM: 10, NUMER: 1.5 },
+    ]) {
+      const result = scoreMeasures([input(UUID.m005, counts)], cmsData, { smallPractice: true })
+      expect(only(result).status).toBe('invalid-counts')
+      expect(only(result).ratePercent).toBeNull()
+      expect(result.topSixKeys).toEqual([])
+      expect(result.smallPracticeBonus).toBe(0)
+    }
   })
 })
 
 describe('scoreMeasures — top six, composite, and weights', () => {
+  it('counts a repeated measure only once and excludes invalid counts', () => {
+    const result = scoreMeasures([
+      input(UUID.m005, { DENOM: 100, NUMER: 90 }),
+      input(UUID.m005, { DENOM: 100, NUMER: 80 }),
+      input(UUID.m001, { DENOM: 20, NUMER: 21 }),
+    ], cmsData)
+    expect(result.topSixKeys).toHaveLength(1)
+    expect(result.measureScores.filter((m) => m.inTopSix)).toHaveLength(1)
+    expect(result.measureScores[2].status).toBe('invalid-counts')
+  })
+
   it('picks the top six by points with a deterministic measureId tie-break', () => {
     const score = scoreMeasures(
       [

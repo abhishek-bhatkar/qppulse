@@ -280,33 +280,13 @@ export function validateQrda(
   /* --------------------------- Completeness note --------------------------- */
 
   const completenessThreshold = meta.dataCompletenessThreshold
-  if (typeof options.completenessPercent === 'number') {
-    if (options.completenessPercent < completenessThreshold) {
-      findings.push({
-        severity: 'fail',
-        code: 'DATA_COMPLETENESS_LOW',
-        title: 'Data completeness is below threshold',
-        detail: `Assumed completeness ${options.completenessPercent}% is below the ${completenessThreshold}% CMS threshold.`,
-        fixHint: `Report at least ${completenessThreshold}% of the all-payer eligible denominator.`,
-      })
-    } else {
-      findings.push({
-        severity: 'pass',
-        code: 'DATA_COMPLETENESS_OK',
-        title: 'Assumed data completeness meets threshold',
-        detail: `${options.completenessPercent}% is at or above the ${completenessThreshold}% threshold.`,
-        fixHint: 'No action needed.',
-      })
-    }
-  } else {
-    findings.push({
-      severity: 'warn',
-      code: 'COMPLETENESS_UNVERIFIED',
-      title: 'Data completeness cannot be verified from QRDA-III alone',
-      detail: `QRDA-III carries the eCQM denominator, not the total all-payer eligible population. CMS requires at least ${completenessThreshold}% data completeness; this check assumes 100% until you confirm it in your EHR or registry.`,
-      fixHint: 'Compare the reported denominator with the all-payer eligible population before submission.',
-    })
-  }
+  findings.push({
+    severity: 'warn',
+    code: 'COMPLETENESS_UNVERIFIED',
+    title: 'Per-measure data completeness is unverified',
+    detail: `The file does not establish all-payer eligible totals for each measure. CMS requires ${completenessThreshold}% coverage. The global percentage is a modeling assumption, not verification.`,
+    fixHint: 'Compare each reported population with its all-payer eligible population for the full reporting period.',
+  })
 
   /* ------------------------------ Parser notes ------------------------------ */
 
@@ -469,7 +449,7 @@ export function validateQrda(
 
         if (eligible < meta.caseMinimum) {
           findings.push({
-            severity: 'fail',
+            severity: 'warn',
             code: 'CASE_MINIMUM',
             measureId: label,
             title: `Eligible denominator is below the ${meta.caseMinimum}-patient case minimum`,
@@ -496,7 +476,7 @@ export function validateQrda(
         code: 'NO_BENCHMARK',
         measureId: label,
         title: 'No CMS 2026 EHR benchmark for this eCQM',
-        detail: `${label} is in the CMS ${year} eCQM list but has no electronicHealthRecord benchmark in benchmarks/${year}.json. It cannot earn decile points.`,
+        detail: `${label} is in the CMS ${year} eCQM list but has no electronicHealthRecord benchmark in benchmarks/${year}.json. A performance-period benchmark may become available; the estimate is provisional.`,
         fixHint: 'Choose a measure with an EHR benchmark, or rely on the small-practice 3-point floor if eligible.',
       })
     }
@@ -541,6 +521,14 @@ export function validateQrda(
   /* ------------------- Quality Outcome / High-Priority rule ----------------- */
 
   if (parsed.measures.length > 0) {
+    const distinct = new Set(parsed.measures.map((m) => m.eMeasureUuid.toUpperCase()))
+    findings.push({
+      severity: 'warn',
+      code: 'QUALITY_SUFFICIENCY_UNVERIFIED',
+      title: 'Quality reporting sufficiency is unverified',
+      detail: `This file contains ${distinct.size} distinct measure(s). Traditional MIPS generally requires six including an outcome, or a high-priority measure when no outcome is applicable, or a complete specialty set. Other submissions and specialty-set eligibility are not established here.`,
+      fixHint: 'Review the full submission, applicable outcome measures, and specialty-set requirements.',
+    })
     const isMeasureSlotEligible = (measure: ParsedMeasure): boolean => {
       if (measure.ambiguous) return false
       const denom = measure.populations.DENOM
@@ -554,7 +542,7 @@ export function validateQrda(
         return false
       }
       const eligible = denom - (measure.populations.DENEX ?? 0) - (measure.populations.DENEXCEP ?? 0)
-      return eligible > 0
+      return Number.isSafeInteger(denom) && Number.isSafeInteger(numer) && Number.isSafeInteger(measure.populations.DENEX ?? 0) && Number.isSafeInteger(measure.populations.DENEXCEP ?? 0) && denom >= 0 && numer >= 0 && (measure.populations.DENEX ?? 0) >= 0 && (measure.populations.DENEXCEP ?? 0) >= 0 && eligible > 0 && numer <= eligible
     }
     const eligibleKnownRecords = parsed.measures
       .filter(isMeasureSlotEligible)
@@ -576,7 +564,7 @@ export function validateQrda(
         severity: 'pass',
         code: 'QUALITY_OUTCOME_OR_HP_PRESENT',
         title: 'High-Priority measure satisfies the required Quality slot',
-        detail: `No Outcome measure was submitted; ${hpRecord.measureId}${hpRecord.cmsId ? ` ${hpRecord.cmsId}` : ''} satisfies the required slot as a High-Priority fallback.`,
+        detail: `No Outcome measure was submitted; ${hpRecord.measureId}${hpRecord.cmsId ? ` ${hpRecord.cmsId}` : ''} may satisfy the required slot if no outcome measure is applicable.`,
         fixHint: 'No action needed.',
       })
     } else {

@@ -382,7 +382,7 @@ describe('validateQrda — PI, IA, and Outcome/HP checks', () => {
     const summary = summarizeFindings(findings)
 
     expect(summary.fail).toBe(0)
-    expect(summary.warn).toBe(0)
+    expect(summary.warn).toBe(2)
     expect(findings.some((f) => f.code === 'QUALITY_OUTCOME_OR_HP_PRESENT' && f.severity === 'pass')).toBe(true)
     expect(findings.some((f) => f.code === 'PI_SECTION_PRESENT' && f.severity === 'pass')).toBe(true)
     expect(findings.some((f) => f.code === 'PI_REPORTING_PERIOD' && f.severity === 'pass')).toBe(true)
