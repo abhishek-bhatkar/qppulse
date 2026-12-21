@@ -640,6 +640,16 @@ export function validateQrda(
     }
 
     for (const m of parsed.piMeasures) {
+      if (year === 2026 && ['PI_ONCDIR_1', 'PI_ONCACB_1'].includes(m.measureId)) {
+        findings.push({
+          severity: 'fail',
+          code: 'PI_REMOVED_ATTESTATION',
+          measureId: m.measureId,
+          title: 'Removed PI attestation present',
+          detail: `${m.measureId} was removed for 2026; CMS rejects submissions containing it regardless of the answer.`,
+          fixHint: 'Correct the source record to remove this attestation before submission.',
+        })
+      }
       if (m.kind === 'boolean' && m.rawValue !== undefined && m.rawValue !== 'Y' && m.rawValue !== 'N') {
         findings.push({
           severity: 'warn',

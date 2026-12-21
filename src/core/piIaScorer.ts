@@ -563,6 +563,7 @@ export function scorePi(
 
   // Public health required objective: 25 pts all-or-nothing when both non-excluded measures are satisfied.
   const isPhcdrrSatisfied = (baseId: 'PI_PHCDRR_1' | 'PI_PHCDRR_3'): boolean =>
+    (baseId === 'PI_PHCDRR_3' && typeof byId.get(baseId)?.valueBool === 'boolean') ||
     hasTrue(baseId) || hasTrue(`${baseId}_PRE`) || hasTrue(`${baseId}_PROD`)
   const phcdrr1Met = phcdrr1Excluded || isPhcdrrSatisfied('PI_PHCDRR_1')
   const phcdrr3Met = phcdrr3Excluded || isPhcdrrSatisfied('PI_PHCDRR_3')
@@ -855,7 +856,8 @@ export function scorePi(
         (item) =>
           item.measureId === id &&
           !item.isExcluded &&
-          (!requireSatisfied || item.status === 'attested-yes'),
+          (!requireSatisfied || item.status === 'attested-yes' ||
+            (base === 'PI_PHCDRR_3' && item.measureId === base && item.status === 'attested-no')),
       )
       if (row) return row
     }

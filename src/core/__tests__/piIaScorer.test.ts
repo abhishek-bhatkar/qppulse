@@ -581,3 +581,25 @@ describe('Active Engagement helpers & pure PI/IA what-if engine', () => {
     expect(withTwoExtra.notes.some((n) => n.includes('3 extra simulated activities'))).toBe(true)
   })
 })
+
+
+describe('2026 CMS PI update', () => {
+  it('accepts yes or no for electronic case reporting, but not omission or a missing value', () => {
+    const base = completePiSet().filter((m) => m.measureId !== 'PI_PHCDRR_3')
+    const yes = scorePi([...base, piBool('PI_PHCDRR_3', true)], piIaData)
+    const no = scorePi([...base, piBool('PI_PHCDRR_3', false)], piIaData)
+    expect(no.effectiveScore).toBe(yes.effectiveScore)
+    expect(no.items.reduce((sum, item) => sum + item.earnedPoints, 0)).toBe(no.rawEarnedPoints + no.bonusPoints)
+    expect(scorePi(base, piIaData).missingRequiredIds).toContain('PI_PHCDRR_3')
+    expect(scorePi([...base, piBool('PI_PHCDRR_3', null)], piIaData).failedRequiredIds).toContain('PI_PHCDRR_3')
+    expect(scorePi([...base, piBool('PI_PHCDRR_3_EX_1', true)], piIaData).missingRequiredIds).not.toContain('PI_PHCDRR_3')
+  })
+
+  it.each(['PI_ONCDIR_1', 'PI_ONCACB_1'])('blocks removed attestation %s regardless of value', (id) => {
+    const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
+    for (const value of [true, false, null]) {
+      const findings = validateQrda({ ...parsed, piMeasures: [...parsed.piMeasures, piBool(id, value)] }, cmsData, { piIaData })
+      expect(findings).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'PI_REMOVED_ATTESTATION', severity: 'fail', measureId: id })]))
+    }
+  })
+})
