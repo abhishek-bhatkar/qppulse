@@ -91,7 +91,7 @@ describe('validateQrda — samples', () => {
 
     expect(summary.fail).toBe(0)
     expect(summary.blockers).toEqual([])
-    expect(summary.warn).toBe(1)
+    expect(summary.warn).toBe(2)
     expect(find(findings, 'warn', 'COMPLETENESS_UNVERIFIED')).toBeDefined()
     expect(find(findings, 'pass', 'EHR_CERT_ID_PRESENT')).toBeDefined()
     expect(find(findings, 'pass', 'PROGRAM_NAME_PRESENT')).toBeDefined()
@@ -102,21 +102,13 @@ describe('validateQrda — samples', () => {
     expect(find(findings, 'pass', 'CASE_MINIMUM_OK', '005')).toBeDefined()
   })
 
-  it('treats an explicit completeness assumption as pass at 75% or above and fail below 75%', () => {
+  it('does not treat a modeled completeness percentage as evidence', () => {
     const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
-
-    const ok = validateQrda(parsed, cmsData, { completenessPercent: 100 })
-    expect(find(ok, 'pass', 'DATA_COMPLETENESS_OK')).toBeDefined()
-    expect(find(ok, 'warn', 'COMPLETENESS_UNVERIFIED')).toBeUndefined()
-    expect(summarizeFindings(ok).fail).toBe(0)
-    expect(summarizeFindings(ok).warn).toBe(0)
-
-    const edge = validateQrda(parsed, cmsData, { completenessPercent: 75 })
-    expect(find(edge, 'pass', 'DATA_COMPLETENESS_OK')).toBeDefined()
-
-    const low = validateQrda(parsed, cmsData, { completenessPercent: 74 })
-    expect(find(low, 'fail', 'DATA_COMPLETENESS_LOW')).toBeDefined()
-    expect(find(low, 'fail', 'DATA_COMPLETENESS_LOW')?.detail).toContain('74%')
+    for (const completenessPercent of [74.99, 75, 100]) {
+      const findings = validateQrda(parsed, cmsData, { completenessPercent })
+      expect(find(findings, 'warn', 'COMPLETENESS_UNVERIFIED')).toBeDefined()
+      expect(find(findings, 'pass', 'DATA_COMPLETENESS_OK')).toBeUndefined()
+    }
   })
 
   it('finds exactly four blockers in the submission blockers sample', () => {
@@ -124,16 +116,15 @@ describe('validateQrda — samples', () => {
     const findings = validateQrda(parsed, cmsData)
     const summary = summarizeFindings(findings)
 
-    expect(summary.fail).toBe(4)
-    expect(summary.warn).toBe(1)
+    expect(summary.fail).toBe(3)
+    expect(summary.warn).toBe(3)
     expect(summary.blockers.map((b) => b.code)).toEqual([
       'EHR_CERT_ID_MISSING',
       'NUMER_EXCEEDS_ELIGIBLE',
-      'CASE_MINIMUM',
       'UNKNOWN_ECQM',
     ])
     expect(find(findings, 'fail', 'NUMER_EXCEEDS_ELIGIBLE', '134')?.detail).toContain('NUMER 35')
-    expect(find(findings, 'fail', 'CASE_MINIMUM', '236')?.detail).toContain('Eligible = 18')
+    expect(find(findings, 'warn', 'CASE_MINIMUM', '236')?.detail).toContain('Eligible = 18')
     expect(find(findings, 'fail', 'UNKNOWN_ECQM', 'AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE')?.detail).toContain(
       'not in the CMS 2026 eCQM benchmark file',
     )
@@ -148,7 +139,7 @@ describe('validateQrda — samples', () => {
     const summary = summarizeFindings(findings)
 
     expect(summary.fail).toBe(0)
-    expect(summary.warn).toBe(0)
+    expect(summary.warn).toBe(2)
     expect(summary.pass).toBeGreaterThan(10)
     expect(find(findings, 'pass', 'TOPPED_OUT_CAPPED', '130')).toBeDefined()
     expect(find(findings, 'warn', 'NO_BENCHMARK')).toBeUndefined()

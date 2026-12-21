@@ -142,7 +142,9 @@ export function getEligible(populations: PopulationCounts): number | null {
   if (typeof DENOM !== 'number' || !Number.isFinite(DENOM)) return null
   const denex = populations.DENEX ?? 0
   const denexcep = populations.DENEXCEP ?? 0
-  return DENOM - denex - denexcep
+  if (![DENOM, denex, denexcep].every((n) => Number.isSafeInteger(n) && n >= 0)) return null
+  const eligible = DENOM - denex - denexcep
+  return eligible < 0 ? null : eligible
 }
 
 export function getRatePercent(populations: PopulationCounts): number | null {
@@ -151,7 +153,8 @@ export function getRatePercent(populations: PopulationCounts): number | null {
   if (eligible === null || eligible <= 0 || typeof numer !== 'number' || !Number.isFinite(numer)) {
     return null
   }
-  return clamp((numer / eligible) * 100, 0, 100)
+  if (!Number.isSafeInteger(numer) || numer < 0 || numer > eligible) return null
+  return (numer / eligible) * 100
 }
 
 export function percentileAnchors(percentiles: PercentileMap | null): Array<{ p: number; key: number }> {
@@ -378,9 +381,6 @@ function buildMeasureScore(
   }
 
   const { DENOM, NUMER } = input.populations
-  const denex = input.populations.DENEX ?? 0
-  const denexcep = input.populations.DENEXCEP ?? 0
-
   if (
     typeof DENOM !== 'number' ||
     !Number.isFinite(DENOM) ||
@@ -394,7 +394,10 @@ function buildMeasureScore(
     }
   }
 
-  const eligible = DENOM - denex - denexcep
+  const eligible = getEligible(input.populations)
+  if (eligible === null || !Number.isSafeInteger(NUMER) || NUMER < 0 || NUMER > eligible) {
+    return { ...base, status: 'invalid-counts', notes: ['Population counts must be nonnegative whole numbers, and NUMER cannot exceed the eligible denominator.'] }
+  }
   const notes = [...base.notes]
 
   if (eligible <= 0) {
@@ -408,10 +411,7 @@ function buildMeasureScore(
     }
   }
 
-  const rawRate = (NUMER / eligible) * 100
-  const ratePercent = clamp(rawRate, 0, 100)
-  if (rawRate > 100) notes.push('NUMER exceeded the eligible denominator; the rate was clamped to 100% for scoring.')
-  if (rawRate < 0) notes.push('NUMER was negative; the rate was clamped to 0% for scoring.')
+  const ratePercent = (NUMER / eligible) * 100
 
   const withRate: MeasureScore = { ...base, eligible, numerator: NUMER, ratePercent, notes }
 
@@ -461,7 +461,7 @@ function buildMeasureScore(
       points: floor,
       notes: [
         ...notes,
-        `No CMS ${meta.measureYear} EHR benchmark exists for this eCQM. ${floorNote}`,
+        `No historical CMS ${meta.measureYear} EHR benchmark is available; a performance-period benchmark may later be established. This estimate is provisional. ${floorNote}`,
       ],
     }
   }
@@ -538,7 +538,14 @@ export function scoreMeasures(
   // 3. If neither is present (and at least one measure was submitted), at most
   //    5 measures count and the missing required slot scores 0 (denominator stays 60).
   const indexed = scores.map((score, index) => ({ score, index }))
-  const pureOrder = [...indexed].sort(compareMeasureEntries)
+  const seen = new Set<string>()
+  const pureOrder = [...indexed].sort(compareMeasureEntries).filter(({ score }) => {
+    if (['invalid-counts', 'zero-denominator', 'ambiguous-multi-strata', 'unknown-measure'].includes(score.status)) return false
+    const id = score.measureId ?? score.uuid.toUpperCase()
+    if (seen.has(id)) return false
+    seen.add(id)
+    return true
+  })
   const pureTopSixKeys = new Set(pureOrder.slice(0, TOP_MEASURE_COUNT).map((entry) => entry.score.scoreKey))
 
   const isSlotEligible = (score: MeasureScore): boolean =>
@@ -581,7 +588,7 @@ export function scoreMeasures(
     : pureOrder.slice(0, maxCounted)
 
   const countedKeys = new Set(countedEntries.map((entry) => entry.score.scoreKey))
-  const extraEntries = pureOrder.filter((entry) => !countedKeys.has(entry.score.scoreKey))
+  const extraEntries = indexed.filter((entry) => !countedKeys.has(entry.score.scoreKey)).sort(compareMeasureEntries)
 
   const displacedByRequirementKeys =
     requiredEntry && !pureTopSixKeys.has(requiredEntry.score.scoreKey)
@@ -661,7 +668,7 @@ export function scoreMeasures(
     finalScores.filter((s) => s.inTopSix).reduce((sum, s) => sum + s.points, 0),
     4,
   )
-  const smallPracticeBonus = smallPractice && scores.length > 0 ? SMALL_PRACTICE_QUALITY_BONUS : 0
+  const smallPracticeBonus = smallPractice && countedEntries.length > 0 ? SMALL_PRACTICE_QUALITY_BONUS : 0
   const qualityTotalWithBonus = Math.min(
     QUALITY_WEIGHT_MAX_POINTS,
     roundTo(qualityRaw + smallPracticeBonus, 4),
