@@ -37,6 +37,7 @@ import {
   DEFAULT_SCORING_OPTIONS,
   DEFAULT_WEIGHTS,
   resolveEffectiveWeights,
+  scoreMeasures,
   validCoverage,
   type ScoringMeasureInput,
 } from './core/scorer'
@@ -74,23 +75,17 @@ const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 const DEFAULT_PART_B_REVENUE = 500_000
 const UNDO_WINDOW_MS = 5000
 
-type ResetSnapshot =
-  | {
-      kind: 'simulation'
-      label: string
-      adjustments: SimulationAdjustment
-    }
-  | {
-      kind: 'scenario'
-      label: string
-      estimatesAdded: EstimateKey[]
-      options: ScoringOptions
-      customWeights: ScoringWeights | null
-      piManualOverride: number | null
-      iaManualOverride: number | null
-      piWhatIf: PiWhatIfOverrides
-      iaWhatIf: IaWhatIfOverrides
-    }
+interface ResetSnapshot {
+  label: string
+  simulation?: { adjustments: SimulationAdjustment; partBRevenue: number }
+  estimatesAdded: EstimateKey[]
+  options: ScoringOptions
+  customWeights: ScoringWeights | null
+  piManualOverride: number | null
+  iaManualOverride: number | null
+  piWhatIf: PiWhatIfOverrides
+  iaWhatIf: IaWhatIfOverrides
+}
 
 function defaultOptions(): ScoringOptions {
   return { ...DEFAULT_SCORING_OPTIONS, weights: { ...DEFAULT_WEIGHTS } }
@@ -131,8 +126,8 @@ function scrollToSection(id: string) {
 }
 
 const TABS: Array<{ id: TabId; label: string; shortLabel: string; icon: typeof ChartBar }> = [
-  { id: 'overview', label: 'Score & Simulator', shortLabel: 'Score', icon: ChartBar },
-  { id: 'precheck', label: 'File Check', shortLabel: 'Check', icon: FileSearch },
+  { id: 'precheck', label: 'File Analysis', shortLabel: 'Analysis', icon: FileSearch },
+  { id: 'overview', label: 'Score Simulator', shortLabel: 'Simulator', icon: ChartBar },
   { id: 'readiness', label: '2027 Preview', shortLabel: '2027', icon: GitCompareArrows },
 ]
 
@@ -326,18 +321,8 @@ export default function App() {
     }, UNDO_WINDOW_MS)
   }, [])
 
-  const captureSimulationReset = useCallback(
-    (): ResetSnapshot => ({
-      kind: 'simulation',
-      label: 'Simulation reset',
-      adjustments,
-    }),
-    [adjustments],
-  )
-
   const captureScenarioReset = useCallback(
     (): ResetSnapshot => ({
-      kind: 'scenario',
       label: 'Scoring assumptions reset',
       estimatesAdded,
       options,
@@ -378,6 +363,7 @@ export default function App() {
         setSource({ name: sampleId, xml })
         setActiveSampleId(sampleId)
         resetForSource()
+        setActiveTab('overview')
       } catch (err) {
         if (token !== requestRef.current) return
         setUploadError(err instanceof Error ? err.message : 'Could not load that sample.')
@@ -411,6 +397,7 @@ export default function App() {
         setSource({ name: file.name, xml })
         setActiveSampleId(null)
         resetForSource()
+        setActiveTab('precheck')
       } catch (err) {
         if (token !== requestRef.current) return
         setUploadError(
@@ -499,12 +486,12 @@ export default function App() {
   const iaBaselineResult = useMemo(() => {
     if (!parsed?.ok || !parsed.iaSectionPresent || !piIaData) return null
     return scoreIa(parsed.iaMeasures, piIaData, {
-      smallPractice: options.smallPractice,
-      oneActivityStatus: options.oneActivityStatus,
+      smallPractice: DEFAULT_SCORING_OPTIONS.smallPractice,
+      oneActivityStatus: DEFAULT_SCORING_OPTIONS.oneActivityStatus,
       sectionPresent: parsed.iaSectionPresent,
       reportingPeriod: parsed.iaReportingPeriod,
     })
-  }, [parsed, piIaData, options.oneActivityStatus, options.smallPractice])
+  }, [parsed, piIaData])
 
   const iaWhatIfApplied = useMemo(() => {
     if (!parsed?.ok || !parsed.iaSectionPresent) {
@@ -515,7 +502,6 @@ export default function App() {
 
   const iaResult = useMemo(() => {
     if (!parsed?.ok || !parsed.iaSectionPresent || !piIaData) return null
-    if (!iaWhatIfApplied.hasChanges) return iaBaselineResult
     return scoreIa(iaWhatIfApplied.measures, piIaData, {
       smallPractice: options.smallPractice,
       oneActivityStatus: options.oneActivityStatus,
@@ -523,7 +509,7 @@ export default function App() {
       reportingPeriod: parsed.iaReportingPeriod,
       extraAttestedCount: iaWhatIfApplied.extraCount,
     })
-  }, [parsed, piIaData, options.oneActivityStatus, options.smallPractice, iaWhatIfApplied, iaBaselineResult])
+  }, [parsed, piIaData, options.oneActivityStatus, options.smallPractice, iaWhatIfApplied])
 
   const piSubmitted = Boolean(options.smallPractice && options.piSubmitted)
 
@@ -568,25 +554,40 @@ export default function App() {
   const findings = useMemo(() => {
     if (!data || !parsed) return []
     return validateQrda(parsed, data, {
-      completenessPercent: options.completenessPercent,
+      completenessPercent: DEFAULT_SCORING_OPTIONS.completenessPercent,
       piIaData: piIaData ?? undefined,
-      smallPractice: options.smallPractice,
-      oneActivityStatus: options.oneActivityStatus,
+      smallPractice: DEFAULT_SCORING_OPTIONS.smallPractice,
+      oneActivityStatus: DEFAULT_SCORING_OPTIONS.oneActivityStatus,
     })
-  }, [data, parsed, options.oneActivityStatus, options.completenessPercent, options.smallPractice, piIaData])
+  }, [data, parsed, piIaData])
 
   const findingSummary = useMemo(() => summarizeFindings(findings), [findings])
 
   const canModel = !!parsed && isSupportedProgram(parsed) && !findings.some(blocksModel)
-  const categoryBlocked = piResult?.evidenceStatus === 'blocked' || iaResult?.evidenceStatus === 'blocked'
+  const categoryBlocked = [piBaselineResult, iaBaselineResult, piResult, iaResult].some(
+    (result) => result?.evidenceStatus === 'blocked',
+  )
+  const originalBaseline = useMemo(() => {
+    if (!data || !canModel) return null
+    const defaults = defaultOptions()
+    return scoreMeasures(inputs, data, {
+      ...defaults,
+      piScore: piBaselineResult?.effectiveScore ?? defaults.piScore,
+      iaScore: iaBaselineResult?.score ?? defaults.iaScore,
+    })
+  }, [data, canModel, inputs, piBaselineResult, iaBaselineResult])
   const simulation = useMemo(
-    () => (data && canModel ? simulate(inputs, data, adjustments, effectiveOptions) : null),
-    [canModel, inputs, data, adjustments, effectiveOptions],
+    () => (data && originalBaseline ? simulate(inputs, data, adjustments, effectiveOptions, originalBaseline) : null),
+    [inputs, data, adjustments, effectiveOptions, originalBaseline],
   )
 
-  const missing = missingInputs(sources, simulation?.score.weightsUsed ?? resolvedWeights.weights)
+  const missing = missingInputs(sources, DEFAULT_WEIGHTS)
   const estimateLabels = { pi: 'PI', ia: 'IA', cost: 'Cost' }
-  const estimateValues = { pi: options.piScore, ia: options.iaScore, cost: options.costScore }
+  const estimateValues = {
+    pi: DEFAULT_SCORING_OPTIONS.piScore,
+    ia: DEFAULT_SCORING_OPTIONS.iaScore,
+    cost: DEFAULT_SCORING_OPTIONS.costScore,
+  }
   const hasQuality = inputs.length > 0
   const coverageValid = Object.values(options.coverage ?? {}).every(validCoverage)
   const complete = Boolean(simulation && hasQuality && missing.length === 0 && coverageValid && !categoryBlocked)
@@ -626,8 +627,7 @@ export default function App() {
     return { topSixMeasures: topSix, excludedMeasures: excluded }
   }, [simulation])
 
-  const firstEditable = topSixMeasures.find((measure) => measure.measureId)
-    ?? excludedMeasures.find((measure) => measure.measureId)
+  const firstEditable = originalBaseline?.measureScores.find((measure) => measure.measureId)
 
   function showTab(tab: TabId, coverageKey: string | null = null) {
     setFocusCoverageKey(coverageKey)
@@ -663,11 +663,6 @@ export default function App() {
     const extra = Math.trunc(additionalClosures)
     setAdjustments((prev) => ({ ...prev, [scoreKey]: (prev[scoreKey] ?? 0) + extra }))
   }, [])
-
-  const handleResetAdjustments = useCallback(() => {
-    showUndo(captureSimulationReset())
-    setAdjustments({})
-  }, [captureSimulationReset, showUndo])
 
   const handleHighlightMeasure = useCallback((scoreKey: string | null) => {
     setHighlightedMeasure(scoreKey)
@@ -768,30 +763,36 @@ export default function App() {
     setIaManualOverride(null)
   }, [])
 
-  const handleResetScenario = useCallback(() => {
-    showUndo(captureScenarioReset())
-    setEstimatesAdded([])
+  function resetScenario(includeSimulation: boolean) {
+    const snapshot = captureScenarioReset()
+    if (includeSimulation) {
+      snapshot.label = 'Simulation reset'
+      snapshot.simulation = { adjustments, partBRevenue }
+      setAdjustments({})
+      setPartBRevenue(DEFAULT_PART_B_REVENUE)
+    }
+    showUndo(snapshot)
     setOptions(defaultOptions())
     setCustomWeights(null)
     setPiManualOverride(null)
     setIaManualOverride(null)
     setPiWhatIf(emptyPiWhatIf())
     setIaWhatIf(emptyIaWhatIf())
-  }, [captureScenarioReset, showUndo])
+  }
 
   const handleUndoReset = useCallback(() => {
     if (!undoSnapshot) return
-    if (undoSnapshot.kind === 'simulation') {
-      setAdjustments(undoSnapshot.adjustments)
-    } else {
-      setEstimatesAdded(undoSnapshot.estimatesAdded)
-      setOptions(undoSnapshot.options)
-      setCustomWeights(undoSnapshot.customWeights)
-      setPiManualOverride(undoSnapshot.piManualOverride)
-      setIaManualOverride(undoSnapshot.iaManualOverride)
-      setPiWhatIf(undoSnapshot.piWhatIf)
-      setIaWhatIf(undoSnapshot.iaWhatIf)
+    if (undoSnapshot.simulation) {
+      setAdjustments(undoSnapshot.simulation.adjustments)
+      setPartBRevenue(undoSnapshot.simulation.partBRevenue)
     }
+    setEstimatesAdded(undoSnapshot.estimatesAdded)
+    setOptions(undoSnapshot.options)
+    setCustomWeights(undoSnapshot.customWeights)
+    setPiManualOverride(undoSnapshot.piManualOverride)
+    setIaManualOverride(undoSnapshot.iaManualOverride)
+    setPiWhatIf(undoSnapshot.piWhatIf)
+    setIaWhatIf(undoSnapshot.iaWhatIf)
     dismissUndo()
   }, [undoSnapshot, dismissUndo])
 
@@ -934,18 +935,18 @@ export default function App() {
                 />
               </>
             ) : null}
-            <ExportMenu
+            {activeTab === 'overview' && <ExportMenu
               canExport={canExport}
               onExportCsv={handleExportCsv}
               onExportMarkdown={handleExportMarkdown}
               onPrint={handlePrint}
-            />
+            />}
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-2.5 px-4 pt-2.5 pb-6 sm:px-6 lg:px-10">
-        {source ? (
+        {source && activeTab === 'overview' ? (
           <section className="print-only hidden print:block mb-5 border-b border-ink-300 pb-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h2 className="font-display text-[21px] font-medium tracking-[-0.015em] text-ink-900">
@@ -1132,7 +1133,7 @@ export default function App() {
 
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-600">
                 {activeSampleId !== null ? (
-                  <span className="text-[12px] font-medium text-ink-600 sm:hidden">Sample: {SAMPLE_FILES.find((sample) => sample.id === activeSampleId)?.label}</span>
+                  <span className="text-[12px] font-medium text-ink-600">Demo sample: {SAMPLE_FILES.find((sample) => sample.id === activeSampleId)?.label}</span>
                 ) : (
                   <>
                     <span
@@ -1203,7 +1204,7 @@ export default function App() {
                             onClick={() => showTab('precheck')}
                           >
                             <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            Open File Check
+                            Open File Analysis
                           </button>
                           <button
                             type="button"
@@ -1223,12 +1224,18 @@ export default function App() {
                     <p className="my-2 text-sm">{!isSupportedProgram(parsed)
                       ? 'This simulator covers 2026 Traditional MIPS individual reporting only.'
                       : 'Resolve the file or reporting period issues before modeling a score.'}</p>
-                    <button className="btn-primary" onClick={() => showTab('precheck')}>Open File Check</button>
+                    <button className="btn-primary" onClick={() => showTab('precheck')}>Open File Analysis</button>
                   </section>
                 ) : simulation ? (
                   <div className="space-y-2.5">
                     <details className="text-xs text-ink-600">
-                      <summary className="cursor-pointer font-medium">Individual eCQM scenario · Eligibility and reporting evidence unverified</summary>
+                      <summary className="cursor-pointer font-medium">Baseline assumptions and reporting limits</summary>
+                      <p className="mt-1 max-w-prose">
+                        The baseline uses original counts, standard weights and {DEFAULT_SCORING_OPTIONS.completenessPercent}% assumed coverage.
+                        {' '}Starting values include {piBaselineResult ? 'reported PI' : `estimated PI ${estimateValues.pi}%`},
+                        {' '}{iaBaselineResult ? 'reported IA' : `estimated IA ${estimateValues.ia}%`} and estimated Cost {estimateValues.cost}%.
+                        {' '}Only the projection changes when you edit a scenario.
+                      </p>
                       <p className="mt-1 max-w-prose">Confirm MIPS participation, special status and exceptions in QPP. This model assumes standard individual reporting unless you change the controls. It excludes specialty sets, claims measures, facility scoring, improvement points and later benchmarks. CMS calculates Cost from claims and attribution.</p>
                       <p className="mt-1 max-w-prose">Verify all-payer coverage per measure, certified EHR use, active engagement, exclusions and actual activity dates separately. Simulations describe hypothetical counts only.</p>
                     </details>
@@ -1300,8 +1307,8 @@ export default function App() {
                               Add estimates
                             </button>
                             <span className="text-xs text-ink-600">
-                              Suggested starting values are {missing.map((key) => `${estimateLabels[key]} ${estimateValues[key]}%`).join(', ')}.
-                              {' '}Adjust under Scoring assumptions.
+                              The fixed baseline uses {missing.map((key) => `${estimateLabels[key]} ${estimateValues[key]}%`).join(', ')}.
+                              {' '}Edit the projection under Scoring assumptions.
                             </span>
                           </div>
                         )}
@@ -1406,8 +1413,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     className="btn-ghost min-h-6 px-2 py-0.5 text-[11px]"
-                                    onClick={handleResetAdjustments}
-                                    disabled={Object.keys(adjustments).length === 0}
+                                    onClick={() => resetScenario(true)}
                                   >
                                     <RotateCcw className="h-3 w-3" aria-hidden="true" />
                                     Reset simulation
@@ -1502,7 +1508,7 @@ export default function App() {
                             onResetPiWhatIf={handleResetPiWhatIf}
                             onResetIaWhatIf={handleResetIaWhatIf}
                             onResetWeights={handleResetWeights}
-                            onReset={handleResetScenario}
+                            onReset={() => resetScenario(false)}
                           />
                         </div>
                       </aside>
@@ -1513,9 +1519,13 @@ export default function App() {
                 <Suspense fallback={<TabPanelSkeleton />}>
                   <PreCheckInspector
                     findings={findings}
+                    data={data}
+                    reference={piIaData}
+                    onExport={(report) => downloadTextFile(report, 'text/plain;charset=utf-8', `qppulse-file-analysis-${exportStamp()}.txt`)}
                     parsed={parsed}
                     sourceName={source.name}
                     demo={activeSampleId !== null}
+                    onSimulate={canModel && hasQuality ? () => showTab('overview') : undefined}
                     onReviewCompleteness={firstEditable ? () => showTab('overview', firstEditable.scoreKey) : undefined}
                   />
                 </Suspense>
@@ -1540,7 +1550,7 @@ export default function App() {
         )}
       </main>
 
-      {undoSnapshot ? (
+      {undoSnapshot && activeTab === 'overview' ? (
         <div
           role="status"
           aria-live="polite"

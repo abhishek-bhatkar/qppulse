@@ -10,6 +10,8 @@ import {
   TriangleExclamationPoint,
 } from 'lucide-react'
 import type {
+  EcqmData,
+  PiIaData,
   ParsedQrda,
   Severity,
   ValidationFinding,
@@ -22,6 +24,7 @@ import {
   humanizeTechnicalDetail,
   programNameLabel,
 } from '../lib/copy'
+import { reportedSections, fileAnalysisText } from '../lib/fileAnalysis'
 import { fmtBytes } from '../lib/format'
 
 interface PreCheckInspectorProps {
@@ -30,6 +33,10 @@ interface PreCheckInspectorProps {
   demo: boolean
   sourceName: string
   onReviewCompleteness?: () => void
+  data: EcqmData
+  reference: PiIaData | null
+  onSimulate?: () => void
+  onExport: (report: string) => void
 }
 
 type FilterKey = 'all' | Severity
@@ -228,7 +235,12 @@ export function PreCheckInspector({
   sourceName,
   demo,
   onReviewCompleteness,
+  data,
+  reference,
+  onSimulate,
+  onExport,
 }: PreCheckInspectorProps) {
+  const sections = useMemo(() => reportedSections(parsed, data, reference), [parsed, data, reference])
   const summary = useMemo(() => summarizeFindings(findings), [findings])
   const [filter, setFilter] = useState<FilterKey>(() =>
     summary.fail > 0 ? 'fail' : summary.warn > 0 ? 'warn' : 'all',
@@ -288,8 +300,12 @@ export function PreCheckInspector({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="precheck-heading" className="font-display text-[22px] leading-tight text-ink-900">
-              File checks
+              File Analysis
             </h2>
+            <div className="no-print mt-3 flex flex-wrap gap-2">
+              {onSimulate && <button type="button" className="btn-primary" onClick={onSimulate}>Simulate improvements</button>}
+              <button type="button" className="btn-ghost" onClick={() => onExport(fileAnalysisText(parsed, sections, findings, demo))}>Export file analysis</button>
+            </div>
             <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-600">
               <div>
                 <dt>CMS structural validation</dt>
@@ -373,6 +389,30 @@ export function PreCheckInspector({
           </div>
         )}
       </section>
+
+      {parsed.ok && (
+        <section className="card min-w-0 p-4" aria-label="Reported file values">
+          <h2 className="card-title">Reported values</h2>
+          <p className="mt-1 text-xs text-ink-600">
+            Quality rates use counts after exclusions. Data completeness is unverified. Cost is unavailable from XML.
+          </p>
+          {sections.map(({ title, rows }) => (
+            <div key={title} className="mt-3">
+              <h3 className="rounded bg-ink-50 px-2 py-1 text-xs font-semibold">
+                {title} <span className="ml-1 text-ink-600">{rows.length || '· Not provided'}</span>
+              </h3>
+              <dl className="divide-y divide-rule-soft text-xs">
+                {rows.map(({ label, value }, index) => (
+                  <div key={index} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-2 py-2">
+                    <dt className="min-w-0 flex-1 basis-72 font-medium [overflow-wrap:anywhere]">{label}</dt>
+                    <dd className="text-ink-600 tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:items-start print:grid-cols-1">
         <aside

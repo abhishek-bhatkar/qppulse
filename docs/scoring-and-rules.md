@@ -6,10 +6,10 @@ Decision-support demo using real public CMS 2026 data, not a CMS-certified scori
 
 ## UI Surface & Navigation
 
-- **`Score & Simulator`:** composite gauge, baseline vs simulated score, payment adjustment, raw Quality points, gap to threshold, **Highest-ROI Opportunity** pill (one-click apply), scenario controls, category chart, measure cards, PI/IA cards, and Part B revenue estimator.
-- **File Check** reports local validation results. Run the separate schema and Schematron checks for structural validation.
-- **2027 Preview** compares downloaded measure metadata only.
-- **Jump strip:** above-the-fold `Quality` | `PI` | `IA` links (`#quality-section`, `#pi-section`, `#ia-section`). Quality-only files include a one-click **`Load Full (PI + IA) sample`** button.
+- **File Analysis** opens on upload. It shows original values, calculated Quality rates and local diagnostics. The text report excludes scenario changes. Run the separate schema and Schematron checks for structural validation.
+- **Score Simulator** opens on sample selection. The baseline uses original Quality counts, standard weights, 100% assumed coverage, and provisional category scores where available. Missing PI, IA and Cost use suggested estimates of 80%, 60% and 70% respectively. Uploads require approval of missing estimates before the composite appears.
+- **Reset simulation** clears gap closures and restores baseline assumptions and default revenue. **Reset** in the assumptions panel leaves gap closures and revenue intact. Both support undo.
+- **2027 Preview** compares the original file with downloaded measure metadata. Scenario edits have no effect on this comparison.
 - **Data Source footer:** shows CMS commit SHA, performance year, benchmark year, data completeness threshold, case minimum, source files, and `_meta` snapshot notes.
 
 ## Quality Scoring, Top-6, and Simulation

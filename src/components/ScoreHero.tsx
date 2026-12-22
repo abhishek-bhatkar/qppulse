@@ -91,9 +91,9 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
                 : 'border-alert-200 bg-alert-50 text-alert-800'
             }`}
           >
-            <span className="text-ink-600">{fmtComposite(baseline.compositeScore)}</span>
+            <span className="text-ink-600">Baseline {fmtComposite(baseline.compositeScore)}</span>
             <ArrowRight className="h-3 w-3 text-ink-600" aria-hidden="true" />
-            <span className="font-bold">{fmtComposite(score.compositeScore)}</span>
+            <span className="font-bold">Projected {fmtComposite(score.compositeScore)}</span>
             <span className="inline-flex items-center gap-0.5 font-bold">
               {delta > 0 ? (
                 <TrendingUp className="h-3 w-3" aria-hidden="true" />

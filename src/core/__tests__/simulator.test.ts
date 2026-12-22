@@ -20,6 +20,17 @@ function inputsForSample(fileName: string, raw?: string) {
   return { parsed, inputs, keyByMeasureId }
 }
 
+describe('fixed scenario baseline', () => {
+  it('compares edited assumptions with the original score', () => {
+    const { inputs } = inputsForSample('at-risk-primary-care.xml')
+    const original = simulate(inputs, cmsData, {}, { costScore: 20 }).score
+    const changed = simulate(inputs, cmsData, {}, { costScore: 80 }, original)
+    expect(changed.baseline).toEqual(original)
+    expect(changed.score.compositeScore).not.toBe(original.compositeScore)
+    expect(changed.compositeDelta).toBeCloseTo(changed.score.compositeScore - original.compositeScore, 4)
+  })
+})
+
 describe('applyClosures', () => {
   const record005 = cmsData.measures[UUID.m005]
   const record001 = cmsData.measures[UUID.m001]

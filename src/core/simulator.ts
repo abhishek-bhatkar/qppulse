@@ -17,6 +17,7 @@ import type {
   SimulatedMeasure,
   SimulationAdjustment,
   SimulationResult,
+  ScoreResult,
 } from './types'
 
 export interface ClosureResult {
@@ -81,8 +82,9 @@ export function simulate(
   data: EcqmData,
   adjustments: SimulationAdjustment,
   options: Partial<ScoringOptions> = {},
+  originalBaseline?: ScoreResult,
 ): SimulationResult {
-  const baseline = scoreMeasures(inputs, data, options)
+  const baseline = originalBaseline ?? scoreMeasures(inputs, data, options)
 
   const adjustedInputs: ScoringMeasureInput[] = inputs.map((input, index) => {
     const key = `${input.eMeasureUuid}#${index}`

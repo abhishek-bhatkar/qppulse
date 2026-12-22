@@ -6,7 +6,7 @@ QPPulse supports educational scenarios for individual clinicians. A calculated s
 
 1. Run `npm test` and `npm run build`. The build checks both snapshot digests and their common revision.
 2. Download the [CMS 2026 QRDA III support archive](https://ecqi.healthit.gov/sites/default/files/2026-CMS-QRDA-III-v1.0-Support-Files.zip). Use Python 3 with lxml and its ISO Schematron resources. Run `python3 scripts/check-qrda.py cms.zip`. This local check expects all five CMS examples to pass the schema and Schematron error phase. It also expects all four synthetic demos to fail at least one structural check. Warnings are separate.
-3. To check one synthetic input, run `python3 scripts/check-qrda.py cms.zip example.xml`. A schema failure or Schematron error returns a nonzero exit code. Browser File Check runs local diagnostics only. CMS business rules, identity, eligibility and API acceptance require separate validation.
+3. To check one synthetic input, run `python3 scripts/check-qrda.py cms.zip example.xml`. A schema failure or Schematron error returns a nonzero exit code. File Analysis runs local diagnostics only. CMS business rules, identity, eligibility and API acceptance require separate validation.
 4. For data updates, set `CMS_REVISION` to a full reviewed Git SHA and run `npm run sync:cms`. Check the diff against [CMS measure data](https://github.com/CMSgov/qpp-measures-data), the [QRDA version index](https://ecqi.healthit.gov/qrda/versions) and effective-year updates. Review the generated timestamp as well. Record the revision and SHA-256 values from `shasum -a 256 public/data/*-compact.json` in `scripts/cms-snapshots.json` only after review. A digest pins the reviewed download. It does not establish CMS endorsement.
 
 ## Assessment register

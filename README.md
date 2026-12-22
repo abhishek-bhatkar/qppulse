@@ -2,7 +2,9 @@
 
 QPPulse models 2026 Traditional MIPS individual reporting with synthetic QRDA-III files. The browser reads XML locally. Use [the demo](https://qppulse.amplify.app) for education only. Do not load real patient data.
 
-Uploaded files start with only the scores QPPulse can calculate from the XML. If a weighted category is missing, the MIPS score stays **Incomplete**. Choose **Add estimates** to apply the suggested values for the listed categories, then adjust them under **Scoring assumptions**. Payment impact, recommended actions, and plan exports become available once the score is complete. Each new upload clears prior estimates. Demo samples start with estimates enabled.
+Opening XML takes you to **File Analysis**. Review reported counts, rates, PI and IA responses, and local diagnostics. Export a text report or choose **Simulate improvements**. The original file and its report stay unchanged.
+
+**Score Simulator** opens by default for demo samples. For an uploaded file, review the suggested values and choose **Add estimates** to fill missing baseline categories. The simulator compares edits with a fixed baseline that uses original counts, standard weights, and assumed coverage. **Reset simulation** restores that starting point. Opening another file clears prior edits and estimate choices.
 
 > Synthetic / public CMS data demo — XML parsed locally in your browser; not official CMS scoring advice or HIPAA-covered.
 
@@ -14,7 +16,7 @@ See the [2026 CMS control register](docs/cms-controls.md) for supported scenario
 - **2026 Quality scoring & simulation:** real EHR percentile scoring, Top-6 selection (Outcome/High-Priority rules, all submitted measures kept visible), topped-out caps, care-gap closure sliders with Highest-ROI ranking, and a Part B revenue estimator.
 - **PI and IA** use provisional calculations. Separate reporting, active engagement, exclusions and activity documentation require independent confirmation.
 - **Small-practice mode** models the Quality bonus, one IA activity and PI reweighting. Select the qualifying PI submission option only for that scenario.
-- **File Check** provides local diagnostics. Export CSV, Markdown and print plans for planning only. The app cannot generate a CMS submission.
+- **Score Simulator** exports CSV, Markdown and print plans for planning only. The app cannot generate a CMS submission.
 
 ## Quickstart
 

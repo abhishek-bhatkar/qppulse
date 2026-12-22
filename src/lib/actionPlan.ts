@@ -75,6 +75,7 @@ export function planSources(input: ActionPlanInput): string {
     ...Object.entries(options.coverage ?? {}).map(([id, pair]) => `${id} user coverage ${pair.reported}/${pair.eligible}`),
     options.smallPractice || options.oneActivityStatus ? 'One-activity IA scenario' : 'Standard IA scenario',
     `Weights ${score.piReweightReason} ${score.weightsUsed.quality}/${score.weightsUsed.pi}/${score.weightsUsed.ia}/${score.weightsUsed.cost}`,
+    `Original modeled baseline ${fmtComposite(input.baseline.compositeScore)} with original counts, standard weights, 100% assumed coverage, PI ${input.baseline.categories.pi.score}% (${input.piBaselineResult ? 'file' : 'estimate'}), IA ${input.baseline.categories.ia.score}% (${input.iaBaselineResult ? 'file' : 'estimate'}), Cost ${input.baseline.categories.cost.score}% (estimate)`,
   ].join(' · ')
 }
 
@@ -172,7 +173,7 @@ export function buildActionPlanMarkdown(input: ActionPlanInput): string {
   lines.push('## MIPS scenario', '', planSources(input), '', 'Individual eCQM model only. Eligibility, supporting evidence and CMS adjustments are unverified.')
   lines.push('')
   lines.push(
-    `- Current score: **${fmtComposite(score.compositeScore)} / 100** (baseline ${fmtComposite(baseline.compositeScore)}, change ${delta >= 0 ? '+' : ''}${fmtNumber(delta, 1)})`,
+    `- Projected score: **${fmtComposite(score.compositeScore)} / 100** (baseline ${fmtComposite(baseline.compositeScore)}, change ${delta >= 0 ? '+' : ''}${fmtNumber(delta, 1)})`,
   )
   lines.push(
     `- Threshold ${fmtNumber(threshold, 1)}: ${score.gapToThreshold === 0 ? 'At threshold' : `${fmtGap(score.gapToThreshold)} points ${score.aboveThreshold ? 'above' : 'below'}`}`,
