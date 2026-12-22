@@ -14,8 +14,10 @@ import type {
   PercentileMap,
   RoiEntry,
   ScoreResult,
+  ScoringOptions,
   SimulatedMeasure,
 } from '../core/types'
+import { validCoverage } from '../core/scorer'
 import { measureStatusLabel, measureTypeLabel } from '../lib/copy'
 import { decileBadge, fmtPoints, fmtRate, fmtSignedPoints } from '../lib/format'
 import { PercentileBar } from './PercentileBar'
@@ -34,6 +36,9 @@ interface MeasureTableProps {
   getPercentiles: (uuid: string) => PercentileMap | null
   measureYear: number
   completenessThreshold: number
+  coverage: ScoringOptions['coverage']
+  assumedPercent: number
+  onCoverageChange: (measureId: string, value: { reported: number; eligible: number } | null) => void
   onClosuresChange: (scoreKey: string, closures: number) => void
 }
 
@@ -48,7 +53,7 @@ function statusExplanation(
     case 'below-case-minimum':
       return 'Fewer than 20 eligible patients. Closing gaps does not add eligible patients.'
     case 'incomplete-data':
-      return `Assumed data completeness is below ${completenessThreshold}%. Raise completeness before these points count.`
+      return `Data completeness is below ${completenessThreshold}%. Raise completeness before these points count.`
     case 'ambiguous-multi-strata':
       return 'Multiple entries share this measure. Counts are kept separate and not scored.'
     case 'unknown-measure':
@@ -81,16 +86,16 @@ function hasPercentileData(percentiles: PercentileMap | null): percentiles is Pe
   )
 }
 
-interface MeasureRowProps {
+interface MeasureRowProps extends Pick<MeasureTableProps,
+  'measureYear' | 'completenessThreshold' | 'coverage' | 'assumedPercent' | 'onCoverageChange' | 'onClosuresChange'
+> {
   measure: SimulatedMeasure
   baseline: MeasureScore
   roiEntry: RoiEntry | undefined
   isBestRoi: boolean
   highlighted: boolean
   percentiles: PercentileMap | null
-  measureYear: number
-  completenessThreshold: number
-  onClosuresChange: (scoreKey: string, closures: number) => void
+
 }
 
 function MeasureRow({
@@ -102,6 +107,9 @@ function MeasureRow({
   percentiles,
   measureYear,
   completenessThreshold,
+  coverage,
+  assumedPercent,
+  onCoverageChange,
   onClosuresChange,
 }: MeasureRowProps) {
   const [open, setOpen] = useState(false)
@@ -126,6 +134,16 @@ function MeasureRow({
   const measureRef = measure.measureId ?? measure.uuid
   const isDisplaced = measure.selectionReason === 'displaced-by-requirement'
   const barAvailable = scored && hasPercentileData(percentiles)
+  const { measureId } = measure
+  const coveragePair = measureId ? coverage?.[measureId] : undefined
+  const invalidCoverage = coveragePair !== undefined && !validCoverage(coveragePair)
+  const percent = coveragePair && !invalidCoverage ? (coveragePair.reported / coveragePair.eligible) * 100 : null
+  const roundedPercent = Number(percent?.toFixed(2))
+  const belowThreshold = percent !== null && percent < completenessThreshold
+  const coverageLabel = percent === null
+    ? invalidCoverage ? 'Invalid coverage' : `Assumed coverage ${assumedPercent}%`
+    : `Coverage ${belowThreshold && roundedPercent >= completenessThreshold ? '<' : ''}${roundedPercent}%`
+  const coverageErrorId = `coverage-error-${measure.scoreKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`
 
   const selection = (() => {
     switch (measure.selectionReason) {
@@ -299,7 +317,7 @@ function MeasureRow({
             </div>
           ) : null}
 
-          <p className="mt-0.5 truncate text-[11px] leading-tight text-ink-500" title={metaTitle}>
+          <p className="mt-0.5 text-pretty text-[11px] leading-tight text-ink-500" title={metaTitle}>
             <span className="font-mono font-semibold text-ink-600">
               {measure.measureId ?? 'Unknown'}
             </span>
@@ -311,6 +329,11 @@ function MeasureRow({
             ) : null}
             {typeLabel ? ` · ${typeLabel}` : ''}
             {measure.isHighPriority ? ' · High priority' : ''}
+            {measureId ? (
+              <span className={invalidCoverage || belowThreshold ? 'font-semibold text-alert-700' : 'text-ink-500'}>
+                {' · '}{coverageLabel}
+              </span>
+            ) : null}
             {measure.isCapped ? (
               <span className="font-medium text-alert-700"> · Capped at 7.0</span>
             ) : measure.isToppedOut ? (
@@ -483,6 +506,54 @@ function MeasureRow({
           className="border-t border-rule-soft bg-ink-50/70 px-3 py-2.5 sm:px-4"
         >
           <div className={`grid gap-3 ${barAvailable && canSlide ? 'md:grid-cols-2 md:gap-6' : ''}`}>
+            {measureId ? (
+              <fieldset className="no-print col-span-full min-w-0 border-t border-rule-soft pt-1">
+                <legend className="pr-2 text-[11px] font-semibold text-ink-700">All-payer coverage · {measure.measureId}</legend>
+                <p className="mb-1 text-[11px] leading-snug text-ink-600">
+                  Enter counts across all payers for {measureYear}. Leave both blank to assume {assumedPercent}% coverage.
+                </p>
+                <div className="flex flex-wrap items-end gap-2">
+                  {(['reported', 'eligible'] as const).map((key) => (
+                    <label key={key} className="min-w-0 flex-1 basis-28 sm:max-w-36 text-[11px] font-medium text-ink-700">
+                      {key === 'reported' ? 'Reported cases' : 'Eligible cases'}
+                      <input
+                        type="number"
+                        min={key === 'eligible' ? 1 : 0}
+                        step={1}
+                        className="input-field mt-0.5 min-h-9 w-full text-xs tabular-nums"
+                        value={coveragePair && Number.isFinite(coveragePair[key]) ? coveragePair[key] : ''}
+                        aria-invalid={invalidCoverage}
+                        aria-describedby={invalidCoverage ? coverageErrorId : undefined}
+                        onChange={(event) => {
+                          const next = { reported: NaN, eligible: NaN, ...coveragePair, [key]: event.target.valueAsNumber }
+                          onCoverageChange(
+                            measureId,
+                            Number.isNaN(next.reported) && Number.isNaN(next.eligible) ? null : next,
+                          )
+                        }}
+                      />
+                    </label>
+                  ))}
+                  <output className="py-2 text-xs font-medium tabular-nums" aria-live="polite">
+                    {coverageLabel}
+                  </output>
+                  {coveragePair && (
+                    <button
+                      type="button"
+                      onClick={() => onCoverageChange(measureId, null)}
+                      className="min-h-9 text-[11px] font-semibold text-clinical-700 underline underline-offset-2"
+                    >
+                      Use assumed coverage
+                    </button>
+                  )}
+                </div>
+                {invalidCoverage && (
+                  <p id={coverageErrorId} role="alert" className="mt-1 text-[11px] text-alert-700">
+                    Enter whole numbers. Eligible cases must be at least 1. Reported cases must be between 0 and the eligible count.
+                  </p>
+                )}
+              </fieldset>
+            ) : null}
             {barAvailable || measure.benchmarkYear !== null || baselineChanged ? (
               <div className="min-w-0">
                 <p className="flex min-h-6 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold leading-snug text-ink-700 tabular-nums">
@@ -581,6 +652,9 @@ export function MeasureTable({
   getPercentiles,
   measureYear,
   completenessThreshold,
+  coverage,
+  assumedPercent,
+  onCoverageChange,
   onClosuresChange,
 }: MeasureTableProps) {
   const selection = score.qualitySelection
@@ -593,8 +667,15 @@ export function MeasureTable({
     percentiles: getPercentiles(measure.uuid),
     measureYear,
     completenessThreshold,
+    coverage,
+    assumedPercent,
+    onCoverageChange,
     onClosuresChange,
   })
+
+  const renderRow = (measure: SimulatedMeasure) => (
+    <MeasureRow key={measure.scoreKey} {...rowProps(measure)} />
+  )
 
   return (
     <section className="card min-w-0 overflow-hidden" aria-labelledby="top-six-heading">
@@ -643,38 +724,34 @@ export function MeasureTable({
       </div>
 
       <ul>
-        {measures.map((measure) => (
-          <MeasureRow key={measure.scoreKey} {...rowProps(measure)} />
-        ))}
-
-        {selection.missingOutcomeOrHighPriority ? (
-          <li className="border-b border-rule-soft bg-alert-50/45 px-3 py-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`${TONAL_BADGE} bg-alert-50 text-alert-800`}>
-                    Empty required slot
-                  </span>
-                  <span className="text-[12px] font-semibold leading-snug text-ink-900">
-                    Missing required outcome / high-priority slot
-                  </span>
+        {[
+          ...measures.map(renderRow),
+          selection.missingOutcomeOrHighPriority ? (
+            <li key="missing-outcome" className="border-b border-rule-soft bg-alert-50/45 px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`${TONAL_BADGE} bg-alert-50 text-alert-800`}>
+                      Empty required slot
+                    </span>
+                    <span className="text-[12px] font-semibold leading-snug text-ink-900">
+                      Missing required outcome / high-priority slot
+                    </span>
+                  </div>
+                  <p className="mt-1 max-w-[86ch] text-[11px] leading-snug text-ink-600">
+                    None of the measures in this file is an outcome or high-priority measure. Add one
+                    to unlock this 10-point slot.
+                  </p>
                 </div>
-                <p className="mt-1 max-w-[86ch] text-[11px] leading-snug text-ink-600">
-                  None of the measures in this file is an outcome or high-priority measure. Add one
-                  to unlock this 10-point slot.
-                </p>
+                <span className="shrink-0 font-mono text-[16px] font-bold leading-none text-alert-700 tabular-nums">
+                  0.0
+                  <span className="ml-0.5 text-[11px] font-medium text-ink-500">/10</span>
+                </span>
               </div>
-              <span className="shrink-0 font-mono text-[16px] font-bold leading-none text-alert-700 tabular-nums">
-                0.0
-                <span className="ml-0.5 text-[11px] font-medium text-ink-500">/10</span>
-              </span>
-            </div>
-          </li>
-        ) : null}
-
-        {backups.length > 0 ? (
-          <>
-            <li className="border-y border-dashed border-ink-300 bg-ink-50/60 px-3 py-1 sm:px-3.5">
+            </li>
+          ) : null,
+          backups.length > 0 ? (
+            <li key="backup-heading" className="border-y border-dashed border-ink-300 bg-ink-50/60 px-3 py-1 sm:px-3.5">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                 <h3 className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-ink-700">
                   <span className="h-1.5 w-1.5 rounded-full bg-ink-300" aria-hidden="true" />
@@ -688,11 +765,9 @@ export function MeasureTable({
                 </span>
               </div>
             </li>
-            {backups.map((measure) => (
-              <MeasureRow key={measure.scoreKey} {...rowProps(measure)} />
-            ))}
-          </>
-        ) : null}
+          ) : null,
+          ...backups.map(renderRow),
+        ]}
       </ul>
     </section>
   )

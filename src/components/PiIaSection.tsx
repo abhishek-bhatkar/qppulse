@@ -62,7 +62,6 @@ interface PiIaSectionProps {
   onToggleIaActivity: (measureId: string, value: boolean) => void
   onIaExtraCountChange: (count: number) => void
   onResetIaWhatIf: () => void
-  onLoadFullSample?: () => void
 }
 
 const MAX_EXTRA_IA = 2
@@ -750,32 +749,8 @@ export function PiIaSection({
   onToggleIaActivity,
   onIaExtraCountChange,
   onResetIaWhatIf,
-  onLoadFullSample,
 }: PiIaSectionProps) {
-  if (!piSectionPresent && !iaSectionPresent) {
-    return (
-      <div
-        id="pi-section"
-        className="scroll-mt-20 rounded-xl bg-ink-50/80 px-3.5 py-2 text-[11.5px] leading-snug text-ink-600 sm:scroll-mt-[68px]"
-      >
-        <span id="ia-section" className="sr-only scroll-mt-20 sm:scroll-mt-[68px]" />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span>
-            No EHR Use (PI) or Improvement Activities (IA) section in this file.
-          </span>
-          {onLoadFullSample ? (
-            <button
-              type="button"
-              onClick={onLoadFullSample}
-              className="no-print inline-flex min-h-6 items-center whitespace-nowrap font-semibold text-clinical-700 underline decoration-clinical-300 underline-offset-2 hover:text-clinical-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500"
-            >
-              Load Full (PI + IA) sample
-            </button>
-          ) : null}
-        </div>
-      </div>
-    )
-  }
+  if (!piSectionPresent && !iaSectionPresent) return null
 
   // Last reported value per measure ID matches scorePi and scoreIa deduplication.
   const parsedPiById = new Map<string, ParsedPiMeasure>()

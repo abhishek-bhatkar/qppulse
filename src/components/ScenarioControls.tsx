@@ -7,7 +7,6 @@ import type {
   ScoringOptions,
   ScoringWeights,
 } from '../core/types'
-import { validCoverage } from '../core/scorer'
 import { sourceLabels, type ScoreSource, type ScoreSources } from '../lib/scoreSources'
 import { fmtNumber } from '../lib/format'
 
@@ -16,6 +15,7 @@ interface ScenarioControlsProps {
   meta: EcqmMeta
   score: ScoreResult
   piResult: PiScoreResult | null
+  isSample: boolean
   sources: ScoreSources
   hasCustomWeights: boolean
   onChange: (patch: Partial<ScoringOptions>) => void
@@ -164,6 +164,7 @@ export function ScenarioControls({
   meta,
   score,
   piResult,
+  isSample,
   sources,
   hasCustomWeights,
   onChange,
@@ -184,6 +185,7 @@ export function ScenarioControls({
   const piSubmittedSmallPractice = score.piReweightReason === 'small-practice-pi-submitted'
   const piStatus = piAutoReweighted ? 'reweighted' : sources.pi
   const iaStatus = sources.ia
+  const estimates = [piStatus === 'estimate' && 'PI', iaStatus === 'estimate' && 'IA'].filter(Boolean).join(' and ')
   const piRawBeforeCheck = piResult
     ? Math.min(100, piResult.rawEarnedPoints + piResult.bonusPoints)
     : 0
@@ -254,6 +256,12 @@ export function ScenarioControls({
           }
           onChange={onIaChange}
         />
+        {estimates && (
+          <p className="text-[11px] leading-snug text-ink-600">
+            {estimates}
+            {isSample ? ' estimates come from demo settings.' : ' estimates use the values you selected.'}
+          </p>
+        )}
         <RangeRow
           id="scenario-cost"
           label="Cost performance"
@@ -323,8 +331,8 @@ export function ScenarioControls({
             }`}
           >
             {completenessLow
-              ? `Below the CMS ${meta.dataCompletenessThreshold}% minimum — measures earn ${options.smallPractice ? 'the 3-point floor' : '0 points'}.`
-              : `Default 100% · CMS ${meta.measureYear} minimum is ${meta.dataCompletenessThreshold}%. Verify each measure separately.`}
+              ? `Below the CMS ${meta.dataCompletenessThreshold}% minimum. Measures using this assumption earn ${options.smallPractice ? 'the 3-point floor' : '0 points'}.`
+              : `CMS ${meta.measureYear} minimum is ${meta.dataCompletenessThreshold}%. Expand a measure to enter its actual counts.`}
           </p>
         </div>
       </div>
@@ -336,34 +344,6 @@ export function ScenarioControls({
           Model one IA activity for confirmed rural, non-patient-facing or HPSA status
         </label>
       )}
-      <details className="mt-2 text-xs">
-        <summary className="cursor-pointer font-medium">Coverage by measure</summary>
-        <p className="my-2 text-ink-600">Enter reported and eligible cases across all payers for 2026. Blank pairs use the assumed percentage. Counts are user supplied.</p>
-        {score.measureScores.map(({ measureId: id }) => {
-          if (!id) return null
-          const pair = options.coverage?.[id]
-          const invalid = pair && !validCoverage(pair)
-          return (
-            <div key={id} className="mb-1 grid grid-cols-[3rem_1fr_1fr_3rem] items-center gap-1">
-              <span>{id}</span>
-              {(['reported', 'eligible'] as const).map(key => (
-                <input key={key} type="number" min={key === 'eligible' ? 1 : 0} step={1}
-                  className="input-field min-w-0 text-xs" placeholder={key} aria-label={`${id} ${key} cases`}
-                  aria-invalid={!!invalid} value={pair && Number.isFinite(pair[key]) ? pair[key] : ''}
-                  onChange={event => {
-                    const coverage = { ...options.coverage }
-                    const next = { reported: NaN, eligible: NaN, ...pair, [key]: event.target.valueAsNumber }
-                    if (Number.isNaN(next.reported) && Number.isNaN(next.eligible)) delete coverage[id]
-                    else coverage[id] = next
-                    onChange({ coverage })
-                  }} />
-              ))}
-              <span>{pair && !invalid ? `${Math.floor(100 * pair.reported / pair.eligible)}%` : '—'}</span>
-              {invalid && <p className="col-span-full text-alert-700">Enter whole counts with reported ≤ eligible and eligible above zero.</p>}
-            </div>
-          )
-        })}
-      </details>
       {options.smallPractice && !options.customWeights && (
         <label className="mt-2 flex items-start gap-2 text-xs">
           <input type="checkbox" checked={!!options.piSubmitted} onChange={e => onChange({ piSubmitted: e.target.checked })} />

@@ -670,6 +670,18 @@ export default function App() {
     setOptions((prev) => ({ ...prev, ...patch }))
   }, [])
 
+  const handleCoverageChange = useCallback(
+    (measureId: string, value: { reported: number; eligible: number } | null) => {
+      setOptions((prev) => {
+        const coverage = { ...prev.coverage }
+        if (value === null) delete coverage[measureId]
+        else coverage[measureId] = value
+        return { ...prev, coverage }
+      })
+    },
+    [],
+  )
+
   const handleResetWeights = useCallback(() => {
     setCustomWeights(null)
     setOptions((prev) => ({ ...prev, weights: { ...DEFAULT_WEIGHTS } }))
@@ -1248,7 +1260,7 @@ export default function App() {
                       <section id="score-summary" tabIndex={-1} className="card scroll-mt-20 p-4" aria-labelledby="composite-heading">
                         <h2 id="composite-heading" className="card-title">MIPS Score · Incomplete</h2>
                         {categoryBlocked && <p role="alert">Check the PI and IA evidence or reset the simulation.</p>}
-                        {!coverageValid && <p role="alert">Check your reported and eligible counts under Coverage by measure.</p>}
+                        {!coverageValid && <p role="alert">Expand measures marked “Invalid coverage” and correct the reported and eligible counts.</p>}
                         {hasQuality && coverageValid && (
                           <p className="mt-1 text-sm">
                             Quality score <strong>{fmtNumber(simulation.score.qualityCategoryScore, 1)} / 100</strong>
@@ -1425,6 +1437,9 @@ export default function App() {
                           getPercentiles={getPercentiles}
                           measureYear={meta.measureYear}
                           completenessThreshold={meta.dataCompletenessThreshold}
+                          coverage={options.coverage}
+                          assumedPercent={options.completenessPercent}
+                          onCoverageChange={handleCoverageChange}
                           onClosuresChange={handleClosuresChange}
                         />
 
@@ -1455,7 +1470,6 @@ export default function App() {
                           onToggleIaActivity={handleToggleIaActivity}
                           onIaExtraCountChange={handleIaExtraCountChange}
                           onResetIaWhatIf={handleResetIaWhatIf}
-                          onLoadFullSample={activeSampleId ? () => void handleSampleSelected('complete-with-pi-ia.xml') : undefined}
                         />
                       </section>
 
@@ -1468,6 +1482,7 @@ export default function App() {
                             score={simulation.score}
                             piResult={piResult}
                             sources={sources}
+                            isSample={activeSampleId !== null}
                             hasCustomWeights={customWeights !== null}
                             onChange={handleOptionsChange}
                             onPiChange={handlePiChange}
