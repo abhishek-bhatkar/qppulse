@@ -175,8 +175,8 @@ function MeasureRow({
         }
       default:
         return {
-          label: 'Backup',
-          full: 'Backup · Outside top 6',
+          label: 'Additional',
+          full: 'Reported · Outside top 6',
           cls: 'bg-ink-100/70 text-ink-600',
         }
     }
@@ -691,7 +691,7 @@ export function MeasureTable({
             className="flex items-center gap-1.5 text-[12.5px] font-semibold leading-tight text-ink-900"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-ink-900" aria-hidden="true" />
-            Counted measures
+            Measures selected for scoring
             <span className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-ink-600 tabular-nums">
               {selection.missingOutcomeOrHighPriority
                 ? `${measures.length} + 0 slot`
@@ -703,8 +703,7 @@ export function MeasureTable({
             Test closing patient gaps
           </span>
           <span className="hidden text-[11px] text-ink-500 tabular-nums md:inline">
-            ({selection.totalSubmitted} measure{selection.totalSubmitted === 1 ? '' : 's'}
-            {selection.extraCount > 0 ? ` · ${selection.extraCount} backup` : ''})
+            ({selection.totalSubmitted} reported)
           </span>
         </div>
         <span className="whitespace-nowrap font-mono text-[11px] font-semibold leading-tight text-ink-700 tabular-nums">
@@ -760,7 +759,7 @@ export function MeasureTable({
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                 <h3 className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-ink-700">
                   <span className="h-1.5 w-1.5 rounded-full bg-ink-300" aria-hidden="true" />
-                  Backup measures
+                  Additional reported measures
                   <span className="rounded bg-ink-100/70 px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-ink-600 tabular-nums">
                     {backups.length}
                   </span>

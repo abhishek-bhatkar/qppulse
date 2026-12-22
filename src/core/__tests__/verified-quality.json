@@ -1,0 +1,81 @@
+{
+  "performanceYear" : 2026,
+  "entityType" : "individual",
+  "nationalProviderIdentifier" : "1234567893",
+  "taxpayerIdentificationNumber" : "123456789",
+  "measurementSets" : [ {
+    "category" : "quality",
+    "submissionMethod" : "electronicHealthRecord",
+    "cehrtId" : "2026C7817H3DCM9",
+    "measurements" : [ {
+      "measureId" : "236",
+      "value" : {
+        "isEndToEndReported" : true,
+        "performanceMet" : 800,
+        "eligiblePopulationExclusion" : 50,
+        "performanceNotMet" : 150,
+        "eligiblePopulation" : 1000
+      }
+    }, {
+      "measureId" : "112",
+      "value" : {
+        "isEndToEndReported" : true,
+        "performanceMet" : 800,
+        "eligiblePopulationExclusion" : 50,
+        "performanceNotMet" : 150,
+        "eligiblePopulation" : 1000
+      }
+    }, {
+      "measureId" : "113",
+      "value" : {
+        "isEndToEndReported" : true,
+        "performanceMet" : 800,
+        "eligiblePopulationExclusion" : 50,
+        "performanceNotMet" : 150,
+        "eligiblePopulation" : 1000
+      }
+    }, {
+      "measureId" : "001",
+      "value" : {
+        "isEndToEndReported" : true,
+        "performanceMet" : 800,
+        "eligiblePopulationExclusion" : 10,
+        "performanceNotMet" : 140,
+        "eligiblePopulation" : 950
+      }
+    }, {
+      "measureId" : "008",
+      "value" : {
+        "isEndToEndReported" : true,
+        "performanceMet" : 800,
+        "performanceNotMet" : 0,
+        "eligiblePopulation" : 1000,
+        "eligiblePopulationExclusion" : 150,
+        "eligiblePopulationException" : 50
+      }
+    }, {
+      "measureId" : "318",
+      "value" : {
+        "isEndToEndReported" : true,
+        "performanceMet" : 800,
+        "eligiblePopulationExclusion" : 50,
+        "performanceNotMet" : 150,
+        "eligiblePopulation" : 1000
+      }
+    }, {
+      "measureId" : "134",
+      "value" : {
+        "isEndToEndReported" : true,
+        "performanceMet" : 800,
+        "eligiblePopulationExclusion" : 50,
+        "eligiblePopulationException" : 50,
+        "performanceNotMet" : 100,
+        "eligiblePopulation" : 1000
+      }
+    } ],
+    "programName" : "mips",
+    "performanceStart" : "2026-01-01",
+    "performanceEnd" : "2026-12-31",
+    "source" : "qrda3"
+  } ]
+}

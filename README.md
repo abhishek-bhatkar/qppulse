@@ -2,7 +2,7 @@
 
 QPPulse models 2026 Traditional MIPS individual reporting with synthetic QRDA-III files. The browser reads XML locally. Use [the demo](https://qppulse.amplify.app) for education only. Do not load real patient data.
 
-Opening XML takes you to **File Analysis**. Review reported counts, rates, PI and IA responses, and local diagnostics. Export a text report or choose **Simulate improvements**. The original file and its report stay unchanged.
+Opening XML takes you to **QRDA-III Analysis**. Review reported counts, rates, PI and IA responses, and local diagnostics. Export a text report or choose **Simulate improvements**. The original file and its report stay unchanged.
 
 **Score Simulator** opens by default for demo samples. For an uploaded file, review the suggested values and choose **Add estimates** to fill missing baseline categories. The simulator compares edits with a fixed baseline that uses original counts, standard weights, and assumed coverage. **Reset simulation** restores that starting point. Opening another file clears prior edits and estimate choices.
 
@@ -16,7 +16,7 @@ See the [2026 CMS control register](docs/cms-controls.md) for supported scenario
 - **2026 Quality scoring & simulation:** real EHR percentile scoring, Top-6 selection (Outcome/High-Priority rules, all submitted measures kept visible), topped-out caps, care-gap closure sliders with Highest-ROI ranking, and a Part B revenue estimator.
 - **PI and IA** use provisional calculations. Separate reporting, active engagement, exclusions and activity documentation require independent confirmation.
 - **Small-practice mode** models the Quality bonus, one IA activity and PI reweighting. Select the qualifying PI submission option only for that scenario.
-- **Score Simulator** exports CSV, Markdown and print plans for planning only. The app cannot generate a CMS submission.
+- **Score Simulator** exports CSV, Markdown and print plans for planning only. QPPulse never sends data to CMS.
 
 ## Quickstart
 
@@ -34,16 +34,19 @@ npm run sync:cms   # refresh both CMS snapshots from GitHub
 
 ## Synthetic samples
 
-Fabricated QRDA-III files in `public/samples/` using real CMS 2026 IDs/UUIDs and placeholder EHR Certification ID `0015E00DEMO0001` (removed in `submission-blockers.xml`). No PHI; not CMS-submission-ready.
+Select **QPP JSON demo** and choose **Export QPP JSON (demo)** at the top of QRDA-III Analysis. The download includes all seven reported measures. The simulator selects up to six for scoring. Neither simulated counts nor estimated categories enter the JSON.
+
+Conversion supports full-year 2026 individual Traditional MIPS Quality files with supported single-rate, single-stratum eCQMs. For uploaded XML, confirm a uniform end-to-end reporting status before export. Review notices alone do not prevent conversion. Structural errors, unsupported categories or ambiguous data block the entire export. The download includes provider identifiers. Use synthetic data only. Passing local checks does not establish CMS acceptance.
 
 | Sample | Default composite | Highlights |
 | --- | ---: | --- |
+| `verified-quality.xml` | Conversion demo | Seven Quality measures checked against the CMS converter. Never submit demo output. |
 | `at-risk-primary-care.xml` | `71.7 → 75.3` | Default. 7 Quality measures; 1 closure on `377` lifts score from `71.7` across the cliff to `75.3`. |
 | `submission-blockers.xml` | Unavailable | Invalid counts, missing certification and unknown measure block modeling. The low case count is a warning. |
 | `high-performer.xml` | `80.0` | 8 Quality measures, `60/60` pts; `7.0` cap (`130`), Top-6 tie-break (`378`), 2027 absence (`378`). |
 | `complete-with-pi-ia.xml` | `81.7` | 7 Quality + 10 PI (`96.0`: `91.0` base + `5` bonus, incl. `PI_PHCDRR_1_PROD` Level 2 & `PI_EP_2_EX_1` PDMP exclusion) + 2 IA (`100.0`). |
 
-See [`public/samples/README.md`](public/samples/README.md) for per-measure counts and findings (covers the first three Quality-only files).
+See [`public/samples/README.md`](public/samples/README.md) for per-measure counts and findings (covers the three simulator Quality files).
 
 ## AWS Amplify Gen 3 deployment
 

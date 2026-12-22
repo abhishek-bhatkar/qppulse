@@ -25,6 +25,8 @@ import {
   programNameLabel,
 } from '../lib/copy'
 import { reportedSections, fileAnalysisText } from '../lib/fileAnalysis'
+import { prepareQppJson } from '../core/qppJson'
+import type { StructureResult } from '../core/qrdaStructure'
 import { fmtBytes } from '../lib/format'
 
 interface PreCheckInspectorProps {
@@ -36,6 +38,8 @@ interface PreCheckInspectorProps {
   data: EcqmData
   reference: PiIaData | null
   onSimulate?: () => void
+  xml: string
+  onExportJson: (json: string) => void
   onExport: (report: string) => void
 }
 
@@ -238,8 +242,35 @@ export function PreCheckInspector({
   data,
   reference,
   onSimulate,
+  xml,
+  onExportJson,
   onExport,
 }: PreCheckInspectorProps) {
+  const [review, setReview] = useState<{
+    source: ParsedQrda
+    result: StructureResult
+    endToEnd: boolean | null
+  } | null>(null)
+  useEffect(() => {
+    const worker = new Worker(new URL('../core/qrda.worker.ts', import.meta.url), { type: 'module' })
+    const finish = (result: StructureResult) => {
+      clearTimeout(timer)
+      worker.terminate()
+      setReview({ source: parsed, result, endToEnd: demo ? true : null })
+    }
+    const timer = setTimeout(() => finish({ errors: ['Local validation timed out. Reload and retry.'], warnings: [] }), 30000)
+    worker.onmessage = (event: MessageEvent<StructureResult>) => finish(event.data)
+    worker.onerror = () => finish({ errors: ['The local validation engine failed to load. Reload and retry.'], warnings: [] })
+    worker.postMessage(xml)
+    return () => { clearTimeout(timer); worker.terminate() }
+  }, [xml, parsed, demo])
+  const current = review?.source === parsed ? review : null
+  const structure = current?.result
+  const conversion = current && prepareQppJson(parsed, data, findings, current.result, current.endToEnd)
+  const structuralStatus = !structure ? 'Checking locally…'
+    : structure.errors.length ? 'Failed local checks'
+    : 'Passed local checks'
+  const distinctCount = new Set(parsed.measures.map(m => m.eMeasureUuid)).size
   const sections = useMemo(() => reportedSections(parsed, data, reference), [parsed, data, reference])
   const summary = useMemo(() => summarizeFindings(findings), [findings])
   const [filter, setFilter] = useState<FilterKey>(() =>
@@ -300,17 +331,30 @@ export function PreCheckInspector({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="precheck-heading" className="font-display text-[22px] leading-tight text-ink-900">
-              File Analysis
+              QRDA-III File Analysis
             </h2>
             <div className="no-print mt-3 flex flex-wrap gap-2">
-              {onSimulate && <button type="button" className="btn-primary" onClick={onSimulate}>Simulate improvements</button>}
-              <button type="button" className="btn-ghost" onClick={() => onExport(fileAnalysisText(parsed, sections, findings, demo))}>Export file analysis</button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={!conversion?.payload || current?.endToEnd == null}
+                aria-describedby="conversion-status"
+                onClick={() => {
+                  if (conversion?.payload && current?.endToEnd != null) onExportJson(JSON.stringify(conversion.payload, null, 2))
+                }}
+              >
+                Export QPP JSON{demo && conversion?.payload ? ' (demo)' : ''}
+              </button>
+              <button type="button" className="btn-ghost" onClick={() => onExport(fileAnalysisText(parsed, sections, findings, structuralStatus))}>
+                Export Analysis Report
+              </button>
+              {onSimulate && <button type="button" className="btn-ghost" onClick={onSimulate}>Simulate improvements</button>}
             </div>
             <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-600">
               <div>
                 <dt>CMS structural validation</dt>
-                <dd className={demo ? 'font-semibold text-alert-700' : 'font-semibold text-ink-900'}>
-                  {demo ? 'Failed · Synthetic sample for simulation only' : 'Not run on this upload'}
+                <dd className={structure?.errors.length ? 'font-semibold text-alert-700' : 'font-semibold text-ink-900'}>
+                  {structuralStatus}
                 </dd>
               </div>
               <div>
@@ -359,42 +403,54 @@ export function PreCheckInspector({
           </div>
         </div>
 
-        {summary.fail > 0 ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-alert-50 px-3.5 py-2.5">
-            <p className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-alert-900">
-              <CircleX className="h-4 w-4 shrink-0 text-alert-600" aria-hidden="true" />
-              {summary.fail} blocker{summary.fail === 1 ? '' : 's'} found. Modeling is unavailable.
-            </p>
-            {filter !== 'fail' ? (
-              <button
-                type="button"
-                onClick={() => setFilter('fail')}
-                className="no-print inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-semibold text-alert-800 transition-colors hover:bg-alert-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-alert-500"
-              >
-                Show blockers
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-        ) : summary.warn > 0 ? (
-          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            {findings.some(blocksModel) ? 'Modeling unavailable. Review the flagged inputs.' : 'Review the warnings before interpreting this scenario.'}
-          </p>
-        ) : (
-          <div className="mt-4 flex items-center gap-2 rounded-lg bg-care-50 px-3.5 py-2.5 text-[12px] text-care-900">
-            <CircleCheck className="h-4 w-4 shrink-0 text-care-600" aria-hidden="true" />
-            <span>
-              <strong className="font-semibold">No issues found by these checks.</strong> Submission validation remains unverified.
-            </span>
-          </div>
-        )}
+        <div id="conversion-status" className="mt-3 border-t border-rule-soft pt-2 text-xs text-ink-700" aria-live="polite">
+          {conversion?.blockers.length ? (
+            <>
+              <p className="font-semibold text-alert-800">QPP JSON export unavailable</p>
+              <ul className="ml-4 list-disc">{conversion.blockers.map(reason => <li key={reason}>{reason}</li>)}</ul>
+            </>
+          ) : current && (
+            <>
+              <p className="font-medium">
+                {demo ? 'Synthetic demo only. Never submit this file. End-to-end reporting is simulated.'
+                  : 'Export includes the original NPI, TIN and reported counts. CMS acceptance is unverified.'}
+              </p>
+              {!demo && (
+                <label className="mt-2 flex flex-wrap items-center gap-2">
+                  Were all measures reported through certified EHR technology without manual intervention?
+                  <select
+                    className="input-field w-auto"
+                    value={current.endToEnd === null ? '' : String(current.endToEnd)}
+                    onChange={(e) => setReview({ ...current, endToEnd: e.target.value === '' ? null : e.target.value === 'true' })}
+                  >
+                    <option value="">Select for all measures</option>
+                    <option value="true">Yes, all</option>
+                    <option value="false">No, none</option>
+                  </select>
+                  <span>Mixed or unknown reporting status cannot be exported.</span>
+                </label>
+              )}
+            </>
+          )}
+          {structure && (structure.errors.length > 0 || structure.warnings.length > 0) && (
+            <details className="mt-2">
+              <summary className="cursor-pointer font-medium">CMS schema and Schematron details · {structure.errors.length} failed checks · {structure.warnings.length} {structure.warnings.length === 1 ? 'advisory check' : 'advisory checks'}</summary>
+              <ul className="ml-4 list-disc space-y-1 pt-2 [overflow-wrap:anywhere]">
+                {structure.errors.map(message => <li key={message}>Error · {message}</li>)}
+                {structure.warnings.map(message => <li key={message}>Advisory · {message}</li>)}
+              </ul>
+            </details>
+          )}
+          {findings.some(blocksModel) && <p className="mt-2 font-semibold text-alert-800">Scoring is unavailable. Review the flagged inputs.</p>}
+        </div>
       </section>
 
       {parsed.ok && (
         <section className="card min-w-0 p-4" aria-label="Reported file values">
           <h2 className="card-title">Reported values</h2>
           <p className="mt-1 text-xs text-ink-600">
-            Quality rates use counts after exclusions. Data completeness is unverified. Cost is unavailable from XML.
+            {distinctCount} distinct Quality {distinctCount === 1 ? 'measure' : 'measures'} reported. Traditional MIPS generally requires at least six. Additional measures are permitted.
+            {' '}Quality rates use counts after exclusions. Data completeness is unverified. Cost is unavailable from XML.
           </p>
           {sections.map(({ title, rows }) => (
             <div key={title} className="mt-3">

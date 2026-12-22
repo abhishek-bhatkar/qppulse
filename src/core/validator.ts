@@ -603,13 +603,15 @@ export function validateQrda(
 
   if (parsed.measures.length > 0) {
     const distinct = new Set(parsed.measures.map((m) => m.eMeasureUuid.toUpperCase()))
-    findings.push({
-      severity: 'warn',
-      code: 'QUALITY_SUFFICIENCY_UNVERIFIED',
-      title: 'Quality reporting sufficiency is unverified',
-      detail: `This file contains ${distinct.size} distinct ${distinct.size === 1 ? 'measure' : 'measures'}. Traditional MIPS generally requires six including an outcome, or a high-priority measure when no outcome is applicable, or a complete specialty set. Other submissions and specialty-set eligibility are not established here.`,
-      fixHint: 'Review the full submission, applicable outcome measures, and specialty-set requirements.',
-    })
+    if (distinct.size < 6) {
+      findings.push({
+        severity: 'warn',
+        code: 'QUALITY_SUFFICIENCY_UNVERIFIED',
+        title: 'Review the number of Quality measures',
+        detail: `This file contains ${distinct.size} distinct ${distinct.size === 1 ? 'measure' : 'measures'}. Traditional MIPS generally requires at least six measures or a complete specialty set.`,
+        fixHint: 'Review other submissions, applicable outcome measures and specialty-set requirements.',
+      })
+    }
     const isMeasureSlotEligible = (measure: ParsedMeasure) =>
       !measure.ambiguous && getRatePercent(measure.populations) !== null
     const eligibleKnownRecords = parsed.measures

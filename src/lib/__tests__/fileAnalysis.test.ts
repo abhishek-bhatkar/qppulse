@@ -6,7 +6,7 @@ import { fileAnalysisText, reportedSections } from '../fileAnalysis'
 it('keeps estimates and identifiers out of the uploaded file report', () => {
   const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
   const sections = reportedSections(parsed, cmsData, piIaData)
-  const report = fileAnalysisText(parsed, sections, [], false)
+  const report = fileAnalysisText(parsed, sections, [], 'Not run on this upload')
   expect(report).toContain('Not run on this upload')
   expect(report).toContain('Numerator 40 · Denominator 50 · Rate 80.0%')
   expect(report).toContain('Promoting Interoperability\nNot provided')
@@ -20,7 +20,7 @@ it('keeps estimates and identifiers out of the uploaded file report', () => {
 it('reports PI fractions and IA responses without scoring them', () => {
   const parsed = parseQrda(sampleXml('complete-with-pi-ia.xml'))
   const sections = reportedSections(parsed, cmsData, piIaData)
-  const report = fileAnalysisText(parsed, sections, [], true)
+  const report = fileAnalysisText(parsed, sections, [], 'Failed · Synthetic sample')
   expect(report).toContain('Failed · Synthetic sample')
   expect(report).toContain('380 / 500 · 76.0%')
   expect(report).toMatch(/IA_EPA_3.*: Yes/)

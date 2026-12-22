@@ -6,7 +6,7 @@ Decision-support demo using real public CMS 2026 data, not a CMS-certified scori
 
 ## UI Surface & Navigation
 
-- **File Analysis** opens on upload. It shows original values, calculated Quality rates and local diagnostics. The text report excludes scenario changes. Run the separate schema and Schematron checks for structural validation.
+- **QRDA-III Analysis** opens on upload. It shows original values, calculated Quality rates and local diagnostics. The text report excludes scenario changes. The browser checks schema and Schematron rules in a worker.
 - **Score Simulator** opens on sample selection. The baseline uses original Quality counts, standard weights, 100% assumed coverage, and provisional category scores where available. Missing PI, IA and Cost use suggested estimates of 80%, 60% and 70% respectively. Uploads require approval of missing estimates before the composite appears.
 - **Reset simulation** clears gap closures and restores baseline assumptions and default revenue. **Reset** in the assumptions panel leaves gap closures and revenue intact. Both support undo.
 - **2027 Preview** compares the original file with downloaded measure metadata. Scenario edits have no effect on this comparison.
@@ -69,8 +69,8 @@ Decision-support demo using real public CMS 2026 data, not a CMS-certified scori
 - An XML denominator alone cannot verify all-payer completeness.
 - **Cost is never in QRDA-III or QPP JSON**—CMS calculates it from Medicare claims. Cost (and PI/IA when absent from the file) are user-entered scenario assumptions; weight mix is also an assumption unless it matches your final CMS weight.
 - **Multi-year Level 1 (`_PRE`) limit** cannot be determined from a single-year XML export.
-- Simulation controls change the plan only. QPPulse has no submission export.
+- Simulation controls change the plan only. The QPP JSON download uses the original reported counts for every supported measure.
 - Part B estimator linearly multiplies payment adjustment by entered revenue; ignores collection periods, claim-level detail, and other Medicare payment rules.
-- Pre-check validation covers a practical subset of QRDA-III checks, not full HL7 schema/Schematron validation, and does not replace certified EHR submission validation.
+- Local structural checks and scoring diagnostics cannot verify CMS acceptance.
 - Parser targets synthetic and typical eCQM/PI/IA exports; test your vendor export before relying on it.
 - Demo is not a HIPAA-covered entity or business associate. Do not load real PHI.

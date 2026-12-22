@@ -5,17 +5,17 @@ QPPulse supports educational scenarios for individual clinicians. A calculated s
 ## Verification
 
 1. Run `npm test` and `npm run build`. The build checks both snapshot digests and their common revision.
-2. Download the [CMS 2026 QRDA III support archive](https://ecqi.healthit.gov/sites/default/files/2026-CMS-QRDA-III-v1.0-Support-Files.zip). Use Python 3 with lxml and its ISO Schematron resources. Run `python3 scripts/check-qrda.py cms.zip`. This local check expects all five CMS examples to pass the schema and Schematron error phase. It also expects all four synthetic demos to fail at least one structural check. Warnings are separate.
-3. To check one synthetic input, run `python3 scripts/check-qrda.py cms.zip example.xml`. A schema failure or Schematron error returns a nonzero exit code. File Analysis runs local diagnostics only. CMS business rules, identity, eligibility and API acceptance require separate validation.
+2. Download the [CMS 2026 QRDA III support archive](https://ecqi.healthit.gov/sites/default/files/2026-CMS-QRDA-III-v1.0-Support-Files.zip). Use Python 3 with lxml and its ISO Schematron resources. Run `python3 scripts/check-qrda.py cms.zip`. This local check expects all five CMS examples to pass the schema and Schematron error phase. It also expects `verified-quality.xml` to pass and the four simulator examples to fail at least one structural check. Warnings are separate.
+3. To check one synthetic input, run `python3 scripts/check-qrda.py cms.zip example.xml`. A schema failure or Schematron error returns a nonzero exit code. QRDA-III Analysis runs local checks in a browser worker. CMS business rules, identity, eligibility and API acceptance require separate validation.
 4. For data updates, set `CMS_REVISION` to a full reviewed Git SHA and run `npm run sync:cms`. Check the diff against [CMS measure data](https://github.com/CMSgov/qpp-measures-data), the [QRDA version index](https://ecqi.healthit.gov/qrda/versions) and effective-year updates. Review the generated timestamp as well. Record the revision and SHA-256 values from `shasum -a 256 public/data/*-compact.json` in `scripts/cms-snapshots.json` only after review. A digest pins the reviewed download. It does not establish CMS endorsement.
 
 ## Assessment register
 
 | Finding | Implemented behavior | Remaining evidence or limitation |
 |---|---|---|
-| 01 | Removed CMS JSON download and converter. Simulations affect plans only. | Submission is unsupported. |
+| 01 | QPP JSON includes every supported original Quality measure. Simulations affect plans only. | Submission is unsupported. |
 | 02 | Impossible counts stay invalid. Duplicate PI and IA records block scenarios. | No partial conversion, inferred reporting dates or automated end-to-end reporting declaration. |
-| 03 | Separate CMS XSD and Schematron command, local diagnostics in browser. | [CMS implementation guide](https://ecqi.healthit.gov/sites/default/files/2026-CMS-QRDA-III-EC-IG-v1.1.pdf) and structural checks do not cover every submission edit. |
+| 03 | Browser worker checks the CMS schema and Schematron assertions. A separate Python command runs the reference checks. | [CMS implementation guide](https://ecqi.healthit.gov/sites/default/files/2026-CMS-QRDA-III-EC-IG-v1.1.pdf) and structural checks do not cover every submission edit. |
 | 04 | TIN format, NPI checksum, year and calendar checks. Null-flavored IDs provide no usable identifier. | Ownership and annual EHR certification require verification. |
 | 05 | Require Traditional individual context and reject MVP markers. | Group, APP, SSP, APM and MVP calculations unavailable. |
 | 06 | Retain raw observations by organizer. Withhold ambiguous and all seven multi-rate records. | Population aggregation remains unsupported. |
@@ -41,3 +41,21 @@ QPPulse supports educational scenarios for individual clinicians. A calculated s
 | 26 | Pin upstream revision, review snapshot hashes and reject mixed versions. | Review changes before each refresh. |
 
 The [decision log](cms-decisions.tsv) records the verification steps. Neither local tests nor structural checks provide certification.
+
+## Reproducing the conversion demo
+
+Use [CMS QPP Conversion Tool revision 09e11ea](https://github.com/CMSgov/qpp-conversion-tool/tree/09e11ea424b9f3f8056a5081ae86d37df45bc1ca) and the support archive above. From the QPPulse root, set `CONVERTER` to the absolute path of the checkout. With Maven and JDK 23 installed, run the commands below.
+
+```sh
+python3 scripts/prepare-qrda.py cms.zip "$CONVERTER"
+(cd "$CONVERTER" && mvn -B -ntp -pl commandline -am package -Dmaven.test.skip=true)
+work=$(mktemp -d)
+cp public/samples/verified-quality.xml "$work/demo.xml"
+(cd "$work" && java -jar "$CONVERTER/commandline/target/commandline.jar" demo.xml)
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open("src/core/__tests__/verified-quality.json"))' "$work/demo-qpp.json"
+npm test
+```
+
+The generator verifies both input digests and packages eight schema files, 425 assertions and single-stratum population identifiers. The test compares every JSON field for the synthetic example. The seven Schematron warnings refer to optional external observation references. Success on this example does not establish general converter equivalence or submission acceptance.
+
+The converter requires one full-year 2026 individual Quality section, unambiguous provider identifiers, supported single-rate eCQMs and an explicit uniform reporting answer on uploads. Only the bundled demo supplies a simulated answer. Combined PI/IA files, mixed reporting answers and unsupported measures cannot be converted. Review [CMS Quality requirements](https://qpp.cms.gov/reporting-requirements/ways-to-report/traditional-mips/quality) separately from the local export checks.

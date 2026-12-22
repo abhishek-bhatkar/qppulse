@@ -9,6 +9,12 @@ export const SAMPLE_FILES = [
     tone: 'amber',
   },
   {
+    id: 'verified-quality.xml',
+    label: 'QPP JSON demo',
+    blurb: '7 Quality measures · Verified against the CMS converter · Synthetic only',
+    tone: 'clinical',
+  },
+  {
     id: 'submission-blockers.xml',
     label: 'File with errors',
     blurb: '4 issues to fix: cert ID, case minimum, count above eligible, unknown measure',

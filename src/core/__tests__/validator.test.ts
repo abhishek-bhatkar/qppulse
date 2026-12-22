@@ -84,14 +84,14 @@ function find(
 }
 
 describe('validateQrda — samples', () => {
-  it('passes the at-risk sample with completeness and sufficiency warnings', () => {
+  it('passes the at-risk sample with only a completeness warning', () => {
     const parsed = parseQrda(sampleXml('at-risk-primary-care.xml'))
     const findings = validateQrda(parsed, cmsData)
     const summary = summarizeFindings(findings)
 
     expect(summary.fail).toBe(0)
     expect(summary.blockers).toEqual([])
-    expect(summary.warn).toBe(2)
+    expect(findings.filter(f => f.severity === 'warn').map(f => f.code)).toEqual(['COMPLETENESS_UNVERIFIED'])
     expect(find(findings, 'warn', 'COMPLETENESS_UNVERIFIED')).toBeDefined()
     expect(find(findings, 'pass', 'EHR_CERT_ID_PRESENT')).toBeDefined()
     expect(find(findings, 'pass', 'PROGRAM_NAME_PRESENT')).toBeDefined()
@@ -133,13 +133,13 @@ describe('validateQrda — samples', () => {
     expect(find(findings, 'pass', 'CASE_MINIMUM_OK', '134')).toBeDefined()
   })
 
-  it('keeps reporting warnings for the high performer sample', () => {
+  it('allows more than six measures in the high performer sample', () => {
     const parsed = parseQrda(sampleXml('high-performer.xml'))
     const findings = validateQrda(parsed, cmsData, { completenessPercent: 100 })
     const summary = summarizeFindings(findings)
 
     expect(summary.fail).toBe(0)
-    expect(summary.warn).toBe(2)
+    expect(findings.filter(f => f.severity === 'warn').map(f => f.code)).toEqual(['COMPLETENESS_UNVERIFIED'])
     expect(summary.pass).toBeGreaterThan(10)
     expect(find(findings, 'pass', 'TOPPED_OUT_CAPPED', '130')).toBeDefined()
     expect(find(findings, 'warn', 'NO_BENCHMARK')).toBeUndefined()

@@ -1,8 +1,12 @@
 # Synthetic QRDA-III Samples
 
-These four XML files are **synthetic, fabricated examples** for QPPulse. They are not real patient records, not real clinician submissions, and not official CMS files. They contain **no PHI**. All population counts are invented for demonstration. Do not submit them to CMS or load real PHI into this demo.
+These five XML files are **synthetic, fabricated examples** for QPPulse. They are not real patient records, not real clinician submissions, and not official CMS files. They contain **no PHI**. All population counts are invented for demonstration. Do not submit them to CMS or load real PHI into this demo.
 
-## What is real and what is placeholder
+## QPP JSON demo
+
+`verified-quality.xml` adapts the 2026 CMS group example to a synthetic individual with seven Quality measures and test certification ID `2026C7817H3DCM9`. The CMS schema and Schematron error phase pass. Seven optional reference warnings remain. See [verification instructions](../../docs/cms-controls.md) for the converter comparison.
+
+## Simulator samples
 
 | Item | Value | Notes |
 | --- | --- | --- |
@@ -17,7 +21,7 @@ These four XML files are **synthetic, fabricated examples** for QPPulse. They ar
 
 The files illustrate the CMS 2026 QRDA-III IG structure (`ClinicalDocument` `2.16.840.1.113883.10.20.27.1.2:2025-05-01`, Measure Section `.27.2.3:2025-05-01` + `.27.2.1:2020-12-01` with nested Reporting Parameters Act, organizers `.27.3.17:2025-05-01`, measure data observations `.27.3.16:2025-05-01` alongside `.27.3.5:2016-09-01`, and real `reference/externalObservation/id/@root` population UUIDs). Each `ASSERTION` observation holds the count in a nested `MSRAGG` observation with `xsi:type="INT"`. QPPulse itself does not run full HL7 Schematron validation, so a clean pre-check here does not guarantee submission acceptance.
 
-All four synthetic demos fail at least one CMS structural check. Use them for simulator tests only.
+The four simulator samples below fail at least one CMS structural check. Use them for simulator tests only.
 
 ## Files and expected baseline results
 
@@ -25,7 +29,7 @@ All results use the default QPPulse options: weights Quality 30 / PI 25 / IA 15 
 
 ### 1. `at-risk-primary-care.xml` (default sample)
 
-A 7-measure single-stratum eCQM file with local warnings about coverage and reporting sufficiency.
+A 7-measure single-stratum eCQM file with a local warning about data completeness.
 
 | Measure | Pop. | Eligible | NUMER | Rate | Points | Top six |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -57,7 +61,7 @@ The app withholds the score and plan exports. It never clamps an impossible inpu
 
 ### 3. `high-performer.xml`
 
-An 8-measure single-stratum file with local warnings about coverage and reporting sufficiency.
+An 8-measure single-stratum file with a local warning about data completeness.
 
 - Top six: 001 (10.0), 005 (10.0), 008 (10.0), 236 (10.0), 318 (10.0), 374 (10.0).
 - Measure 378 (`CMS75v14`, inverse, 0/40) earns 10.0 points but ranks 7 and stays out of the top six because six measures with equal points win the measure-ID tie-break.

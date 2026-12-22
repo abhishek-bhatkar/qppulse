@@ -4,7 +4,7 @@ Back to [`README.md`](../README.md). For scoring math, caps, exclusions, and lim
 
 ## Input Requirements & Local Parsing
 
-- Drop a file, use the file picker, or load one of four synthetic samples. Nothing uploads.
+- Drop a file, use the file picker, or load one of five synthetic samples. Nothing uploads.
 - Files must be `.xml`, non-empty, and at most `20 MB`.
 
 ## CMS 2026 QRDA-III IG Template OIDs & Identifiers
@@ -26,7 +26,7 @@ Back to [`README.md`](../README.md). For scoring math, caps, exclusions, and lim
 - **Structural & Quality checks:** XML well-formedness; HL7 v3 namespace; QRDA-III templates; reporting parameters; EHR Certification ID; full-year period; `programName`; DENOM/NUMER bounds; case minimum `20`; data completeness warning; topped-out cap; inverse measures; unknown eCQM UUIDs.
 - **PI & IA checks:** section presence, reporting period, HIE conflict, required PI measures, unknown IDs, non-canonical Y/N values, and IA activity count.
 
-See [CMS controls](cms-controls.md) for separate schema and Schematron checks. Submission conversion is disabled.
+See [CMS controls](cms-controls.md) for separate schema and Schematron checks. The local QPP JSON download supports a limited set of individual Quality reports. QPPulse never submits files.
 
 ## CMS Data Source & Sync
 

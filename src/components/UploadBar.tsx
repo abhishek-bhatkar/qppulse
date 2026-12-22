@@ -330,7 +330,7 @@ export function UploadTrigger({
   disabled = false,
   loading = false,
   onRequestUpload,
-  label = 'Upload file',
+  label = 'Upload QRDA-III',
   shortLabel,
   title = 'Upload a QRDA-III XML export from your EHR (or drag and drop anywhere on the page)',
   className = 'btn-primary min-h-7 whitespace-nowrap',

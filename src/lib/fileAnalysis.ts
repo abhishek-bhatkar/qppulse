@@ -40,13 +40,13 @@ export function reportedSections(parsed: ParsedQrda, data: EcqmData, reference: 
 }
 
 export function fileAnalysisText(
-  parsed: ParsedQrda, sections: ReturnType<typeof reportedSections>, findings: ValidationFinding[], demo: boolean,
+  parsed: ParsedQrda, sections: ReturnType<typeof reportedSections>, findings: ValidationFinding[], structuralStatus: string,
 ) {
   return [
-    'QPPulse file analysis',
+    'QPPulse QRDA-III file analysis',
     `Program: ${parsed.programName ? programNameLabel(parsed.programName) : absent}`,
     `Reporting period: ${formatReportingPeriod(parsed.reportingPeriod?.low, parsed.reportingPeriod?.high)}`,
-    `CMS structural validation: ${demo ? 'Failed · Synthetic sample for simulation only' : 'Not run on this upload'}`,
+    `CMS structural validation: ${structuralStatus}`,
     'Submission readiness and data completeness: unverified',
     'Cost: unavailable',
     ...sections.flatMap(({ title, rows }) => [

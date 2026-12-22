@@ -6,7 +6,7 @@ Back to [`README.md`](../README.md). For scoring rules and limits, see [`scoring
 
 - **Root:** `index.html`, `package.json`, `vite.config.ts` (Vite + Vitest `jsdom`), `tsconfig.json`, `tailwind.config.js`, [`amplify.jsonc`](../amplify.jsonc).
 - **Scripts:** `scripts/fetch-cms-data.mjs` (`npm run sync:cms` → `ecqm-compact.json`, `pi-ia-compact.json`).
-- **Public:** `public/data/` (`ecqm-compact.json`, `pi-ia-compact.json`); `public/samples/` (`at-risk-primary-care.xml`, `submission-blockers.xml`, `high-performer.xml`, `complete-with-pi-ia.xml`, [`README.md`](../public/samples/README.md)).
+- **Public:** `public/data/` (`ecqm-compact.json`, `pi-ia-compact.json`); `public/samples/` (`at-risk-primary-care.xml`, `submission-blockers.xml`, `high-performer.xml`, `complete-with-pi-ia.xml`, `verified-quality.xml`, [`README.md`](../public/samples/README.md)).
 - **App:** `src/main.tsx`, `src/App.tsx` (state, non-fatal PI/IA loading, tabs, jump strip, exports), `src/index.css`.
 - **`src/core/`** (pure TypeScript, no React imports): module inventory below, plus `__tests__/`.
 - **`src/lib/`:** `constants.ts`, `copy.ts`, `format.ts`, `actionPlan.ts`, `useAnimatedNumber.ts`.
@@ -19,6 +19,8 @@ Pure TypeScript modules with no React imports:
 | Module | Responsibility |
 | --- | --- |
 | `types.ts` | Shared data, scoring, simulation, validation, readiness, and template-root types |
+| `qrda.worker.ts`, `qrdaStructure.ts` | Local schema and Schematron checks using bundled 2026 resources |
+| `qppJson.ts` | Original-file Quality conversion with population and completeness checks for the export |
 | `qrdaParser.ts` | `DOMParser` QRDA-III reader for Quality, PI, IA, reporting periods, `programName`, and EHR Certification ID |
 | `validator.ts` | Structural, Quality, PI, and IA pre-check findings |
 | `scorer.ts` | CMS 2026 Quality rules, Top-6 selection, small-practice bonus/reweighting, normalized weights, composite, payment adjustment |

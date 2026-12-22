@@ -126,7 +126,7 @@ function scrollToSection(id: string) {
 }
 
 const TABS: Array<{ id: TabId; label: string; shortLabel: string; icon: typeof ChartBar }> = [
-  { id: 'precheck', label: 'File Analysis', shortLabel: 'Analysis', icon: FileSearch },
+  { id: 'precheck', label: 'QRDA-III Analysis', shortLabel: 'QRDA-III', icon: FileSearch },
   { id: 'overview', label: 'Score Simulator', shortLabel: 'Simulator', icon: ChartBar },
   { id: 'readiness', label: '2027 Preview', shortLabel: '2027', icon: GitCompareArrows },
 ]
@@ -363,7 +363,7 @@ export default function App() {
         setSource({ name: sampleId, xml })
         setActiveSampleId(sampleId)
         resetForSource()
-        setActiveTab('overview')
+        setActiveTab(sampleId === 'verified-quality.xml' ? 'precheck' : 'overview')
       } catch (err) {
         if (token !== requestRef.current) return
         setUploadError(err instanceof Error ? err.message : 'Could not load that sample.')
@@ -1204,7 +1204,7 @@ export default function App() {
                             onClick={() => showTab('precheck')}
                           >
                             <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            Open File Analysis
+                            Open QRDA-III Analysis
                           </button>
                           <button
                             type="button"
@@ -1224,7 +1224,7 @@ export default function App() {
                     <p className="my-2 text-sm">{!isSupportedProgram(parsed)
                       ? 'This simulator covers 2026 Traditional MIPS individual reporting only.'
                       : 'Resolve the file or reporting period issues before modeling a score.'}</p>
-                    <button className="btn-primary" onClick={() => showTab('precheck')}>Open File Analysis</button>
+                    <button className="btn-primary" onClick={() => showTab('precheck')}>Open QRDA-III Analysis</button>
                   </section>
                 ) : simulation ? (
                   <div className="space-y-2.5">
@@ -1518,6 +1518,8 @@ export default function App() {
               ) : activeTab === 'precheck' ? (
                 <Suspense fallback={<TabPanelSkeleton />}>
                   <PreCheckInspector
+                    xml={source.xml}
+                    onExportJson={(json) => downloadTextFile(json, 'application/json', `qppulse-${activeSampleId ? 'DEMO-' : ''}quality-${exportStamp()}.json`)}
                     findings={findings}
                     data={data}
                     reference={piIaData}

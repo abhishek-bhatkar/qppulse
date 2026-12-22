@@ -383,7 +383,7 @@ describe('validateQrda — PI, IA, and Outcome/HP checks', () => {
     const summary = summarizeFindings(findings)
 
     expect(summary.fail).toBe(0)
-    expect(findings.filter(f => f.severity === 'warn').map(f => f.code)).toEqual(expect.arrayContaining(['COMPLETENESS_UNVERIFIED', 'QUALITY_SUFFICIENCY_UNVERIFIED', 'PI_ENGAGEMENT_LEVEL']))
+    expect(findings.filter(f => f.severity === 'warn').map(f => f.code)).toEqual(expect.arrayContaining(['COMPLETENESS_UNVERIFIED', 'PI_ENGAGEMENT_LEVEL']))
     expect(findings.some((f) => f.code === 'QUALITY_OUTCOME_OR_HP_PRESENT' && f.severity === 'pass')).toBe(true)
     expect(findings.some((f) => f.code === 'PI_SECTION_PRESENT' && f.severity === 'pass')).toBe(true)
     expect(findings.some((f) => f.code === 'PI_REPORTING_PERIOD' && f.severity === 'pass')).toBe(true)

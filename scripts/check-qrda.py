@@ -58,7 +58,9 @@ with TemporaryDirectory() as directory:
     else:
         examples = sorted((root / "Sample Files").glob("*.xml"))
         demos = sorted((Path(__file__).resolve().parents[1] / "public/samples").glob("*.xml"))
+        positive = Path(__file__).resolve().parents[1] / "public/samples/verified-quality.xml"
+        demos.remove(positive)
         if len(examples) != 5 or len(demos) != 4:
             parser.error("Review the changed fixture set")
-        checks = [check(path) for path in examples] + [not check(path) for path in demos]
+        checks = [check(path) for path in [*examples, positive]] + [not check(path) for path in demos]
     raise SystemExit(0 if all(checks) else 1)
