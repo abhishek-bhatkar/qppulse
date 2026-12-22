@@ -40,7 +40,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
   const adjustment = score.paymentAdjustmentPercent
   if (adjustment === null) {
     return (
-      <section className="card p-3" aria-labelledby="revenue-heading">
+      <section className="p-2.5 sm:px-3 sm:py-2.5" aria-labelledby="revenue-heading">
         <h2 id="revenue-heading" className="card-title">2028 Medicare payment scenario</h2>
         <p className="mt-1 text-sm">Above threshold. CMS determines the positive adjustment through budget-neutral scaling.</p>
         <p className="mt-1 text-xs text-ink-600">Eligibility and the amount cannot be determined from this file.</p>
@@ -52,7 +52,7 @@ export function RevenueEstimator({ score, partBRevenue, onPartBRevenueChange }: 
 
   return (
     <section
-      className="card stage-in min-w-0 p-2.5 sm:px-3 sm:py-2.5"
+      className="stage-in min-w-0 p-2.5 sm:px-3 sm:py-2.5"
       style={{ animationDelay: '120ms' }}
       aria-labelledby="revenue-heading"
     >

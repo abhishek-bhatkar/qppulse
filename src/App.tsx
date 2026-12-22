@@ -210,6 +210,7 @@ export default function App() {
   const [iaWhatIf, setIaWhatIf] = useState<IaWhatIfOverrides>(() => emptyIaWhatIf())
   const [partBRevenue, setPartBRevenue] = useState(DEFAULT_PART_B_REVENUE)
   const [highlightedMeasure, setHighlightedMeasure] = useState<string | null>(null)
+  const [focusCoverageKey, setFocusCoverageKey] = useState<string | null>(null)
   const [printedAt, setPrintedAt] = useState<string>(() => new Date().toISOString())
   const [undoSnapshot, setUndoSnapshot] = useState<ResetSnapshot | null>(null)
 
@@ -351,6 +352,7 @@ export default function App() {
 
   const resetForSource = useCallback(() => {
     dismissUndo()
+    setFocusCoverageKey(null)
     setAdjustments({})
     setEstimatesAdded([])
     setOptions(defaultOptions())
@@ -623,6 +625,14 @@ export default function App() {
       })
     return { topSixMeasures: topSix, excludedMeasures: excluded }
   }, [simulation])
+
+  const firstEditable = topSixMeasures.find((measure) => measure.measureId)
+    ?? excludedMeasures.find((measure) => measure.measureId)
+
+  function showTab(tab: TabId, coverageKey: string | null = null) {
+    setFocusCoverageKey(coverageKey)
+    setActiveTab(tab)
+  }
 
   const activeClosures = useMemo(() => {
     if (!simulation) return 0
@@ -1086,7 +1096,7 @@ export default function App() {
                       aria-label={fullLabel}
                       aria-controls={`panel-${tab.id}`}
                       tabIndex={active ? 0 : -1}
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={() => showTab(tab.id)}
                       onKeyDown={(event) => {
                         const index = TABS.findIndex((t) => t.id === tab.id)
                         let nextIndex: number | null = null
@@ -1097,7 +1107,7 @@ export default function App() {
                         if (nextIndex === null) return
                         event.preventDefault()
                         const next = TABS[nextIndex]
-                        setActiveTab(next.id)
+                        showTab(next.id)
                         document.getElementById(`tab-${next.id}`)?.focus()
                       }}
                       className={`inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[11.5px] font-medium transition-[background-color,color,box-shadow] focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 sm:flex-none sm:px-2.5 ${
@@ -1190,7 +1200,7 @@ export default function App() {
                           <button
                             type="button"
                             className="btn-primary"
-                            onClick={() => setActiveTab('precheck')}
+                            onClick={() => showTab('precheck')}
                           >
                             <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                             Open File Check
@@ -1213,7 +1223,7 @@ export default function App() {
                     <p className="my-2 text-sm">{!isSupportedProgram(parsed)
                       ? 'This simulator covers 2026 Traditional MIPS individual reporting only.'
                       : 'Resolve the file or reporting period issues before modeling a score.'}</p>
-                    <button className="btn-primary" onClick={() => setActiveTab('precheck')}>Open File Check</button>
+                    <button className="btn-primary" onClick={() => showTab('precheck')}>Open File Check</button>
                   </section>
                 ) : simulation ? (
                   <div className="space-y-2.5">
@@ -1241,7 +1251,7 @@ export default function App() {
                           simulation={simulation}
                           measureYear={meta.measureYear}
                         />
-                        <div className="flex min-w-0 flex-col gap-2.5">
+                        <div className="card flex min-w-0 flex-col divide-y divide-rule-soft overflow-hidden">
                           <RoiCallout
                             roi={roi}
                             score={simulation.score}
@@ -1328,7 +1338,6 @@ export default function App() {
                                     {(['pi', 'ia'] as const).map((key) => {
                                       const category = simulation.score.categories[key]
                                       const target = sources[key] === 'estimate' || sources[key] === 'missing' ? 'scoring-assumptions' : `${key}-section`
-                                      const value = Number.isInteger(category.score) ? category.score : fmtNumber(category.score, 1)
                                       return (
                                         <a
                                           key={key}
@@ -1344,7 +1353,7 @@ export default function App() {
                                           <span className="text-ink-600 tabular-nums">
                                             {category.weight === 0
                                               ? key === 'pi' && simulation.score.piReweighted ? 'Reweighted 0%' : '0% weight'
-                                              : sources[key] === 'missing' ? sourceLabels.missing : `${sourceLabels[sources[key]]} ${value}%`}
+                                              : sourceLabels[sources[key]]}
                                           </span>
                                         </a>
                                       )
@@ -1439,6 +1448,7 @@ export default function App() {
                           completenessThreshold={meta.dataCompletenessThreshold}
                           coverage={options.coverage}
                           assumedPercent={options.completenessPercent}
+                          focusCoverageKey={focusCoverageKey}
                           onCoverageChange={handleCoverageChange}
                           onClosuresChange={handleClosuresChange}
                         />
@@ -1506,6 +1516,7 @@ export default function App() {
                     parsed={parsed}
                     sourceName={source.name}
                     demo={activeSampleId !== null}
+                    onReviewCompleteness={firstEditable ? () => showTab('overview', firstEditable.scoreKey) : undefined}
                   />
                 </Suspense>
               ) : readiness ? (

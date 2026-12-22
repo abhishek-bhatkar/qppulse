@@ -40,6 +40,7 @@ interface MeasureTableProps {
   assumedPercent: number
   onCoverageChange: (measureId: string, value: { reported: number; eligible: number } | null) => void
   onClosuresChange: (scoreKey: string, closures: number) => void
+  focusCoverageKey?: string | null
 }
 
 function statusExplanation(
@@ -87,7 +88,7 @@ function hasPercentileData(percentiles: PercentileMap | null): percentiles is Pe
 }
 
 interface MeasureRowProps extends Pick<MeasureTableProps,
-  'measureYear' | 'completenessThreshold' | 'coverage' | 'assumedPercent' | 'onCoverageChange' | 'onClosuresChange'
+  'measureYear' | 'completenessThreshold' | 'coverage' | 'onCoverageChange' | 'onClosuresChange' | 'focusCoverageKey'
 > {
   measure: SimulatedMeasure
   baseline: MeasureScore
@@ -108,11 +109,12 @@ function MeasureRow({
   measureYear,
   completenessThreshold,
   coverage,
-  assumedPercent,
   onCoverageChange,
   onClosuresChange,
+  focusCoverageKey,
 }: MeasureRowProps) {
-  const [open, setOpen] = useState(false)
+  const focusCoverage = focusCoverageKey === measure.scoreKey
+  const [open, setOpen] = useState(focusCoverage)
 
   const isInverse = measure.isInverse
   const scored = measure.status === 'scored'
@@ -141,7 +143,7 @@ function MeasureRow({
   const roundedPercent = Number(percent?.toFixed(2))
   const belowThreshold = percent !== null && percent < completenessThreshold
   const coverageLabel = percent === null
-    ? invalidCoverage ? 'Invalid coverage' : `Assumed coverage ${assumedPercent}%`
+    ? invalidCoverage ? 'Invalid coverage' : null
     : `Coverage ${belowThreshold && roundedPercent >= completenessThreshold ? '<' : ''}${roundedPercent}%`
   const coverageErrorId = `coverage-error-${measure.scoreKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`
 
@@ -329,7 +331,7 @@ function MeasureRow({
             ) : null}
             {typeLabel ? ` · ${typeLabel}` : ''}
             {measure.isHighPriority ? ' · High priority' : ''}
-            {measureId ? (
+            {measureId && coverageLabel ? (
               <span className={invalidCoverage || belowThreshold ? 'font-semibold text-alert-700' : 'text-ink-500'}>
                 {' · '}{coverageLabel}
               </span>
@@ -510,13 +512,14 @@ function MeasureRow({
               <fieldset className="no-print col-span-full min-w-0 border-t border-rule-soft pt-1">
                 <legend className="pr-2 text-[11px] font-semibold text-ink-700">All-payer coverage · {measure.measureId}</legend>
                 <p className="mb-1 text-[11px] leading-snug text-ink-600">
-                  Enter counts across all payers for {measureYear}. Leave both blank to assume {assumedPercent}% coverage.
+                  Enter counts across all payers for {measureYear}. Leave both blank to use the assumed coverage above.
                 </p>
                 <div className="flex flex-wrap items-end gap-2">
                   {(['reported', 'eligible'] as const).map((key) => (
                     <label key={key} className="min-w-0 flex-1 basis-28 sm:max-w-36 text-[11px] font-medium text-ink-700">
                       {key === 'reported' ? 'Reported cases' : 'Eligible cases'}
                       <input
+                        autoFocus={key === 'reported' && focusCoverage}
                         type="number"
                         min={key === 'eligible' ? 1 : 0}
                         step={1}
@@ -656,6 +659,7 @@ export function MeasureTable({
   assumedPercent,
   onCoverageChange,
   onClosuresChange,
+  focusCoverageKey,
 }: MeasureTableProps) {
   const selection = score.qualitySelection
   const rowProps = (measure: SimulatedMeasure) => ({
@@ -668,9 +672,9 @@ export function MeasureTable({
     measureYear,
     completenessThreshold,
     coverage,
-    assumedPercent,
     onCoverageChange,
     onClosuresChange,
+    focusCoverageKey,
   })
 
   const renderRow = (measure: SimulatedMeasure) => (
@@ -712,6 +716,7 @@ export function MeasureTable({
           ) : null}
         </span>
       </div>
+      <p className="px-3 pt-2 text-[11px] text-ink-500 sm:px-3.5">Assumed coverage: {assumedPercent}% per measure unless you enter all-payer counts.</p>
 
       {/* Column header (desktop / tablet) */}
       <div className="measure-table-head hidden border-b border-rule-soft bg-ink-50/60 px-3 py-1 text-[11px] font-semibold text-ink-500 sm:px-3.5 md:grid md:grid-cols-[minmax(0,1fr)_64px_104px_64px_24px] md:gap-x-3 lg:grid-cols-[minmax(0,1fr)_68px_136px_98px_64px_24px]">

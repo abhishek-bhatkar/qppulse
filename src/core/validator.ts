@@ -607,7 +607,7 @@ export function validateQrda(
       severity: 'warn',
       code: 'QUALITY_SUFFICIENCY_UNVERIFIED',
       title: 'Quality reporting sufficiency is unverified',
-      detail: `This file contains ${distinct.size} distinct measure(s). Traditional MIPS generally requires six including an outcome, or a high-priority measure when no outcome is applicable, or a complete specialty set. Other submissions and specialty-set eligibility are not established here.`,
+      detail: `This file contains ${distinct.size} distinct ${distinct.size === 1 ? 'measure' : 'measures'}. Traditional MIPS generally requires six including an outcome, or a high-priority measure when no outcome is applicable, or a complete specialty set. Other submissions and specialty-set eligibility are not established here.`,
       fixHint: 'Review the full submission, applicable outcome measures, and specialty-set requirements.',
     })
     const isMeasureSlotEligible = (measure: ParsedMeasure) =>

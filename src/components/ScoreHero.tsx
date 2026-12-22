@@ -192,11 +192,13 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
             <div className="min-w-0 py-1.5 pl-2.5">
               <span className="block text-[11px] font-medium leading-tight text-ink-600">Payment adj.</span>
               <span
-                className={`mt-0.5 block font-mono text-[17px] font-bold leading-none tracking-[-0.03em] tabular-nums ${
+                className={`mt-0.5 block font-mono font-bold leading-tight tracking-[-0.03em] tabular-nums ${
+                  score.paymentAdjustmentPercent === null ? 'text-[11px] sm:text-xs' : 'text-[17px] leading-none'
+                } ${
                   score.paymentAdjustmentPercent === null || score.paymentAdjustmentPercent >= 0 ? 'text-care-700' : 'text-alert-700'
                 }`}
               >
-                {score.paymentAdjustmentPercent === null ? 'CMS scaled' : fmtSignedPercent(score.paymentAdjustmentPercent, 2)}
+                {score.paymentAdjustmentPercent === null ? 'Pending CMS calculation' : fmtSignedPercent(score.paymentAdjustmentPercent, 2)}
               </span>
               <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-500">Medicare Part B</span>
             </div>

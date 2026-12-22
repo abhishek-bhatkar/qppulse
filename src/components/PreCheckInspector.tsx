@@ -29,6 +29,7 @@ interface PreCheckInspectorProps {
   parsed: ParsedQrda
   demo: boolean
   sourceName: string
+  onReviewCompleteness?: () => void
 }
 
 type FilterKey = 'all' | Severity
@@ -140,7 +141,11 @@ function renderWithUuids(text: string): ReactNode {
   return nodes
 }
 
-function FindingRow({ finding }: { finding: ValidationFinding }) {
+function FindingRow({ finding, showSeverity, onReviewCompleteness }: {
+  finding: ValidationFinding
+  showSeverity: boolean
+  onReviewCompleteness?: () => void
+}) {
   const display = humanizeFinding(finding)
   const tone =
     display.severity === 'fail'
@@ -185,12 +190,12 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
             <h3 className="text-[13px] font-semibold leading-snug text-ink-900">
               {renderWithUuids(display.title)}
             </h3>
-            <span
+            {showSeverity ? <span
               className={`badge ${tone.pill}`}
               title={`Rule ${display.code}: ${humanizeTechnicalDetail(display.rawDetail)}`}
             >
               {tone.label}
-            </span>
+            </span> : null}
             {display.measureId ? (
               <span className="badge border-transparent bg-clinical-100/70 font-mono text-[11px] text-clinical-700">
                 Measure {renderWithUuids(display.measureId)}
@@ -206,6 +211,11 @@ function FindingRow({ finding }: { finding: ValidationFinding }) {
               {renderWithUuids(display.fixHint)}
             </p>
           ) : null}
+          {finding.code === 'COMPLETENESS_UNVERIFIED' && onReviewCompleteness ? (
+            <button type="button" onClick={onReviewCompleteness} className="no-print mt-2 inline-flex items-center gap-1 text-[11.5px] font-semibold text-clinical-700 underline underline-offset-2">
+              Review measure coverage <ChevronRight className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       </div>
     </li>
@@ -217,6 +227,7 @@ export function PreCheckInspector({
   parsed,
   sourceName,
   demo,
+  onReviewCompleteness,
 }: PreCheckInspectorProps) {
   const summary = useMemo(() => summarizeFindings(findings), [findings])
   const [filter, setFilter] = useState<FilterKey>(() =>
@@ -272,44 +283,63 @@ export function PreCheckInspector({
           : '—'
 
   return (
-    <div className="space-y-5">
-      <section className="card min-w-0 p-5 sm:p-6" aria-labelledby="precheck-heading">
-        <div className="min-w-0">
-          <h2
-            id="precheck-heading"
-            className="text-pretty font-display text-[26px] font-medium leading-[1.1] tracking-[-0.02em] text-ink-900 sm:text-[30px]"
-          >
-            File checks
-          </h2>
-          <p className="mt-1.5 max-w-[70ch] text-[12.5px] leading-relaxed text-ink-600 text-pretty">
-            Local diagnostics only. CMS submission acceptance is unverified.{' '}
-            {demo ? 'This synthetic example fails the CMS 2026 structural checks. Use it only for simulation.'
-              : 'CMS schema and Schematron checks have not run in this browser.'}
-          </p>
-        </div>
-
-        {/* Hairline summary ledger */}
-        <div className="mt-5 grid grid-cols-3 gap-x-3 border-y border-rule py-4 sm:gap-x-0 sm:divide-x sm:divide-rule">
-          <div className="min-w-0 sm:px-4 sm:first:pl-0">
-            <span className="stat-label block">Fix first</span>
-            <span
-              className={`stat-value mt-1 block ${summary.fail > 0 ? 'text-alert-700' : 'text-care-700'}`}
+    <div className="space-y-3">
+      <section className="card min-w-0 p-3 sm:p-4" aria-labelledby="precheck-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="precheck-heading" className="font-display text-[22px] leading-tight text-ink-900">
+              File checks
+            </h2>
+            <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-600">
+              <div>
+                <dt>CMS structural validation</dt>
+                <dd className={demo ? 'font-semibold text-alert-700' : 'font-semibold text-ink-900'}>
+                  {demo ? 'Failed · Synthetic sample for simulation only' : 'Not run on this upload'}
+                </dd>
+              </div>
+              <div>
+                <dt>Submission readiness</dt>
+                <dd className="font-semibold text-ink-900">Unverified</dd>
+              </div>
+            </dl>
+          </div>
+          <div>
+            <h3 className="mb-1 text-xs font-semibold">Local scoring diagnostics</h3>
+            <div
+              className="no-print grid grid-cols-2 gap-0.5 sm:grid-cols-4 rounded-lg border border-rule bg-ink-50 p-0.5"
+              role="group"
+              aria-label="Filter checks"
             >
-              {summary.fail}
-            </span>
-            <span className="stat-note mt-1.5 block">Local blocking issues</span>
-          </div>
-          <div className="min-w-0 sm:px-4">
-            <span className="stat-label block">Review</span>
-            <span className={`stat-value mt-1 block ${summary.warn > 0 ? 'text-amber-700' : 'text-ink-900'}`}>
-              {summary.warn}
-            </span>
-            <span className="stat-note mt-1.5 block">Review or confirm</span>
-          </div>
-          <div className="min-w-0 sm:px-4 sm:last:pr-0">
-            <span className="stat-label block">Passed</span>
-            <span className="stat-value mt-1 block text-care-700">{summary.pass}</span>
-            <span className="stat-note mt-1.5 block">Checks passed</span>
+              {(Object.keys(FILTER_LABELS) as FilterKey[]).map((key) => {
+                const active = filter === key
+                const activeClass =
+                  key === 'fail'
+                    ? 'bg-alert-600 text-white'
+                    : key === 'warn'
+                      ? 'bg-amber-700 text-white'
+                      : 'bg-ink-900 text-white'
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilter(key)}
+                    aria-pressed={active}
+                    className={`inline-flex min-h-9 items-center justify-center rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
+                      active ? activeClass : 'text-ink-600 hover:bg-white hover:text-ink-900'
+                    }`}
+                  >
+                    {FILTER_LABELS[key]}
+                    <span
+                      className={`ml-1.5 font-mono text-[11px] tabular-nums ${
+                        active ? 'text-white/90' : 'text-ink-600'
+                      }`}
+                    >
+                      {counts[key]}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
 
@@ -331,7 +361,7 @@ export function PreCheckInspector({
             ) : null}
           </div>
         ) : summary.warn > 0 ? (
-          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
             {findings.some(blocksModel) ? 'Modeling unavailable. Review the flagged inputs.' : 'Review the warnings before interpreting this scenario.'}
           </p>
         ) : (
@@ -344,9 +374,9 @@ export function PreCheckInspector({
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:items-start print:grid-cols-1">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:items-start print:grid-cols-1">
         <aside
-          className="card min-w-0 p-4 sm:p-5 xl:sticky xl:top-[64px] xl:self-start"
+          className="order-last xl:order-first card min-w-0 p-4 sm:p-5 xl:sticky xl:top-[64px] xl:self-start"
           aria-labelledby="file-details-heading"
         >
           <h2
@@ -538,60 +568,17 @@ export function PreCheckInspector({
         </aside>
 
         <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="findings-heading">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <h2
-              id="findings-heading"
-              className="text-[14px] font-semibold tracking-[-0.01em] text-ink-900"
-            >
-              {filter === 'all' ? 'All checks' : FILTER_LABELS[filter]}
-              <span className="ml-2 font-mono text-[12.5px] font-semibold text-ink-600 tabular-nums">
-                {counts[filter]}
-              </span>
-            </h2>
-
-            <div
-              className="no-print inline-flex flex-wrap gap-0.5 rounded-lg border border-rule bg-ink-50 p-0.5"
-              role="group"
-              aria-label="Filter checks"
-            >
-              {(Object.keys(FILTER_LABELS) as FilterKey[]).map((key) => {
-                const active = filter === key
-                const activeClass =
-                  key === 'fail'
-                    ? 'bg-alert-600 text-white'
-                    : key === 'warn'
-                      ? 'bg-amber-700 text-white'
-                      : 'bg-ink-900 text-white'
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setFilter(key)}
-                    aria-pressed={active}
-                    className={`inline-flex min-h-6 items-center rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-clinical-500 ${
-                      active ? activeClass : 'text-ink-600 hover:bg-white hover:text-ink-900'
-                    }`}
-                  >
-                    {FILTER_LABELS[key]}
-                    <span
-                      className={`ml-1.5 font-mono text-[11px] tabular-nums ${
-                        active ? 'text-white/90' : 'text-ink-600'
-                      }`}
-                    >
-                      {counts[key]}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
+          <h2 id="findings-heading" aria-live="polite" className="sr-only">
+            {filter === 'all' ? 'All checks' : FILTER_LABELS[filter]} {counts[filter]}
+          </h2>
           {visible.length > 0 ? (
-            <ul className="mt-4 space-y-2">
+            <ul className="space-y-2">
               {visible.map((finding, index) => (
                 <FindingRow
                   key={`${finding.code}-${finding.measureId ?? 'file'}-${index}`}
                   finding={finding}
+                  showSeverity={filter === 'all'}
+                  onReviewCompleteness={onReviewCompleteness}
                 />
               ))}
             </ul>

@@ -29,7 +29,7 @@ export function RoiCallout({
   if (!best) {
     return (
       <section
-        className="card stage-in relative min-w-0 overflow-hidden p-2.5 sm:px-3 sm:py-2.5"
+        className="stage-in relative min-w-0 overflow-hidden p-2.5 sm:px-3 sm:py-2.5"
         style={{ animationDelay: '60ms' }}
         aria-labelledby="roi-heading"
       >
@@ -39,19 +39,14 @@ export function RoiCallout({
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-1 rounded-full bg-clinical-50 px-2 py-0.5 text-[11px] font-semibold leading-none text-clinical-700">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              Largest modeled gain
-            </span>
             <h2
               id="roi-heading"
-              className="mt-1.5 font-display text-[19px] font-medium leading-snug tracking-[-0.015em] text-ink-900"
+              className="font-display text-[19px] font-medium leading-snug tracking-[-0.015em] text-ink-900"
             >
-              No remaining gap changes the score
+              {score.qualityTotalWithBonus >= score.qualityMaxPoints
+                ? `Maximum Quality points achieved (${score.qualityMaxPoints}/${score.qualityMaxPoints})`
+                : 'No remaining gap produces a modeled score gain'}
             </h2>
-            <p className="mt-0.5 text-[11.5px] leading-snug text-ink-600">
-              Every remaining patient gap would leave the total score unchanged.
-            </p>
           </div>
         </div>
       </section>
@@ -77,7 +72,7 @@ export function RoiCallout({
 
   return (
     <section
-      className="card stage-in relative min-w-0 overflow-hidden p-2.5 sm:px-3 sm:py-2.5"
+      className="stage-in relative min-w-0 overflow-hidden p-2.5 sm:px-3 sm:py-2.5"
       style={{ animationDelay: '60ms' }}
       aria-labelledby="roi-heading"
     >
