@@ -3,9 +3,11 @@ import type { ScoreResult, SimulationResult } from '../core/types'
 import { fmtComposite, fmtGap, fmtNumber, fmtPoints, fmtSignedPercent, fmtSignedPoints } from '../lib/format'
 import type { ScoreSources } from '../lib/scoreSources'
 import { CompositeGauge } from './CompositeGauge'
+import { GapExplanation } from './GapExplanation'
 import CategoryChart from './CategoryChart'
 
 interface ScoreHeroProps {
+  withoutClosures: ScoreResult | null
   sources: ScoreSources
   score: ScoreResult
   baseline: ScoreResult
@@ -22,7 +24,7 @@ const SEGMENTS = [
 
 const RULER_TICKS = [0, 25, 50, 75, 100] as const
 
-export function ScoreHero({ sources, score, baseline, simulation, measureYear }: ScoreHeroProps) {
+export function ScoreHero({ withoutClosures, sources, score, baseline, simulation, measureYear }: ScoreHeroProps) {
   const delta = score.compositeScore - baseline.compositeScore
   const threshold = score.threshold
   const gap = Math.abs(score.gapToThreshold)
@@ -312,6 +314,9 @@ export function ScoreHero({ sources, score, baseline, simulation, measureYear }:
           </div>
         </div>
       </div>
+      {withoutClosures && (
+        <GapExplanation before={withoutClosures} after={score} measures={simulation.measures} />
+      )}
       <details className="mt-2 border-t border-rule-soft pt-2">
         <summary className="cursor-pointer text-[11px] font-semibold text-clinical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-clinical-500">
           View category scores

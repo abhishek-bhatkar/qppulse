@@ -28,7 +28,7 @@ export function TargetPlan({ search, target, onApply }: Props) {
   }, [active, search])
 
   return (
-    <section className="no-print space-y-2 bg-clinical-50 p-3 text-sm text-ink-900" aria-label="Target planner">
+    <section id="target-planner" tabIndex={-1} className="scroll-mt-24 no-print space-y-2 bg-clinical-50 p-3 text-sm text-ink-900" aria-label="Target planner">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>Fewest additional care gaps</strong>
         <button className="btn-primary text-xs" type="button" aria-expanded={active} onClick={() => {

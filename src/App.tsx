@@ -28,6 +28,7 @@ import { RevenueEstimator } from './components/RevenueEstimator'
 import { TargetPlan } from './components/TargetPlan'
 import { RoiCallout } from './components/RoiCallout'
 import { ScenarioControls } from './components/ScenarioControls'
+import { QuickStart } from './components/QuickStart'
 import { ScoreHero } from './components/ScoreHero'
 import { ExportMenu, SampleSwitcher, UploadTrigger, WorkspaceDropOverlay } from './components/UploadBar'
 import { UploadDialog } from './components/UploadDialog'
@@ -580,6 +581,14 @@ export default function App() {
   const simulation = useMemo(
     () => (data && originalBaseline ? simulate(inputs, data, adjustments, effectiveOptions, originalBaseline) : null),
     [inputs, data, adjustments, effectiveOptions, originalBaseline],
+  )
+
+  // Keep the file baseline intact while isolating closures from changes to assumptions.
+  const withoutClosures = useMemo(
+    () => data && simulation?.measures.some(m => m.appliedClosures)
+      ? scoreMeasures(inputs, data, effectiveOptions)
+      : null,
+    [data, inputs, effectiveOptions, simulation],
   )
 
   const missing = missingInputs(sources, DEFAULT_WEIGHTS)
@@ -1233,6 +1242,9 @@ export default function App() {
                   </section>
                 ) : simulation ? (
                   <div className="space-y-2.5">
+                    {roi && activeSampleId === SAMPLE_FILES[0].id && (
+                      <QuickStart target={simulation.score.threshold} reached={simulation.score.aboveThreshold} />
+                    )}
                     <details className="text-xs text-ink-600">
                       <summary className="cursor-pointer font-medium">Baseline assumptions and reporting limits</summary>
                       <p className="mt-1 max-w-prose">
@@ -1257,6 +1269,7 @@ export default function App() {
                     {roi ? (
                       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-start print:grid-cols-1">
                         <ScoreHero
+                          withoutClosures={withoutClosures}
                           sources={sources}
                           score={simulation.score}
                           baseline={simulation.baseline}
@@ -1272,7 +1285,10 @@ export default function App() {
                             onHighlightMeasure={handleHighlightMeasure}
                           />
                           {search && !simulation.score.aboveThreshold && (
-                            <TargetPlan search={search} target={simulation.score.threshold} onApply={setAdjustments} />
+                            <TargetPlan search={search} target={simulation.score.threshold} onApply={(next) => {
+                              setAdjustments(next)
+                              requestAnimationFrame(() => document.getElementById('gap-explanation')?.focus())
+                            }} />
                           )}
                           <RevenueEstimator
                             score={simulation.score}
