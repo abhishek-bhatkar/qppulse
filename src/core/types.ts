@@ -664,6 +664,7 @@ export interface RoiEntry {
   inTopSix: boolean
   basePoints: number
   maxPoints: number
+  recommendedPoints: number
   /** Integer patient closures needed for >= +0.5 raw measure points, or null. */
   closuresForHalfPoint: number | null
   /** Integer patient closures needed for >= +1.0 raw measure points, or null. */

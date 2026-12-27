@@ -194,6 +194,7 @@ export function rankRoi(
       title: baseMeasure?.title ?? record?.title ?? input.eMeasureUuid,
       inTopSix,
       basePoints,
+      recommendedPoints: basePoints,
       maxPoints: basePoints,
       closuresForHalfPoint: null,
       closuresForOnePoint: null,
@@ -296,12 +297,12 @@ export function rankRoi(
       if (!inTopSix) {
         reason =
           deltaOne !== null
-            ? `Not currently in the top six. Closing ${one} gap(s) adds +1.0 measure point and may swap into the top six.`
-            : `Not currently in the top six. Closing ${half} gap(s) adds +0.5 measure points.`
+            ? `Not currently in the top six. Closing ${one} gap(s) adds at least +1.0 measure point and may swap into the top six.`
+            : `Not currently in the top six. Closing ${half} gap(s) adds at least +0.5 measure points.`
       } else if (one !== null) {
-        reason = `${one} patient closure(s) add +1.0 measure point; ${half} closure(s) add +0.5.`
+        reason = `${one} patient closure(s) add at least +1.0 measure point; ${half} closure(s) add at least +0.5.`
       } else {
-        reason = `${half} patient closure(s) add +0.5 measure points; +1.0 is not reachable before the cap.`
+        reason = `${half} patient closure(s) add at least +0.5 measure points; +1.0 is not reachable before the cap.`
       }
       if ((deltaOne === null || deltaOne === 0) && (deltaHalf === null || deltaHalf === 0)) {
         if (currentScore.qualityTotalWithBonus >= currentScore.qualityMaxPoints) {
@@ -316,6 +317,7 @@ export function rankRoi(
 
     entries.push({
       ...baseEntry,
+      recommendedPoints: (oneSim ?? halfSim)?.measures[index].points ?? basePoints,
       maxPoints: roundTo(maxPoints, 4),
       closuresForHalfPoint: half,
       closuresForOnePoint: one,

@@ -1,3 +1,4 @@
+import { minimumClosures } from '../optimizer'
 import { describe, expect, it } from 'vitest'
 import { parseQrda } from '../qrdaParser'
 import { scoreIa, scorePi } from '../piIaScorer'
@@ -363,6 +364,7 @@ describe('rankRoi', () => {
     expect(best.inTopSix).toBe(false)
     expect(best.basePoints).toBe(1)
     expect(best.maxPoints).toBe(10)
+    expect(best.recommendedPoints).toBe(8.2)
     expect(best.closuresForHalfPoint).toBe(1)
     expect(best.closuresForOnePoint).toBe(1)
     expect(best.compositeDeltaAtHalfPoint).toBeCloseTo(3.6, 4)
@@ -647,5 +649,47 @@ describe('rankRoi', () => {
     expect(smallSim.score.weightsUsed).toEqual(DEFAULT_WEIGHTS)
     expect(smallSim.score.piReweighted).toBe(false)
     expect(smallSim.score.piReweightReason).toBe('small-practice-pi-submitted')
+  })
+})
+
+describe('minimum additional care gaps', () => {
+  const { inputs, keyByMeasureId } = inputsForSample('at-risk-primary-care.xml')
+  const key = keyByMeasureId.get('377')!
+  const search = { inputs, data: cmsData, adjustments: {}, options: {} }
+
+  it('includes the seventh measure and verifies the projected score', () => {
+    expect(minimumClosures(search)).toMatchObject({
+      status: 'found', count: 1, projected: 75.3, adjustments: { [key]: 1 },
+    })
+  })
+
+  it('preserves previous closures and handles met and unreachable targets', () => {
+    const edited = { ...search, adjustments: { [key]: 1 } }
+    expect(minimumClosures(edited).status).toBe('met')
+    expect(minimumClosures({ ...edited, options: { threshold: 76 } })).toMatchObject({
+      status: 'found', count: 1, adjustments: { [key]: 2 },
+    })
+    expect(minimumClosures({ ...search, options: { threshold: 100 } }).status).toBe('unreachable')
+  })
+
+  it('matches exhaustive search for a target requiring multiple measures', () => {
+    const options = { threshold: 77 }
+    const plan = minimumClosures({ ...search, options })
+    if (plan.status !== 'found') throw new Error(plan.status)
+    expect(plan.steps.length).toBeGreaterThan(1)
+    expect(simulate(inputs, cmsData, plan.adjustments, options).score.compositeScore).toBe(plan.projected)
+    const keys = simulate(inputs, cmsData, {}).measures.map(m => m.scoreKey)
+    function check(start: number, remaining: number, edits: Record<string, number>) {
+      if (!remaining) {
+        expect(simulate(inputs, cmsData, edits, options).score.aboveThreshold).toBe(false)
+        return
+      }
+      for (let i = start; i < keys.length; i++) {
+        const k = keys[i]
+        check(i, remaining - 1, { ...edits, [k]: (edits[k] ?? 0) + 1 })
+      }
+    }
+    expect(plan.count).toBeLessThan(8)
+    check(0, plan.count - 1, {})
   })
 })

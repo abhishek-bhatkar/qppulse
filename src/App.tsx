@@ -25,6 +25,7 @@ import { DataFooter } from './components/DataFooter'
 import { MeasureTable } from './components/MeasureTable'
 import { PiIaSection } from './components/PiIaSection'
 import { RevenueEstimator } from './components/RevenueEstimator'
+import { TargetPlan } from './components/TargetPlan'
 import { RoiCallout } from './components/RoiCallout'
 import { ScenarioControls } from './components/ScenarioControls'
 import { ScoreHero } from './components/ScoreHero'
@@ -591,6 +592,10 @@ export default function App() {
   const hasQuality = inputs.length > 0
   const coverageValid = Object.values(options.coverage ?? {}).every(validCoverage)
   const complete = Boolean(simulation && hasQuality && missing.length === 0 && coverageValid && !categoryBlocked)
+  const search = useMemo(
+    () => data && ({ inputs, data, adjustments, options: effectiveOptions }),
+    [inputs, data, adjustments, effectiveOptions],
+  )
   const roi = useMemo(
     () => (data && complete ? rankRoi(inputs, data, adjustments, effectiveOptions) : null),
     [complete, inputs, data, adjustments, effectiveOptions],
@@ -1266,6 +1271,9 @@ export default function App() {
                             onApply={handleApplyRoi}
                             onHighlightMeasure={handleHighlightMeasure}
                           />
+                          {search && !simulation.score.aboveThreshold && (
+                            <TargetPlan search={search} target={simulation.score.threshold} onApply={setAdjustments} />
+                          )}
                           <RevenueEstimator
                             score={simulation.score}
                             partBRevenue={partBRevenue}

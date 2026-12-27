@@ -1,5 +1,6 @@
 {
   "name": "qppulse",
+  "license": "MIT",
   "private": true,
   "version": "1.0.0",
   "description": "QPPulse — browser-first CMS MIPS QRDA-III score predictor and gap simulator for the AWS Amplify hackathon.",

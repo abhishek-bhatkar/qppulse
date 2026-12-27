@@ -10,6 +10,12 @@ Opening XML takes you to **QRDA-III Analysis**. Review reported counts, rates, P
 
 See the [2026 CMS control register](docs/cms-controls.md) for supported scenarios, unresolved checks and verification instructions.
 
+## Try the target planner
+
+Open **At-risk clinic** and choose **Find my path to 75**. The planner finds the fewest additional care gaps needed to reach the modeled threshold under the current assumptions. Select **Simulate plan** to apply the changes. In the starting sample, one closure raises Measure 377 from 1.0 to 8.2 points, replaces Measure 001 in the Top 6 and moves the estimated composite from 71.7 to 75.3.
+
+The planner counts gaps across measures. A patient may have several gaps. It compares combinations locally in a browser worker, preserves existing edits and verifies the result with the simulator. It reports an unknown minimum if the search would require more than 2,048 additional closures or duplicate measure IDs have conflicting required-slot classifications.
+
 ## What it does
 
 - **Local browser QRDA-III parsing:** drop a file, pick one, or load a synthetic sample (`.xml`, non-empty, `≤ 20 MB`); zero upload and zero PHI leaves the page.
@@ -72,3 +78,7 @@ Static Vite SPA on **AWS Amplify Gen 3** (free Basic plan, region `ap-south-1`),
 
 - XML is parsed in-memory with browser `DOMParser`; no analytics, telemetry, or upload endpoint exists, and the browser fetches only same-origin static files.
 - Run `npm test` for the test suite and `npx oxlint src` for linting.
+
+## License
+
+QPPulse's original code is available under the [MIT License](LICENSE). Third-party dependencies, data and specifications remain subject to their respective terms. See [CMS sources and limitations](docs/cms-data-and-compliance.md).

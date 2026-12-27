@@ -45,7 +45,7 @@ export function RoiCallout({
             >
               {score.qualityTotalWithBonus >= score.qualityMaxPoints
                 ? `Maximum Quality points achieved (${score.qualityMaxPoints}/${score.qualityMaxPoints})`
-                : 'No remaining gap produces a modeled score gain'}
+                : 'No single-measure recommendation available'}
             </h2>
           </div>
         </div>
@@ -122,10 +122,10 @@ export function RoiCallout({
         </span>
       </div>
 
-      <p className="mt-0.5 truncate text-[11px] leading-snug text-ink-600" title={best.title}>
+      <p className="mt-0.5 break-words text-[11px] leading-snug text-ink-600" title={best.title}>
         {best.title} ·{' '}
         <span className="whitespace-nowrap tabular-nums">
-          {fmtPoints(best.basePoints)} → {fmtPoints(best.maxPoints)} pts
+          {fmtPoints(best.basePoints)} → {fmtPoints(best.recommendedPoints)} pts
         </span>
       </p>
 
